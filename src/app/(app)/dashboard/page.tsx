@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { can } from "@/features/auth/policies";
 import { requireContext } from "@/features/auth/session";
 import { AvancoCurva, AvancoTabela } from "@/features/dashboards/components/avanco-chart";
 import { EvolucaoChart } from "@/features/dashboards/components/evolucao-chart";
@@ -11,9 +12,10 @@ import { ObrasComparativoTable } from "@/features/dashboards/components/obras-ta
 import { RankingChart } from "@/features/dashboards/components/ranking-chart";
 import { Secao } from "@/features/dashboards/components/secoes";
 import { VencimentosChart } from "@/features/dashboards/components/vencimentos-chart";
-import { resolverFiltros } from "@/features/dashboards/filtros";
+import { filtrosParaParams, resolverFiltros } from "@/features/dashboards/filtros";
 import { hojeEmSaoPaulo, rotuloMes } from "@/features/dashboards/periodo";
 import { carregarDashboard, opcoesDeFiltro } from "@/features/dashboards/queries";
+import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoes";
 import { LANCAMENTO_CLASSE_LABEL } from "@/lib/domain";
 import { formatBRL } from "@/lib/money";
 
@@ -37,6 +39,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <PageHeader
         title="Visão geral"
         description={`Olá, ${primeiroNome}. Custo, receita e margem das obras que você acompanha. Resultado de ${periodo}; acumulados até ${ate}.`}
+        actions={can(ctx, "exportar", "relatorio") && opcoes.obras.length > 0 ? <ExportarBotoes rota="/api/exportacoes/painel" params={filtrosParaParams(filtros)} /> : undefined}
       />
 
       <FiltrosForm filtros={filtros} opcoes={opcoes} />

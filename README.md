@@ -101,6 +101,13 @@ Regras: só lançamentos **operacionais** entram na margem; comprometido = pago 
 Resultado, evolução e distribuições usam o período (por competência); orçado × comprometido, grupos e avanço são **acumulados até o mês final**;
 vencimentos olham a partir de hoje. A seção "Como os números são calculados" da própria tela repete isso.
 
+## Exportação (Excel e PDF)
+
+- **Visão geral**: baixa o painel em Excel ou PDF, com os mesmos números e filtros da tela.
+- **Obra → Lançamentos**: baixa a lista em Excel, com os mesmos filtros (até 50.000 linhas por arquivo).
+
+Cada perfil só exporta o que já enxerga, e toda exportação fica registrada na auditoria (quem, quando e com que filtros).
+
 ## Integração com o Sienge
 
 Administrador: menu **Integrações**. Cada integração liga **uma empresa** a **um ERP** (hoje só o Sienge sincroniza; UAU e Lumia

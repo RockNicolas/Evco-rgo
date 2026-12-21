@@ -50,6 +50,13 @@
       "when": 1791150744454,
       "tag": "0006_importacao_usuario_nome",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791161262430,
+      "tag": "0007_auditoria_exportacao",
+      "breakpoints": true
     }
   ]
 }

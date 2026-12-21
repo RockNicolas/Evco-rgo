@@ -94,6 +94,11 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Gráficos: shadcn `chart` (Recharts 3) com paleta própria `--chart-1..7` em `globals.css` (claro e escuro). Componentes de gráfico são client e recebem dados prontos da página (server); filtros por GET. Valores em centavos até a borda (`formatBRL`, `formatBRLCompact`). TanStack Query não é usado aqui: a página é server-rendered e os filtros recarregam por URL.
 - `compararAvanco` usa como linha de base a MENOR versão planejada (planilha = 0, Sienge = 1).
 
+**Exportação (Fase 7)**
+- `src/features/exportacoes/`: `painel-xlsx.ts` e `lancamentos-xlsx.ts` (ExcelJS), `painel-pdf.tsx` (`@react-pdf/renderer`) e `meta.ts` (título, filtros por nome, nome do arquivo). Os arquivos usam os MESMOS dados da tela (`carregarDashboard`, `listarLancamentosParaExportar`), nunca uma consulta própria.
+- Download por Route Handler (`/api/exportacoes/painel?formato=xlsx|pdf` e `/api/exportacoes/lancamentos?obra=...`); cada um confere a sessão e `can(ctx, "exportar", "relatorio")`. Limite de 50.000 lançamentos por arquivo (acima disso, 413 pedindo para refinar os filtros).
+- Toda exportação é auditada ANTES de entregar o arquivo (`registrarExportacao`): se o registro falhar, o arquivo não sai. Empresa e cliente só podem inserir em `auditoria` o evento `exportar` (política em `drizzle/0007_auditoria_exportacao.sql`).
+
 **Validação e erros**
 - Toda entrada externa (formulário, planilha, webhook, ERP) passa por Zod antes de tocar o banco.
 - Variáveis de ambiente só via `getEnv()` (`src/server/env.ts`); novas variáveis entram no schema Zod **e** no `.env.example`.
