@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>EVCO, ideia e telas do sistema</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Inconsolata:wdth,wght@87.5,500;87.5,600&display=block">
+<style>
+@page { size: 1400px 989px; margin: 0 }
+:root {
+  --tinta: #0a3440;
+  --t2: #48626a;
+  --pago: #0a3440;
+  --apagar: #0083a3;
+  --ped: #84bdcd;
+  --cal: #e2ebee;
+  --entra: #7d9b1e;
+  --fis: #7d9b1e;
+  --alerta: #d4501f;
+  --alerta-t: #ad3b0f;
+  --linha: #c8d6da;
+  --linha2: #e1eaec;
+  --chao: #f1f5f6;
+  --capa: #d8e5e9;
+  --cond: "Barlow Semi Condensed", "Barlow", sans-serif;
+}
+* { box-sizing: border-box }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+body { margin: 0; font: 400 19px/1.42 Barlow, "Segoe UI", sans-serif; color: var(--tinta); background: #fff }
+h1, h2, h3, h4, p, ol, ul, dl, dd { margin: 0; padding: 0; font-weight: inherit; font-size: inherit }
+ol, ul { list-style: none }
+a { color: inherit; text-decoration: none }
+b { font-weight: 600 }
+svg { display: block; overflow: visible }
+svg text { font-family: var(--cond); font-variant-numeric: tabular-nums }
+
+.p { position: relative; width: 1400px; height: 989px; overflow: hidden; break-after: page; background: #fff }
+.p:last-child { break-after: auto }
+
+/* cabeçalho e rodapé das páginas */
+.cab { position: absolute; left: 48px; top: 30px; width: 1304px }
+.cab h2 { font-size: 42px; line-height: 1.1; font-weight: 600; letter-spacing: -.01em }
+.cab p { font-size: 19.5px; line-height: 1.35; margin-top: 5px; color: var(--t2) }
+.cab p b { color: var(--tinta) }
+.rod { position: absolute; left: 48px; right: 48px; bottom: 20px; display: flex; justify-content: space-between; font: 400 13.5px/1 var(--cond); color: var(--t2) }
+
+/* moldura da tela do sistema */
+.tela { position: absolute; left: 48px; top: 134px; width: 1040px; height: 800px; display: grid; grid-template-columns: 166px 1fr; grid-template-rows: 100%; border: 1.5px solid var(--tinta); border-radius: 5px; overflow: hidden; background: var(--chao); font: 400 14px/1.3 var(--cond) }
+.menu { background: var(--tinta); color: #d3e1e5; padding: 17px 0 14px; display: flex; flex-direction: column }
+.menu .marca { font: 700 25px/1 Barlow; color: #fff; padding: 0 18px 17px; letter-spacing: .01em }
+.menu span { padding: 6.5px 18px; font-size: 14.5px }
+.menu span.on { background: #fff; color: var(--tinta); font-weight: 600; margin-left: 9px; padding-left: 9px; border-radius: 4px 0 0 4px }
+.menu hr { border: 0; border-top: 1px solid #2c5562; margin: 9px 18px; width: auto }
+.menu .quem { margin-top: auto; padding: 0 18px; font-size: 13px; line-height: 1.3; color: #a9c1c8 }
+.menu .quem b { display: block; color: #fff; font-size: 14px }
+.area { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.topo { height: 46px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--linha) }
+.topo .ob { font: 600 17px/1 Barlow; margin-right: 6px }
+.sel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--linha); border-radius: 3px; padding: 5px 9px; font-size: 13.5px; line-height: 1; background: #fff; white-space: nowrap }
+.sel::after, .topo .ob::after { content: ""; width: 5px; height: 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translate(-1.5px, -1.5px); display: inline-block }
+.topo .ob::after { margin-left: 8px; width: 6px; height: 6px; transform: rotate(45deg) translate(-3px, -3px) }
+.topo .fresco { margin-left: auto; font-size: 13px; color: var(--t2); white-space: nowrap }
+.corpo { flex: 1; min-height: 0; padding: 16px; display: grid; gap: 16px; align-content: stretch }
+
+/* blocos */
+.q { background: #fff; border: 1px solid var(--linha); border-radius: 3px; padding: 12px 15px; min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column }
+.q > h3 { font: 600 15.5px/1.2 Barlow; margin-bottom: 7px }
+.q > h3 small { font: 400 13.5px/1.2 var(--cond); color: var(--t2); margin-left: 6px }
+.num { font: 600 26px/1.1 Barlow; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums }
+.sub { font-size: 13.5px; color: var(--t2); line-height: 1.3 }
+.sub b { color: var(--tinta) }
+.al { color: var(--alerta-t) }
+.faixa { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 0 }
+.faixa > div { padding: 11px 15px; border-left: 1px solid var(--linha2) }
+.faixa > div:first-child { border-left: 0 }
+.faixa .rot { font-size: 13.5px; color: var(--t2); line-height: 1.2; margin-bottom: 3px }
+.faixa .num { font-size: 25px }
+
+/* tabelas */
+.tb { width: 100%; border-collapse: collapse; font: 400 14px/1.2 var(--cond); font-variant-numeric: tabular-nums }
+.tb th { font-weight: 500; font-size: 13px; color: var(--t2); text-align: left; padding: 0 7px 6px; border-bottom: 1px solid var(--linha); white-space: nowrap; vertical-align: bottom }
+.tb td { padding: 5px 7px; border-bottom: 1px solid var(--linha2); white-space: nowrap }
+.tb tr:last-child td { border-bottom: 0 }
+.tb .n { text-align: right }
+.tb th:first-child, .tb td:first-child { padding-left: 0 }
+.tb th:last-child, .tb td:last-child { padding-right: 0 }
+.tb .forte td { font-weight: 600 }
+.tb .soma td { font-weight: 600; border-top: 1.5px solid var(--tinta) }
+.tb .rec { padding-left: 18px }
+.tb .rec2 { padding-left: 36px }
+.tb .foco td { background: #e8f1f4 }
+.tb svg { display: inline-block; vertical-align: middle }
+
+.leg { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13.5px; color: var(--t2); line-height: 1.2 }
+.leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap }
+.leg i { width: 13px; height: 13px; flex: none; border-radius: 1.5px }
+.leg i.lin { height: 0; width: 20px; border-top: 3px solid; border-radius: 0 }
+.leg i.trac { height: 0; width: 20px; border-top: 2.5px dashed; border-radius: 0 }
+.c-pago { background: var(--pago) } .c-apagar { background: var(--apagar) } .c-ped { background: var(--ped) }
+.c-orc { background: var(--cal); box-shadow: inset 0 0 0 1px #b5c7cc } .c-alerta { background: var(--alerta) }
+.c-entra { background: var(--entra) } .c-fis { background: var(--fis) }
+.bt { display: inline-block; font: 500 13.5px/1 Barlow; padding: 7px 11px; border-radius: 3px; border: 1px solid var(--tinta); background: #fff; white-space: nowrap }
+.bt.cheio { background: var(--tinta); color: #fff }
+.et { display: inline-block; font-size: 13px; line-height: 1; padding: 4px 7px; border-radius: 3px; background: var(--cal); white-space: nowrap }
+.et.al { background: #fbe6dd }
+.tela svg text { font-size: 13px; fill: var(--t2) }
+.tela svg text.f { font-weight: 600; fill: var(--tinta) }
+.tela svg text.al { font-weight: 600; fill: var(--alerta-t) }
+
+/* de onde vem */
+.fontes { position: absolute; left: 1126px; top: 134px; width: 226px; height: 800px }
+.fontes > h3 { font: 600 19px/1.2 Barlow }
+.fontes .chave { font: 400 13.5px/1.2 var(--cond); color: var(--t2); margin-top: 5px; display: flex; gap: 14px }
+.pt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tinta); flex: none }
+.pt.oco { background: #fff; border: 2px solid var(--tinta) }
+.chave span { display: inline-flex; gap: 6px; align-items: center }
+.cx { position: absolute; left: 0; width: 226px; background: #e8f0f2; border-radius: 4px; padding: 9px 12px }
+.cx li { display: flex; align-items: center; gap: 8px; font: 500 15px/1.25 var(--cond); padding: 2.5px 0 }
+.cx li small { margin-left: auto; font: 400 12.5px/1 var(--cond); color: var(--t2) }
+.regra { position: absolute; left: 0; bottom: 0; width: 226px }
+.regra h3 { font: 600 17px/1.2 Barlow; margin-bottom: 5px }
+.regra p { font: 400 15.5px/1.33 var(--cond); color: var(--t2); margin-top: 6px }
+.regra p b { color: var(--tinta) }
+.fios { position: absolute; left: 0; top: 0; pointer-events: none }
+.fios path { fill: none; stroke: var(--tinta); stroke-width: 3.1; stroke-linecap: round; stroke-dasharray: .01 7.4 }
+.fios circle { fill: #fff; stroke: var(--tinta); stroke-width: 2.6 }
+
+/* capa */
+.capa { background: var(--capa) }
+.capa h1 { position: absolute; left: 80px; top: 196px; font-size: 212px; line-height: .8; font-weight: 700; letter-spacing: -.025em; margin-left: -10px }
+.capa .lema { position: absolute; left: 80px; top: 408px; width: 500px; font-size: 46px; line-height: 1.12; font-weight: 500; letter-spacing: -.01em }
+.capa .sobre { position: absolute; left: 80px; top: 580px; width: 455px; font-size: 23px; line-height: 1.4; color: #1e4a57 }
+.capa .data { position: absolute; left: 80px; bottom: 76px; font-size: 21px; line-height: 1.4 }
+.capa .leg { position: absolute; left: 748px; bottom: 76px; width: 580px; font-size: 17px; color: var(--tinta); gap: 8px 20px }
+.capa .leg p { flex: 1 0 100%; font: 400 17px/1.35 Barlow; margin-bottom: 4px }
+
+/* páginas de texto e figura */
+.txt { position: absolute; font-size: 19px; line-height: 1.45 }
+.txt h3 { font-size: 23px; line-height: 1.2; font-weight: 600; margin-bottom: 6px }
+
+/* mapa */
+.mini { position: absolute; display: block }
+.mini .foto { position: relative; overflow: hidden; border-radius: 4px; outline: 1.5px solid var(--tinta) }
+.mini .foto .tela { left: 0; top: 0; transform-origin: 0 0; border: 0; border-radius: 0 }
+.mini .nome { display: flex; justify-content: space-between; align-items: baseline; font-size: 18.5px; line-height: 1.2; font-weight: 600; margin-top: 7px }
+.mini .nome small { font: 400 15px/1 var(--cond); color: var(--t2) }
+
+/* matriz */
+.mz { position: absolute; left: 48px; top: 126px; width: 1304px }
+.mz .lin { position: absolute; left: 0; width: 1304px }
+.mz .grupo { position: absolute; left: 0; font: 600 15px/1 var(--cond); color: var(--t2) }
+
+/* peças próprias de cada tela */
+.par { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0 }
+.corpo > div:not(.q) { grid-template-rows: 100% }
+.lid { display: flex; align-items: center; gap: 11px; margin-bottom: 7px }
+.lid .num { font-size: 27px }
+.canto { position: absolute; right: 15px; top: 11px }
+.conta { flex-direction: row; align-items: center; gap: 20px; padding: 0 16px }
+.conta .rot { font-size: 13.5px; color: var(--t2); line-height: 1.2; margin-bottom: 3px }
+.conta .num { font-size: 27px }
+.conta > i { font: 400 28px/1 Barlow; color: var(--t2); padding-top: 14px }
+.conta .fimc { margin-left: auto; padding-left: 24px; border-left: 1px solid var(--linha2) }
+.avisos > div { position: relative; padding: 13px 14px 12px 33px !important; line-height: 1.3; color: var(--t2) }
+.avisos b { display: block; color: var(--tinta); font-size: 14.5px }
+.avisos > div::before { content: ""; position: absolute; left: 14px; top: 17px; width: 10px; height: 10px; background: var(--alerta) }
+.aten li { padding: 11px 0 11px 22px; border-bottom: 1px solid var(--linha2); position: relative; font-size: 15px; line-height: 1.32 }
+.aten li:last-child { border-bottom: 0 }
+.aten li::before { content: ""; position: absolute; left: 0; top: 16px; width: 10px; height: 10px; background: var(--alerta) }
+.aten b { display: block; font-size: 14px; font-weight: 500; color: var(--t2) }
+.q .tb[style*="--pad"] td { padding-top: 8px; padding-bottom: 8px }
+.tb[data-g="1"] td { padding-top: 7.5px; padding-bottom: 7.5px }
+#o-t td { padding-top: 4.2px; padding-bottom: 4.2px }
+.ab, .fe { display: inline-block; width: 6px; height: 6px; border-right: 1.6px solid var(--tinta); border-bottom: 1.6px solid var(--tinta); margin-right: 9px; vertical-align: 2px }
+.ab { transform: rotate(45deg) translate(-1px, -1px) }
+.fe { transform: rotate(-45deg) }
+.pcz { display: inline-block; width: 34px; text-align: right; color: var(--t2) }
+.fora li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--linha2); font-size: 14px; line-height: 1.25 }
+.fora li:last-child { border-bottom: 0 }
+.fora b { white-space: nowrap }
+.cont li { display: grid; grid-template-columns: 1fr auto 56px; align-items: baseline; row-gap: 5px; padding: 6px 0 12px; font-size: 15px }
+.cont li b { font: 600 17px/1 Barlow }
+.cont li small { text-align: right; font-size: 14px; color: var(--t2) }
+.cont li svg { grid-column: 1 / -1 }
+.mes li { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 14px; font-size: 14.5px }
+.mes small { font-size: 12.5px; color: var(--t2) }
+.mes small.al { color: var(--alerta-t) }
+.mes .on { background: var(--cal); font-weight: 600 }
+.rgo-t { display: flex; align-items: center; gap: 9px; padding-bottom: 12px; border-bottom: 1.5px solid var(--tinta) }
+.rgo-t > div { flex: 1 }
+.rgo-c { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding-top: 22px }
+.rgo-c h4 { font: 600 18px/1.2 Barlow; margin-bottom: 9px }
+h5 { font: 600 14.5px/1.2 Barlow; margin: 17px 0 7px }
+h5 small { font: 400 13px/1 var(--cond); color: var(--t2); margin-left: 5px }
+.linha { display: flex; justify-content: space-between; font-size: 14.5px }
+.coment { margin-top: auto; border-top: 1px solid var(--linha); font-size: 15px; line-height: 1.4 }
+.coment h5 { margin-top: 12px; margin-bottom: 3px }
+.perfis { margin-top: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; padding-top: 14px; border-top: 1px solid var(--linha); font-size: 14.5px; line-height: 1.35; color: var(--t2) }
+.perfis b { display: block; color: var(--tinta); font: 600 15px/1.4 Barlow }
+
+/* entrar */
+.entrar { grid-template-columns: 500px 1fr }
+.ent-l { background: var(--capa); height: 100% }
+.ent-l svg text { font-size: 15.5px !important; fill: var(--tinta) }
+.ent-r { background: #fff; padding: 176px 110px 0 }
+.ent-r .marca { font: 700 58px/1 Barlow; letter-spacing: -.02em }
+.ent-t { font: 500 23px/1.2 Barlow; margin: 30px 0 18px }
+.cpl { font-size: 16px; margin-bottom: 5px }
+.cpo { height: 44px; border: 1.3px solid #8ba4ac; border-radius: 4px; margin-bottom: 17px }
+.ent-r .bt { display: block; text-align: center; font-size: 17px; padding: 14px; margin-top: 26px }
+.quemve div { padding: 16px 0; border-bottom: 1px solid var(--linha); font-size: 17px; line-height: 1.38; color: var(--t2) }
+.quemve div:last-child { border-bottom: 0 }
+.quemve b { display: block; color: var(--tinta) }
+
+/* a ideia */
+.fluxo { position: absolute; left: 48px; top: 142px; width: 1304px; height: 606px; display: grid; grid-template-columns: 372px 300px 344px; justify-content: space-between }
+.ori { display: flex; flex-direction: column; gap: 13px }
+.ori .tit { font-size: 23px; font-weight: 600; line-height: 1 }
+.mod { flex: 1; background: #e8f0f2; border-radius: 4px; padding: 0 22px; display: flex; flex-direction: column; justify-content: center; font-size: 18px; line-height: 1.35; color: var(--t2) }
+.mod b { font-size: 22px; color: var(--tinta); line-height: 1.3 }
+.mod.fora { background: #fff; border: 2px solid var(--tinta); margin-top: 14px }
+.evco { align-self: center; background: var(--tinta); color: #d6e3e7; border-radius: 5px; padding: 32px 30px 34px; height: 420px; display: flex; flex-direction: column; justify-content: center }
+.evco p { font-size: 62px; line-height: 1; font-weight: 700; color: #fff; letter-spacing: -.02em; margin-bottom: 22px }
+.evco li { font-size: 18.5px; line-height: 1.35; padding: 11px 0; border-top: 1px solid #2c5562 }
+.saida { display: flex; flex-direction: column; justify-content: space-between }
+.tres { position: absolute; left: 48px; top: 792px; width: 1304px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px }
+.tres h3 { font-size: 21px; font-weight: 600; line-height: 1.3; margin-bottom: 3px }
+.tres p { font-size: 18.5px; line-height: 1.42; color: var(--t2) }
+
+/* comprometido */
+.passos { position: absolute; left: 48px; top: 160px; width: 1304px; display: grid; grid-template-columns: 290px 48px 290px 48px 290px 48px 290px }
+.passos h3 { font-size: 23px; font-weight: 600; line-height: 1.2; margin-bottom: 11px }
+.passos p { margin-top: 14px; font-size: 18.5px; line-height: 1.42; color: var(--t2) }
+.real { height: 92px; display: flex; align-items: center; justify-content: center; font-size: 29px; font-weight: 600; border-radius: 3px }
+.real.sol { border: 2.5px dashed var(--tinta) }
+.real.ped { background: var(--ped) }
+.real.apagar { background: var(--apagar); color: #fff }
+.real.pago { background: var(--pago); color: #fff }
+.elo { height: 3.4px; margin: 84px 7px 0; background: radial-gradient(circle at 1.7px 1.7px, var(--tinta) 1.7px, transparent 1.9px) 0 0 / 8.4px 3.4px repeat-x }
+.chaves { position: absolute; left: 48px; top: 424px; width: 1304px }
+.chaves span { position: absolute; top: 0; height: 32px; border: 2px solid var(--tinta); border-top: 0; font-size: 20px; font-weight: 600; text-align: center; padding-top: 2px; line-height: 1.4 }
+.chaves .so { border-color: #9db2b9; color: var(--t2); font-weight: 500 }
+.rotb { position: relative; height: 56px; margin-top: 7px; font-size: 17.5px; line-height: 1.3 }
+.rotb span { position: absolute; white-space: nowrap }
+.cores { position: absolute; left: 48px; right: 48px; top: 836px; display: grid; grid-template-columns: 1.15fr 1fr 1.05fr; gap: 6px 44px; font-size: 18.5px }
+.cores h3 { grid-column: 1 / -1; font-size: 21px; font-weight: 600; line-height: 1.25 }
+.cores .leg { font-size: 16px; margin-top: 3px }
+
+/* matriz */
+.mz .col { position: absolute; top: 0; height: 66px; display: flex; align-items: flex-end; justify-content: center; text-align: center; font: 600 14.5px/1.12 var(--cond); padding: 0 2px }
+.mz .lin { display: flex; align-items: center; gap: 0; width: 552px !important; line-height: 1.15 }
+.mz .lin small { display: none }
+.mz .lin b { flex: 0 0 178px; font: 600 15.5px/1.12 var(--cond); padding-left: 0 }
+.mz .lin span { font: 400 14.5px/1.14 var(--cond); color: var(--t2); padding-right: 14px }
+
+/* ordem e perguntas */
+.ordem { position: absolute; left: 48px; top: 130px; width: 1304px }
+.ordem > li { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; height: 114px; border-top: 1px solid var(--linha) }
+.ordem > li > .n, .perg .n { font-size: 44px; line-height: 1; font-weight: 600; color: var(--apagar) }
+.ordem > li > div > h3 { font-size: 23px; font-weight: 600; line-height: 1.2 }
+.ordem > li > div > p { font-size: 18.5px; line-height: 1.4; color: var(--t2); max-width: 680px }
+.ordem .fts { display: flex; gap: 14px }
+.fts .foto { position: relative; overflow: hidden; border-radius: 3px; outline: 1.2px solid var(--tinta) }
+.fts .foto .tela { left: 0; top: 0; transform-origin: 0 0; border: 0; border-radius: 0 }
+.perg { position: absolute; left: 48px; top: 142px; width: 1304px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 56px }
+.perg li { display: grid; grid-template-columns: 58px 1fr; height: 188px; align-content: start; padding-top: 24px; border-top: 1px solid var(--linha) }
+.perg h3 { font-size: 24px; font-weight: 600; line-height: 1.26 }
+.perg p { font-size: 19px; line-height: 1.42; color: var(--t2); margin-top: 7px }
+.foto img { display: block; width: 100%; height: 100% }
+
+/* ---------- segunda passada ---------- */
+.capa svg text { fill: var(--tinta) }
+.topo .bt { padding: 6px 10px; font-size: 13px }
+.topo .fresco .bt + .bt { margin-left: 8px }
+.topo .ob.semseta::after { display: none }
+.aba { display: inline-block; padding: 14px 0 12px; margin-left: 24px; font-size: 14.5px; border-bottom: 3px solid transparent }
+.aba.on { color: var(--tinta); font-weight: 600; border-color: var(--tinta) }
+.combt > h3 { margin-bottom: 19px; padding-top: 4px }
+.cx { padding: 9px 12px 10px }
+.cx .md { font: 400 13px/1.2 var(--cond); color: var(--t2); margin-top: 7px }
+.cx .md:first-child { margin-top: 0 }
+.cx li { padding: 2px 0 }
+.fios path.ponta { stroke-dasharray: none; stroke-linecap: butt }
+.chavem { position: absolute; left: 48px; right: 48px; bottom: 52px; display: flex; gap: 34px; font: 400 15.5px/1 var(--cond); color: var(--t2) }
+.chavem span { display: inline-flex; align-items: center; gap: 9px }
+.chavem .ch { width: 34px; border-top: 2.4px solid var(--tinta) }
+.chavem .po { width: 34px; height: 3.4px; background: radial-gradient(circle at 1.7px 1.7px, var(--tinta) 1.6px, transparent 1.8px) 0 0 / 7.4px 3.4px repeat-x }
+
+/* linhas de duas alturas nas compras */
+.tb[data-d="1"] td { padding-top: 3.2px; padding-bottom: 3.2px; line-height: 1.16 }
+.tb[data-d="1"] td small { display: block; font-size: 12.8px; color: var(--t2) }
+.tb[data-d="1"] th, .tb[data-d="1"] td { padding-left: 6px; padding-right: 6px }
+.tb[data-d="1"] th:first-child, .tb[data-d="1"] td:first-child { padding-left: 0 }
+.tb[data-d="1"] th:last-child, .tb[data-d="1"] td:last-child { padding-right: 0 }
+#a-tab .tb td { padding-top: 5.2px; padding-bottom: 5.2px }
+#a-tab .tb .leg { line-height: 1.1 }
+#o-t td { padding-top: 5.5px; padding-bottom: 5.5px }
+#r-tab .tb td { padding-top: 5px; padding-bottom: 5px }
+#d-usu .tb td { padding-top: 12.5px; padding-bottom: 12.5px }
+#f-pen .tb td { padding-top: 10px; padding-bottom: 10px }
+#e-sie .tb td, #e-reg .tb td { padding-top: 7px; padding-bottom: 7px }
+#m-tec .tb td, #m-fin .tb td { padding-top: 6.5px; padding-bottom: 6.5px }
+.aten li { padding: 9.5px 0 9.5px 22px }
+.aten li::before { top: 14px }
+
+/* matriz */
+.mz .col { height: 44px; font-size: 12.8px; line-height: 1.08; letter-spacing: -.005em; white-space: normal }
+.mz .lin { width: 462px !important }
+.mz .lin b { flex: 0 0 177px }
+.mz .mod-t { position: absolute; left: 0; height: 31px; padding-top: 9px; font: 400 14.5px/1.2 var(--cond); color: var(--t2) }
+.mz .lin span { padding-right: 0 }
+
+/* organograma */
+.og { position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; border-radius: 4px; background: var(--tinta); color: #fff }
+.og b { font: 600 18.5px/1.2 Barlow; white-space: nowrap }
+.og span { font: 400 14.5px/1.2 var(--cond); color: #c6d8dd; white-space: nowrap }
+.og.raiz b { font-size: 38px; font-weight: 700; line-height: 1; letter-spacing: .01em }
+.og.ob7 b { font: 600 17.5px/1.15 var(--cond) }
+.og.ft { align-items: flex-start; text-align: left; background: #e8f0f2; color: var(--tinta); padding-left: 13px; border-radius: 3px }
+.og.ft b { font: 500 14.5px/1.1 var(--cond) }
+.og.ft.fs { background: #fff; border: 1.5px solid var(--tinta); padding-left: 11.5px }
+.ogm { position: absolute; font: 400 13px/1.2 var(--cond); color: var(--t2) }
+.fios circle.chei { fill: var(--tinta) }
+
+/* formulários do cadastro */
+.cp { margin-bottom: 17px }
+.cp p, .gr { font-size: 13.5px; line-height: 1.2; color: var(--t2); margin-bottom: 4px }
+.cp span { display: block; height: 36px; border: 1.2px solid #8ba4ac; border-radius: 3px; padding: 8.5px 10px; font: 500 15px/1.15 var(--cond); white-space: nowrap; overflow: hidden }
+.cp2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px }
+.gr { margin-top: 5px; margin-bottom: 6px }
+.op li { display: flex; gap: 9px; align-items: center; border: 1.2px solid var(--linha); border-radius: 3px; padding: 8.5px 10px; margin-bottom: 8px; line-height: 1.2 }
+.op li b { font: 500 15px/1.2 var(--cond); display: block }
+.op li small { font-size: 13px; color: var(--t2) }
+.op li.on { border-color: var(--tinta); background: #e8f1f4 }
+.op li.on b { font-weight: 600 }
+.op li i { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #8ba4ac; background: #fff }
+.op li.on i { border: 4.5px solid var(--tinta) }
+.op.lado { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; margin-bottom: 9px }
+.mc { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px }
+.mc li { display: flex; gap: 9px; align-items: center; padding: 8px 0; font-size: 15px; line-height: 1.2; color: var(--t2) }
+.mc li.on { color: var(--tinta); font-weight: 500 }
+.mc li i { flex: none; width: 15px; height: 15px; border-radius: 2px; border: 1.5px solid #8ba4ac; background: #fff; position: relative }
+.mc li.on i { background: var(--tinta); border-color: var(--tinta) }
+.mc li.on i::after { content: ""; position: absolute; left: 3.6px; top: .4px; width: 3.6px; height: 7.4px; border-right: 1.9px solid #fff; border-bottom: 1.9px solid #fff; transform: rotate(42deg) }
+.tst { display: flex; align-items: center; gap: 10px; margin: 2px 0 16px }
+.pe { margin-top: auto; display: flex; justify-content: flex-end; gap: 9px }
+#n-emp > h3, #n-usu > h3 { font-size: 17px; margin-bottom: 13px }
+
+/* parte técnica */
+code { font: 500 14px/1.15 Inconsolata, Consolas, monospace; font-stretch: 87.5% }
+.tm, .tq, .tc, .te, .tk, .tl2, .traiz, .tev { position: absolute; border-radius: 4px }
+.tm { background: #cddfe5; display: flex; align-items: center; padding: 0 16px; font: 600 19px/1 Barlow }
+.tm.fora { background: #fff; border: 1.5px solid var(--tinta) }
+.tm.meio { justify-content: center; font-size: 20px }
+.tt { position: absolute; font: 600 19px/1.2 Barlow }
+
+.tq { background: #e8f0f2; padding: 0 13px 0 17px; display: flex; flex-direction: column; justify-content: center }
+.tq.fora { background: #fff; border: 1.5px solid var(--tinta) }
+.tq h3, .tk h3 { display: flex; justify-content: space-between; align-items: baseline; font: 600 16.5px/1.2 Barlow }
+.tq h3 small, .tk h3 small { font: 400 12.8px/1 var(--cond); color: var(--t2); white-space: nowrap; flex: none; margin-left: 8px }
+.tq > code { font-weight: 600; margin-top: 4px }
+.tq p { font: 400 13.3px/1.22 var(--cond); color: var(--t2); margin-top: 4px }
+.tq p code { font-size: 13px }
+
+.tc { border: 1.3px solid var(--linha); padding: 0 6px 0 16px; display: grid; grid-template-columns: 187px 187px 1fr; align-content: center; row-gap: 6px }
+.tc div { min-width: 0; white-space: nowrap }
+.tc code { display: block; font-weight: 600 }
+.tc span { display: block; font: 400 13.6px/1.2 var(--cond); color: var(--t2) }
+
+.te { background: var(--tinta); color: #fff; padding: 0 16px 0 20px; display: flex; flex-direction: column; justify-content: center }
+.te h3 { font: 600 16.5px/1.2 Barlow }
+.te p { font: 400 14.6px/1.24 var(--cond); margin-top: 2px }
+.te small { display: block; font: 400 13.2px/1.24 var(--cond); color: #b7cdd4; margin-top: 4px }
+
+.tk { background: #e8f0f2; padding: 5px 13px 0 14px; font: 400 13.3px/1.2 var(--cond); color: var(--t2) }
+.tk h3 { color: var(--tinta); font-size: 15.5px }
+.tk code { color: var(--tinta); white-space: nowrap; font-size: 13.2px }
+.tl2 { background: #fff; border: 1.5px solid var(--tinta); padding: 0 15px; display: flex; flex-direction: column; justify-content: center }
+.tl2 h3 { font: 600 16.5px/1.2 Barlow }
+.tl2 p { font: 400 13.6px/1.22 var(--cond); color: var(--t2) }
+.traiz { background: #cddfe5; display: flex; flex-direction: column; align-items: center; justify-content: center }
+.traiz h3 { font: 700 29px/1 Barlow }
+.traiz code { margin-top: 4px; font-size: 14.5px }
+.tev { background: var(--tinta); color: #fff; display: grid; grid-template-columns: 176px 1fr; align-items: center; padding: 0 28px }
+.tev > h3 { font: 700 44px/1 Barlow; letter-spacing: -.01em }
+.tev ol { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px }
+.tev li { font: 400 14.8px/1.32 var(--cond); color: #c6d8dd }
+.tev li b { display: block; font: 600 17.5px/1.35 Barlow; color: #fff }
+</style>
+</head>
+<body>
+<p style="font-family:Barlow;font-weight:400">a<b style="font-weight:500">a</b><b style="font-weight:600">a</b><b style="font-weight:700">a</b></p>
+<p style="font-family:'Barlow Semi Condensed';font-weight:400">a<b style="font-weight:500">a</b><b style="font-weight:600">a</b><b style="font-weight:700">a</b></p>
+<p style="font-family:Inconsolata;font-stretch:87.5%;font-weight:500">a<b style="font-weight:600">a</b></p>
+<script>
+// Números de exemplo. Tudo em R$ mil. Totais são calculados aqui, nunca digitados nas telas.
+const HOJE = "2026-12-21";
+const soma = (l, f = (x) => x) => l.reduce((s, x) => s + f(x), 0);
+const diasAte = (d) => Math.round((Date.parse(d) - Date.parse(HOJE)) / 864e5);
+
+const erros = [];
+const confere = (nome, a, b) => {
+  if (Math.abs(a - b) > 1e-9) erros.push(`${nome}: ${a} diferente de ${b}`);
+};
+
+// ---------- obra principal ----------
+const obra = {
+  nome: "Residencial Aurora",
+  inicio: "2026-03-02",
+  termino: "2027-11-30",
+  receita: 24000,
+};
+
+// orçado, pago, a pagar (com nota), pedidos e contratos ainda sem nota
+const etapas = [
+  { n: "Fundação", orc: 2230, pago: 2358, apagar: 12, ped: 0, fis: 100, plan: 100 },
+  { n: "Estrutura", orc: 4300, pago: 2943, apagar: 412, ped: 690, fis: 62, plan: 78 },
+  { n: "Alvenaria", orc: 1520, pago: 318, apagar: 146, ped: 504, fis: 20, plan: 36 },
+  { n: "Instalações", orc: 2650, pago: 402, apagar: 118, ped: 730, fis: 6, plan: 14 },
+  { n: "Revestimento", orc: 2100, pago: 0, apagar: 64, ped: 386, fis: 0, plan: 0 },
+  { n: "Acabamento", orc: 2100, pago: 0, apagar: 0, ped: 180, fis: 0, plan: 0 },
+];
+const juntar = (n, l) => ({
+  n,
+  orc: soma(l, (e) => e.orc),
+  pago: soma(l, (e) => e.pago),
+  apagar: soma(l, (e) => e.apagar),
+  ped: soma(l, (e) => e.ped),
+});
+const comp = (e) => e.pago + e.apagar + e.ped;
+const direto = juntar("Custo direto", etapas);
+const indireto = { n: "Custo indireto", orc: 2300, pago: 968, apagar: 74, ped: 96 };
+const despesas = { n: "Despesas", orc: 1200, pago: 611, apagar: 38, ped: 0 };
+const classes = [direto, indireto, despesas];
+const total = juntar("Total da obra", classes);
+const estouro = soma([...etapas, indireto, despesas], (e) => Math.max(0, comp(e) - e.orc));
+const custoPrevisto = total.orc + estouro;
+const resultado = obra.receita - custoPrevisto;
+
+confere("orçado", total.orc, 18400);
+confere("pago", total.pago, 7600);
+confere("a pagar", total.apagar, 864);
+confere("pedidos e contratos", total.ped, 2586);
+confere("comprometido", comp(total), 11050);
+
+// físico da obra = média das etapas pelo peso no orçamento direto
+const fisico = Math.round(soma(etapas, (e) => e.orc * e.fis) / direto.orc);
+const fisicoPlan = Math.round(soma(etapas, (e) => e.orc * e.plan) / direto.orc);
+confere("físico", fisico, 36);
+confere("físico planejado", fisicoPlan, 44);
+
+// itens da etapa Estrutura (concreto dividido 75% torre, 25% garagem)
+const itensEstrutura = [
+  { c: "Concreto usinado", u: "Torre", orc: 810, pago: 573, apagar: 72, ped: 108, foco: true },
+  { c: "Concreto usinado", u: "Garagem", orc: 270, pago: 191, apagar: 24, ped: 36 },
+  { c: "Aço CA-50", u: "Torre", orc: 1010, pago: 716, apagar: 144, ped: 126 },
+  { c: "Formas de madeira", u: "Torre", orc: 490, pago: 343, apagar: 32, ped: 0 },
+  { c: "Mão de obra", u: "Torre", orc: 1720, pago: 1120, apagar: 140, ped: 420 },
+];
+{
+  const s = juntar("", itensEstrutura);
+  for (const k of ["orc", "pago", "apagar", "ped"]) confere("itens da estrutura, " + k, s[k], etapas[1][k]);
+}
+// de onde vem o comprometido de "Concreto usinado, Torre"
+const composicao = [
+  { d: "Pedido PC-1182, falta entregar", v: 144, p: 75, k: "ped" },
+  { d: "Título 10482, nota 8841", v: 96, p: 75, k: "apagar" },
+  { d: "14 títulos já pagos", v: 764, p: 75, k: "pago" },
+];
+for (const c of composicao) confere("composição " + c.k, (c.v * c.p) / 100, itensEstrutura[0][c.k]);
+
+// ---------- meses ----------
+const meses = [
+  "mar/26", "abr/26", "mai/26", "jun/26", "jul/26", "ago/26", "set/26", "out/26", "nov/26", "dez/26",
+  "jan/27", "fev/27", "mar/27", "abr/27", "mai/27", "jun/27", "jul/27", "ago/27", "set/27", "out/27", "nov/27",
+];
+const curvaPlan = [1, 4, 8, 13, 19, 25, 32, 38, 44, 50, 55, 60, 66, 71, 76, 81, 86, 90, 94, 97, 100];
+const curvaReal = [1, 3, 5, 9, 14, 19, 25, 31, 36];
+const pagoMes = [214, 386, 498, 702, 884, 1046, 1128, 1196, 1158, 388]; // dezembro até o dia 21
+confere("pago por mês", soma(pagoMes), total.pago);
+confere("curva planejada em novembro", curvaPlan[8], fisicoPlan);
+confere("curva realizada em novembro", curvaReal[8], fisico);
+const pagoAcum = pagoMes.map((_, i) => soma(pagoMes.slice(0, i + 1)));
+const curvaPago = pagoAcum.map((v) => (100 * v) / total.orc);
+
+const datas = {
+  Fundação: { p: ["2026-03-02", "2026-07-31"], r: ["2026-03-02", "2026-08-21"] },
+  Estrutura: { p: ["2026-07-15", "2027-01-15"], r: ["2026-08-03", null] },
+  Alvenaria: { p: ["2026-10-01", "2027-03-31"], r: ["2026-10-19", null] },
+  Instalações: { p: ["2026-10-15", "2027-08-31"], r: ["2026-11-16", null] },
+  Revestimento: { p: ["2027-02-01", "2027-08-31"], r: null },
+  Acabamento: { p: ["2027-05-03", "2027-11-30"], r: null },
+};
+
+// ---------- contas a pagar ----------
+const titulos = [
+  ["2026-12-14", "Estacas Central", "NF 3312", "Retenção das estacas", "Fundação", 12],
+  ["2026-12-17", "Prefeitura", "Guia 118", "Taxa de alvará", "Despesas", 6],
+  ["2026-12-28", "Concreteira Norte", "NF 8841", "Concreto usinado", "Estrutura", 96],
+  ["2027-01-05", "Comercial do Aço", "NF 5520, 1 de 3", "Aço CA-50", "Estrutura", 48],
+  ["2027-01-05", "Vigia Predial", "NF 77", "Vigilância do canteiro", "Indireto", 14],
+  ["2027-01-08", "Empreiteira Estrutural", "Medição 9", "Contrato CT-014", "Estrutura", 140],
+  ["2027-01-11", "Locadora de Gruas", "Medição 5", "Contrato CT-009", "Indireto", 22],
+  ["2027-01-12", "Empreiteira Alvenaria", "Medição 2", "Contrato CT-021", "Alvenaria", 62],
+  ["2027-01-15", "Elétrica Predial", "Medição 3", "Contrato CT-023", "Instalações", 52],
+  ["2027-02-02", "Casa dos Tubos", "NF 930", "Tubos e conexões", "Instalações", 26],
+  ["2027-02-03", "Locadora de Geradores", "NF 412, 2 de 2", "Gerador", "Indireto", 22],
+  ["2027-02-04", "Comercial do Aço", "NF 5520, 2 de 3", "Aço CA-50", "Estrutura", 48],
+  ["2027-02-10", "Cerâmica Central", "NF 2204, 1 de 2", "Bloco cerâmico", "Alvenaria", 42],
+  ["2027-02-15", "Madeireira Central", "NF 1377", "Formas de madeira", "Estrutura", 32],
+  ["2027-02-16", "Distribuidora de energia", "Taxa 77", "Ligação de energia", "Despesas", 12],
+  ["2027-02-18", "Andaimes Fachada", "NF 640, 1 de 2", "Andaime fachadeiro", "Revestimento", 32],
+  ["2027-03-05", "Seguradora", "Apólice, 2 de 2", "Seguro da obra", "Despesas", 20],
+  ["2027-03-08", "Comercial do Aço", "NF 5520, 3 de 3", "Aço CA-50", "Estrutura", 48],
+  ["2027-03-12", "Cerâmica Central", "NF 2204, 2 de 2", "Bloco cerâmico", "Alvenaria", 42],
+  ["2027-03-18", "Andaimes Fachada", "NF 640, 2 de 2", "Andaime fachadeiro", "Revestimento", 32],
+  ["2027-03-30", "Locadora de Contêineres", "NF 205", "Contêineres", "Indireto", 16],
+  ["2027-04-09", "Quadros e Painéis", "NF 718", "Quadros de medição", "Instalações", 40],
+].map(([venc, forn, doc, ref, etapa, v]) => ({ venc, forn, doc, ref, etapa, v, tipo: "Nota" }));
+confere("títulos a pagar", soma(titulos, (t) => t.v), total.apagar);
+for (const e of [...etapas, { ...indireto, n: "Indireto" }, despesas])
+  confere("títulos de " + e.n, soma(titulos.filter((t) => t.etapa === e.n), (t) => t.v), e.apagar);
+
+const previsoes30 = [
+  ["2027-01-14", "Concreteira Norte", "PC-1182", "Concreto usinado", "Estrutura", 144],
+  ["2027-01-18", "Comercial do Aço", "PC-1190", "Aço CA-50", "Estrutura", 126],
+  ["2027-01-20", "Empreiteira Alvenaria", "CT-021", "Medição 3", "Alvenaria", 48],
+].map(([venc, forn, doc, ref, etapa, v]) => ({ venc, forn, doc, ref, etapa, v, tipo: "Previsão" }));
+
+// prazos: vencidas entram no primeiro
+const prazos = [
+  { r: "Até 30 dias", ate: 30, prev: 318, novo: 60, entra: 760, fim: "2027-01-20" },
+  { r: "31 a 45", ate: 45, prev: 264, novo: 90, entra: 380, fim: "2027-02-04" },
+  { r: "46 a 60", ate: 60, prev: 331, novo: 140, entra: 410, fim: "2027-02-19" },
+  { r: "61 a 90", ate: 90, prev: 612, novo: 390, entra: 740, fim: "2027-03-21" },
+  { r: "91 a 120", ate: 120, prev: 497, novo: 520, entra: 770, fim: "2027-04-20" },
+];
+const prevDepois = 564;
+confere("previsões", soma(prazos, (p) => p.prev) + prevDepois, total.ped);
+confere("previsões até 30 dias", soma(previsoes30, (p) => p.v), prazos[0].prev);
+const vencidas = soma(titulos.filter((t) => diasAte(t.venc) < 0), (t) => t.v);
+
+const caixa = {
+  clientes: 6492,
+  adiantamentos: 350,
+  aportes: 1600,
+  devolucoes: 200,
+  contas: [
+    { n: "Conta movimento", v: 418 },
+    { n: "Conta aplicação", v: 224 },
+  ],
+};
+caixa.recebido = caixa.clientes + caixa.adiantamentos;
+caixa.saldo = caixa.recebido + caixa.aportes - total.pago - caixa.devolucoes;
+confere("saldo das contas", soma(caixa.contas, (c) => c.v), caixa.saldo);
+caixa.medido = (obra.receita * fisico) / 100;
+caixa.areceber = obra.receita - caixa.recebido;
+
+{
+  let de = -Infinity, saldo = caixa.saldo;
+  for (const p of prazos) {
+    p.nota = soma(titulos.filter((t) => diasAte(t.venc) > de && diasAte(t.venc) <= p.ate), (t) => t.v);
+    confere("fim do prazo " + p.r, diasAte(p.fim), p.ate);
+    p.sai = p.nota + p.prev + p.novo;
+    p.ini = saldo;
+    saldo = p.saldo = saldo + p.entra - p.sai;
+    de = p.ate;
+  }
+}
+confere("notas por prazo", soma(prazos, (p) => p.nota), total.apagar);
+const aporte = -Math.min(...prazos.map((p) => p.saldo));
+const fisicoEm = (d) => {
+  const [a, m, dia] = d.split("-").map(Number);
+  const i = (a - 2026) * 12 + (m - 3); // índice do mês em "meses"
+  const noMes = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return Math.round(curvaPlan[i - 1] + ((curvaPlan[i] - curvaPlan[i - 1]) * dia) / noMes);
+};
+
+// ---------- contas pagas de dezembro ----------
+const pagos = [
+  ["2026-12-01", "Empreiteira Estrutural", "Medição 8", "Contrato CT-014", "Estrutura", 140],
+  ["2026-12-03", "Concreteira Norte", "NF 8790", "Concreto usinado", "Estrutura", 50],
+  ["2026-12-04", "Vigia Predial", "NF 71", "Vigilância do canteiro", "Indireto", 14],
+  ["2026-12-07", "Folha de pagamento", "Novembro", "Administração local", "Indireto", 40],
+  ["2026-12-08", "Cerâmica Central", "NF 2190", "Bloco cerâmico", "Alvenaria", 26],
+  ["2026-12-10", "Locadora de Gruas", "Medição 4", "Contrato CT-009", "Indireto", 22],
+  ["2026-12-11", "Casa dos Tubos", "NF 905", "Tubos e conexões", "Instalações", 18],
+  ["2026-12-15", "Empreiteira Alvenaria", "Medição 1", "Contrato CT-021", "Alvenaria", 58],
+  ["2026-12-18", "Seguradora", "Apólice, 1 de 2", "Seguro da obra", "Despesas", 20],
+].map(([d, forn, doc, ref, etapa, v]) => ({ d, forn, doc, ref, etapa, v }));
+confere("pagos em dezembro", soma(pagos, (p) => p.v), pagoMes[9]);
+const foraDoPago = [
+  { n: "Previsão trocada pela nota", q: 3, v: 240 },
+  { n: "Adiantamento abatido na nota", q: 1, v: 25 },
+  { n: "Título cancelado", q: 1, v: 9 },
+];
+
+// ---------- suprimentos ----------
+const pedidos = [
+  { c: "PC-1182", n: "Concreto usinado", e: "Estrutura", t: 420, f: 276 },
+  { c: "PC-1188", n: "Locação de gerador", e: "Indireto", t: 80, f: 44 },
+  { c: "PC-1190", n: "Aço CA-50", e: "Estrutura", t: 218, f: 92 },
+  { c: "PC-1197", n: "Bloco cerâmico", e: "Alvenaria", t: 298, f: 84 },
+  { c: "PC-1201", n: "Cabos e eletrodutos", e: "Instalações", t: 190, f: 0 },
+  { c: "PC-1204", n: "Tubos e conexões", e: "Instalações", t: 176, f: 26 },
+  { c: "PC-1206", n: "Argamassa", e: "Revestimento", t: 86, f: 0 },
+  { c: "PC-1209", n: "Esquadrias", e: "Acabamento", t: 180, f: 0 },
+];
+const contratos = [
+  { c: "CT-009", n: "Locação de grua", e: "Indireto", t: 170, f: 110 },
+  { c: "CT-014", n: "Estrutura", e: "Estrutura", t: 1680, f: 1260 },
+  { c: "CT-021", n: "Alvenaria", e: "Alvenaria", t: 410, f: 120 },
+  { c: "CT-023", n: "Elétrica", e: "Instalações", t: 520, f: 240 },
+  { c: "CT-024", n: "Hidráulica", e: "Instalações", t: 260, f: 150 },
+  { c: "CT-027", n: "Fachada", e: "Revestimento", t: 300, f: 0 },
+];
+const saldoPed = soma(pedidos, (p) => p.t - p.f);
+const saldoCon = soma(contratos, (p) => p.t - p.f);
+confere("saldo de pedidos e contratos", saldoPed + saldoCon, total.ped);
+for (const e of [...etapas, { ...indireto, n: "Indireto" }])
+  confere("compras de " + e.n, soma([...pedidos, ...contratos].filter((p) => p.e === e.n), (p) => p.t - p.f), e.ped);
+const solicitacoes = [
+  { c: "SC-0448", n: "Porcelanato 60 x 60", e: "Acabamento", v: 96, s: "Em cotação" },
+  { c: "SC-0451", n: "Tinta acrílica", e: "Acabamento", v: 38, s: "Em cotação" },
+  { c: "SC-0452", n: "Quadro de distribuição", e: "Instalações", v: 41, s: "Autorizada" },
+  { c: "SC-0455", n: "Minigrua", e: "Indireto", v: 22, s: "A autorizar" },
+  { c: "SC-0457", n: "Equipamento de proteção", e: "Indireto", v: 15, s: "Autorizada" },
+];
+const saldoSol = soma(solicitacoes, (s) => s.v);
+const estoque = [
+  { n: "Aço CA-50", v: 41 },
+  { n: "Bloco cerâmico", v: 28 },
+  { n: "Cimento", v: 15 },
+  { n: "Tubos e conexões", v: 12 },
+];
+
+// ---------- todas as obras ----------
+const obras = [
+  { n: obra.nome, orc: total.orc, pago: total.pago, apagar: total.apagar, ped: total.ped, fim: custoPrevisto, rec: obra.receita, fis: fisico, plan: fisicoPlan },
+  { n: "Edifício Horizonte", orc: 26700, pago: 21930, apagar: 1120, ped: 1560, fim: 26700, rec: 33900, fis: 84, plan: 83 },
+  { n: "Residencial Bela Vista", orc: 9850, pago: 8905, apagar: 684, ped: 625, fim: 10630, rec: 11600, fis: 88, plan: 96 },
+  { n: "Galpão Norte", orc: 7200, pago: 742, apagar: 138, ped: 430, fim: 7200, rec: 9100, fis: 9, plan: 8 },
+];
+const todas = { ...juntar("Todas as obras", obras), fim: soma(obras, (o) => o.fim), rec: soma(obras, (o) => o.rec) };
+for (const o of obras) if (o.fim < o.orc || o.fim < comp(o)) erros.push("custo previsto menor que o possível: " + o.n);
+
+// ---------- fechamento de novembro ----------
+const rgo = {
+  out: { fis: 31, comp: 9884, pago: 6054, recebido: 5682 },
+  nov: { fis: 36, plan: 44, comp: 10742, pago: 7212, apagar: 918, ped: 2612, recebido: 6322, aportes: 1600, devol: 200 },
+  insumos: [
+    { n: "Materiais", v: 4630 },
+    { n: "Mão de obra direta", v: 3510 },
+    { n: "Equipamentos", v: 1061 },
+    { n: "Mão de obra indireta", v: 912 },
+    { n: "Despesas", v: 629 },
+  ],
+};
+// contas a pagar vistas no dia do fechamento, 30/11
+rgo.prazos = [
+  { r: "30", nota: 566, prev: 372 },
+  { r: "45", nota: 108, prev: 216 },
+  { r: "60", nota: 96, prev: 318 },
+  { r: "90", nota: 104, prev: 584 },
+  { r: "120", nota: 44, prev: 522 },
+  { r: "depois", nota: 0, prev: 600 },
+];
+confere("RGO: a pagar por prazo", soma(rgo.prazos, (p) => p.nota), rgo.nov.apagar);
+confere("RGO: previsões por prazo", soma(rgo.prazos, (p) => p.prev), rgo.nov.ped);
+rgo.nov.saldo = rgo.nov.recebido + rgo.nov.aportes - rgo.nov.pago - rgo.nov.devol;
+confere("RGO: comprometido", rgo.nov.pago + rgo.nov.apagar + rgo.nov.ped, rgo.nov.comp);
+confere("RGO: insumos", soma(rgo.insumos, (i) => i.v), rgo.nov.comp);
+confere("RGO: pago", rgo.nov.pago, pagoAcum[8]);
+confere("RGO: pago em outubro", rgo.out.pago, pagoAcum[7]);
+confere("RGO: caixa de dezembro", rgo.nov.saldo + (caixa.recebido - rgo.nov.recebido) - pagoMes[9], caixa.saldo);
+
+// ---------- conferência ----------
+const pendencias = [
+  { t: "Títulos sem item do orçamento", q: 5, v: 46, f: "Apropriar no item da obra" },
+  { t: "Previsões vencidas sem nota", q: 4, v: 61, f: "Trocar pela nota ou cancelar" },
+  { t: "Notas sem pedido de compra", q: 3, v: 28, f: "Ligar a nota ao pedido" },
+  { t: "Etapas acima do orçado", q: 1, v: estouro, f: "Rever o lançamento ou o orçamento" },
+  { t: "Pagamentos lançados direto no banco", q: 1, v: 8, f: "Lançar o título correspondente" },
+];
+
+if (typeof module !== "undefined") {
+  console.log(erros.length ? "ERROS:\n" + erros.join("\n") : "todas as somas batem");
+  console.log({ estouro, custoPrevisto, resultado, vencidas, aporte, saldo: caixa.saldo, saldoPed, saldoCon, saldoSol });
+  console.table(prazos.map(({ r, nota, prev, novo, entra, sai, ini, saldo }) => ({ r, ini, entra, nota, prev, novo, sai, saldo })));
+  console.log("físico previsto:", prazos.map((p) => fisicoEm(p.fim)).join(", "), "| todas:", todas, "resultado", todas.rec - todas.fim);
+  console.log("dias da semana de vencimentos no fim de semana:", titulos.concat(previsoes30).filter((t) => [0, 6].includes(new Date(t.venc).getUTCDay())).map((t) => t.venc).join(", ") || "nenhum");
+  console.log("pagos no fim de semana:", pagos.filter((t) => [0, 6].includes(new Date(t.d).getUTCDay())).map((t) => t.d).join(", ") || "nenhum");
+}
+</script>
+<script>
+// ---------- texto e números ----------
+const NB = "\u00a0";
+const nf = (n, c = 0) =>
+  n.toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c }).replace("-", "\u2212");
+const rs = (v) => `R$${NB}${nf(v)}${NB}mil`;
+const mi = (v) => `R$${NB}${nf(v / 1000, 2)}${NB}mi`;
+const pc = (a, b, c = 0) => nf((100 * a) / b, c) + "%";
+const dt = (d) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const dc = (d) => `${d.slice(8)}/${d.slice(5, 7)}`;
+const sinal = (v) => (v > 0 ? "+" : "") + nf(v);
+
+// ---------- svg ----------
+const svg = (w, h, s, rot) =>
+  `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" ${rot ? `role="img" aria-label="${rot}"` : 'aria-hidden="true"'}>${s}</svg>`;
+const r1 = (n) => Math.round(n * 10) / 10;
+const ret = (x, y, w, h, f, ex = "") =>
+  `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(Math.max(w, 0))}" height="${r1(h)}" fill="${f}" ${ex}/>`;
+const lin = (x1, y1, x2, y2, c, w = 1, ex = "") =>
+  `<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" stroke="${c}" stroke-width="${w}" ${ex}/>`;
+const tx = (x, y, t, a = "start", cl = "", st = "") =>
+  `<text x="${r1(x)}" y="${r1(y)}" text-anchor="${a}" class="${cl}" ${st ? `style="${st}"` : ""}>${t}</text>`;
+
+const AZUIS = [
+  ["pago", "var(--pago)"],
+  ["apagar", "var(--apagar)"],
+  ["ped", "var(--ped)"],
+];
+
+// barra do orçado: por dentro pago, a pagar e pedidos; o que passa do orçado sai em laranja
+function barra(x, y, w, h, e, k = w / e.orc, vao = 1.5, fundo = "var(--cal)") {
+  const lim = x + e.orc * k;
+  let s = ret(x, y, e.orc * k, h, fundo);
+  let px = x;
+  for (const [c, cor] of AZUIS) {
+    if (!e[c]) continue;
+    const fim = Math.min(px + e[c] * k, lim);
+    if (fim > px) s += ret(px, y, Math.max(fim - px - vao, 0.8), h, cor);
+    px = fim;
+  }
+  const passa = comp(e) - e.orc;
+  if (passa > 0) s += ret(lim + vao, y, passa * k, h, "var(--alerta)");
+  return s;
+}
+const barrinha = (w, h, e) => svg(w * 1.09, h, barra(0, 0, w, h, e) + lin(w, -2, w, h + 2, "var(--tinta)", 1.5));
+
+// barra simples de andamento
+const andamento = (w, h, a, b, cor = "var(--fis)") =>
+  svg(w, h, ret(0, 0, w, h, "var(--cal)") + ret(0, 0, (w * a) / b, h, cor));
+
+// prédio do orçamento: cada andar é uma etapa, a parede direita é o orçado
+function predio({ x, y, w, h, laje = 2, parede = 2, fs = 13, vaoRot = 10, chao = 26, tam = "", fundo }) {
+  let s = "";
+  let cy = y;
+  const st = tam || "";
+  [...etapas].reverse().forEach((e) => {
+    const enterrado = e.n === "Fundação";
+    if (enterrado) {
+      // linha do terreno com a hachura de corte
+      s += lin(x - chao * 3.6, cy + laje / 2, x + w + chao * 3.6, cy + laje / 2, "var(--tinta)", laje * 1.15);
+      for (const lado of [x - chao * 3.6, x + w + chao * 1.5])
+        for (let i = 0; i < 6; i++)
+          s += lin(lado + i * chao * 0.4 + chao * 0.3, cy + laje * 1.4, lado + i * chao * 0.4, cy + laje * 1.4 + chao * 0.3, "var(--tinta)", Math.max(1, laje * 0.35));
+      cy += laje * 1.6;
+    }
+    s += barra(x, cy, w, h, e, w / e.orc, laje > 3 ? 3 : 1.5, fundo);
+    s += tx(x - vaoRot, cy + h / 2 + fs * 0.34, e.n, "end", "", st);
+    const passou = comp(e) > e.orc;
+    s += tx(x + w + (passou ? ((comp(e) - e.orc) / e.orc) * w : 0) + vaoRot, cy + h / 2 + fs * 0.34, pc(comp(e), e.orc), "start", passou ? "al" : "f", st);
+    cy += h;
+    if (!enterrado) {
+      s += ret(x, cy, w, laje, "var(--tinta)");
+      cy += laje;
+    }
+  });
+  const topo = y - laje;
+  const pe = cy;
+  s = ret(x, topo, w, laje, "var(--tinta)") + s;
+  s += lin(x, topo, x, pe, "var(--tinta)", parede) + lin(x + w, topo, x + w, pe, "var(--tinta)", parede);
+  return { s, alt: pe - y };
+}
+
+// curva S: previsto e executado (verde), pago (azul)
+function curvaS({ w, h, ml = 36, mr = 12, mt = 10, mb = 22, cada = 3, rotulos = false }) {
+  const n = meses.length - 1;
+  const X = (i) => ml + ((w - ml - mr) * i) / n;
+  const Y = (v) => mt + (h - mt - mb) * (1 - v / 100);
+  let s = "";
+  for (const v of [0, 25, 50, 75, 100]) {
+    s += lin(ml, Y(v), w - mr, Y(v), v ? "var(--linha2)" : "var(--linha)", 1);
+    s += tx(ml - 7, Y(v) + 4.5, v + "%", "end");
+  }
+  meses.forEach((m, i) => {
+    if (i % cada === 0 || (i === n && n % cada !== 1)) s += tx(X(i), h - 4, m, i === 0 ? "start" : i === n ? "end" : "middle");
+  });
+  const cam = (l) => l.map((v, i) => `${i ? "L" : "M"}${r1(X(i))} ${r1(Y(v))}`).join("");
+  const hx = X(8 + 21 / 31);
+  s += lin(hx, mt - 4, hx, Y(0), "var(--t2)", 1, 'stroke-dasharray="2 3"');
+  s += `<path d="${cam(curvaPlan)}" fill="none" stroke="var(--fis)" stroke-width="2.2" stroke-dasharray="6 4.5"/>`;
+  const pg = curvaPago.slice(0, 9);
+  s += `<path d="${cam(pg)}L${r1(hx)} ${r1(Y(curvaPago[9]))}" fill="none" stroke="var(--pago)" stroke-width="2.4"/>`;
+  s += `<path d="${cam(curvaReal)}" fill="none" stroke="var(--fis)" stroke-width="4.2"/>`;
+  s += `<circle cx="${r1(X(8))}" cy="${r1(Y(36))}" r="5.5" fill="var(--fis)" stroke="#fff" stroke-width="2"/>`;
+  s += `<circle cx="${r1(hx)}" cy="${r1(Y(curvaPago[9]))}" r="4.5" fill="var(--pago)" stroke="#fff" stroke-width="2"/>`;
+  if (rotulos) {
+    s += tx(hx + 6, mt + 6, "hoje");
+    const nome = (x, y, cor, t, tr) => lin(x, y - 4.5, x + 22, y - 4.5, cor, tr ? 2.4 : 4, tr ? 'stroke-dasharray="6 3"' : "") + tx(x + 30, y, t, "start", "f");
+    s += nome(X(13.6), Y(56), "var(--fis)", "Previsto na versão zero", 1);
+    s += nome(hx + 14, Y(36), "var(--pago)", `Pago: ${nf(curvaPago[9], 0)}% do orçado até hoje`);
+    s += nome(hx + 14, Y(36) + 24, "var(--fis)", `Executado: ${fisico}% em novembro`);
+  } else s += tx(hx + 5, mt + 6, "hoje");
+  return svg(w, h, s, "Curva do previsto, do executado e do pago, mês a mês");
+}
+
+// cronograma das etapas
+function cronograma({ w, h, ml = 96, mr = 118 }) {
+  const ini = Date.parse("2026-03-01"), fim = Date.parse("2027-11-30");
+  const X = (d) => ml + ((w - ml - mr) * (Date.parse(d) - ini)) / (fim - ini);
+  const topo = 22, alt = (h - topo - 4) / etapas.length;
+  let s = "";
+  meses.forEach((m, i) => {
+    const [a, b] = [2026 + Math.floor((i + 2) / 12), ((i + 2) % 12) + 1];
+    const x = X(`${a}-${String(b).padStart(2, "0")}-01`);
+    if (i % 4 === 0) {
+      s += lin(x, topo - 4, x, h - 4, "var(--linha2)", 1);
+      s += tx(x + 3, 12, m);
+    }
+  });
+  const hx = X(HOJE);
+  etapas.forEach((e, i) => {
+    const d = datas[e.n], y = topo + i * alt, m = y + alt / 2;
+    if (i) s += lin(0, y, w, y, "var(--linha2)", 1);
+    s += tx(0, m + 4.5, e.n, "start", "f");
+    s += ret(X(d.p[0]), m - 11, X(d.p[1]) - X(d.p[0]), 9, "#fff", 'stroke="var(--fis)" stroke-width="1.6"');
+    if (d.r) s += ret(X(d.r[0]), m + 1, (d.r[1] ? X(d.r[1]) : hx) - X(d.r[0]), 10, "var(--fis)");
+    const falta = e.plan - e.fis;
+    s += tx(w, m + 4.5, d.r ? `${e.fis}% de ${e.plan}%` : "Não começou", "end", falta > 0 ? "al" : d.r ? "f" : "");
+  });
+  s += lin(hx, topo - 6, hx, h - 4, "var(--t2)", 1, 'stroke-dasharray="2 3"');
+  s += tx(hx + 4, 12, "hoje");
+  return svg(w, h, s, "Cronograma: previsto em cima, executado embaixo");
+}
+
+// colunas empilhadas
+function colunas({ w, h, itens, mb = 22, mt = 20, larg = 0.56, fmt = nf }) {
+  const max = Math.max(...itens.map((i) => soma(i.p, (p) => p[0])));
+  const passo = w / itens.length, lb = passo * larg;
+  let s = "";
+  itens.forEach((it, i) => {
+    const x = i * passo + (passo - lb) / 2;
+    let y = h - mb;
+    const tot = soma(it.p, (p) => p[0]);
+    for (const [v, cor] of it.p) {
+      if (!v) continue;
+      const a = ((h - mb - mt) * v) / max;
+      s += ret(x, y - a, lb, Math.max(a - 1.5, 1), cor);
+      y -= a;
+    }
+    s += tx(x + lb / 2, y - 6, fmt(tot), "middle", it.al ? "al" : "f");
+    s += tx(x + lb / 2, h - 5, it.r, "middle");
+  });
+  s += lin(0, h - mb, w, h - mb, "var(--tinta)", 1.2);
+  return svg(w, h, s, "Colunas por período");
+}
+
+// colunas com valor negativo
+function saldos({ w, h, itens, larg = 0.56, mt = 20, mb = 20 }) {
+  const mx = Math.max(...itens.map((i) => i.v), 0), mn = Math.min(...itens.map((i) => i.v), 0);
+  const Y = (v) => mt + ((h - mt - mb - 16) * (mx - v)) / (mx - mn);
+  const passo = w / itens.length, lb = passo * larg;
+  let s = "";
+  itens.forEach((it, i) => {
+    const x = i * passo + (passo - lb) / 2, neg = it.v < 0;
+    s += ret(x, Math.min(Y(0), Y(it.v)), lb, Math.max(Math.abs(Y(it.v) - Y(0)), 1.5), neg ? "var(--alerta)" : "var(--entra)");
+    s += tx(x + lb / 2, neg ? Y(it.v) + 14 : Y(it.v) - 6, nf(it.v), "middle", neg ? "al" : "f");
+    s += tx(x + lb / 2, h - 3, it.r, "middle");
+  });
+  s += lin(0, Y(0), w, Y(0), "var(--tinta)", 1.2);
+  return svg(w, h, s, "Saldo em caixa por prazo");
+}
+
+// entradas contra saídas
+function entraSai({ w, h, ml = 0, mt = 20, mb = 22 }) {
+  const max = Math.max(...prazos.map((p) => Math.max(p.entra, p.sai)));
+  const passo = (w - ml) / prazos.length, lb = passo * 0.27;
+  const A = (v) => ((h - mt - mb) * v) / max;
+  let s = "";
+  prazos.forEach((p, i) => {
+    const c = ml + i * passo + passo / 2, xe = c - lb - 3, xs = c + 3, base = h - mb;
+    s += ret(xe, base - A(p.entra), lb, A(p.entra), "var(--entra)");
+    s += tx(xe + lb / 2, base - A(p.entra) - 6, nf(p.entra), "middle", "f");
+    let y = base;
+    for (const [v, cor] of [[p.nota, "var(--apagar)"], [p.prev, "var(--ped)"], [p.novo, "var(--cal)"]]) {
+      const a = A(v);
+      s += ret(xs, y - a, lb, Math.max(a - 1.5, 1), cor, cor.includes("cal") ? 'stroke="#a9bdc3" stroke-width="1"' : "");
+      y -= a;
+    }
+    s += tx(xs + lb / 2, y - 6, nf(p.sai), "middle", "f");
+    s += tx(c, h - 5, p.r, "middle");
+  });
+  s += lin(ml, h - mb, w, h - mb, "var(--tinta)", 1.2);
+  return svg(w, h, s, "Entradas e saídas previstas por prazo");
+}
+
+// cascata horizontal do caixa
+function cascata({ w, h, ml = 176, mr = 70, itens }) {
+  const max = 8600, k = (w - ml - mr) / max, alt = h / itens.length;
+  let ac = 0, s = "";
+  itens.forEach((it, i) => {
+    const y = i * alt, a = it.fim ? 0 : it.v < 0 ? ac + it.v : ac, b = it.fim ? it.v : it.v < 0 ? ac : ac + it.v;
+    if (i) s += lin(0, y, w, y, "var(--linha2)", 1);
+    s += tx(0, y + alt / 2 + 4.5, it.n, "start", it.fim ? "f" : "");
+    s += ret(ml + a * k, y + alt / 2 - 9, (b - a) * k, 18, it.cor);
+    s += tx(w, y + alt / 2 + 4.5, nf(it.v), "end", "f");
+    if (!it.fim) ac += it.v;
+    if (i < itens.length - 1) s += lin(ml + ac * k, y + alt / 2 + 9, ml + ac * k, y + alt * 1.5 - 9, "var(--t2)", 1);
+  });
+  return svg(w, h, s, "Do que entrou até o saldo em caixa");
+}
+
+// todas as obras em pé: a altura é o orçado
+function horizonte({ w, h, mb = 40, mt = 22 }) {
+  const max = Math.max(...obras.map((o) => Math.max(o.orc, comp(o)))), passo = w / obras.length, lb = 58;
+  const K = (h - mb - mt) / max;
+  let s = "";
+  obras.forEach((o, i) => {
+    const x = i * passo + (passo - lb) / 2, base = h - mb;
+    s += ret(x, base - o.orc * K, lb, o.orc * K, "var(--cal)");
+    let y = base, resta = o.orc;
+    for (const [c, cor] of AZUIS) {
+      const v = Math.min(o[c], resta);
+      resta -= v;
+      s += ret(x, y - v * K, lb, Math.max(v * K - 1.5, 0.8), cor);
+      y -= v * K;
+    }
+    const passa = comp(o) - o.orc;
+    if (passa > 0) s += ret(x, base - o.orc * K - Math.max(passa * K, 5) - 1, lb, Math.max(passa * K, 5), "var(--alerta)");
+    s += lin(x - 5, base - o.orc * K, x + lb + 5, base - o.orc * K, "var(--tinta)", 2);
+    s += lin(x, base, x, base - o.orc * K, "var(--tinta)", 1.5) + lin(x + lb, base, x + lb, base - o.orc * K, "var(--tinta)", 1.5);
+    s += tx(x + lb / 2, base - o.orc * K - (passa > 0 ? 14 : 8), pc(comp(o), o.orc), "middle", passa > 0 ? "al" : "f");
+    const [a, ...b] = o.n.split(" ");
+    s += tx(x + lb / 2, h - 23, a, "middle") + tx(x + lb / 2, h - 8, b.join(" "), "middle", "f");
+  });
+  s += lin(0, h - mb, w, h - mb, "var(--tinta)", 2);
+  return svg(w, h, s, "Obras lado a lado: altura é o orçado, preenchido é o comprometido");
+}
+
+// barras horizontais simples
+function barrasH({ w, itens, alt = 25, ml = 140, mr = 58, cor = "var(--apagar)" }) {
+  const max = Math.max(...itens.map((i) => i.v));
+  let s = "";
+  itens.forEach((it, i) => {
+    const y = i * alt;
+    s += tx(0, y + alt / 2 + 4.5, it.n) + ret(ml, y + alt / 2 - 7, ((w - ml - mr) * it.v) / max, 14, cor);
+    s += tx(w, y + alt / 2 + 4.5, nf(it.v), "end", "f");
+  });
+  return svg(w, itens.length * alt, s, "Barras por tipo");
+}
+
+// ---------- legendas ----------
+const LEG = {
+  pago: '<span><i class="c-pago"></i>Pago</span>',
+  apagar: '<span><i class="c-apagar"></i>A pagar</span>',
+  ped: '<span><i class="c-ped"></i>Pedidos e contratos</span>',
+  orc: '<span><i class="c-orc"></i>Orçado</span>',
+  alerta: '<span><i class="c-alerta"></i>Acima do orçado</span>',
+};
+const legenda = (ch, st = "") => `<div class="leg" style="${st}">${ch.split(" ").map((c) => LEG[c] || c).join("")}</div>`;
+</script>
+<script>
+// de onde vem cada informação: nome, módulo do Sienge, o que traz
+const FONTES = {
+  obra: ["Cadastro da obra", "Engenharia", "Nome, situação, início e término"],
+  orc: ["Orçamento da obra", "Engenharia", "Unidade construtiva, item, quantidade e preço"],
+  plan: ["Planejamento", "Engenharia", "Tarefas, datas e percentual previsto por mês"],
+  avan: ["Avanço físico", "Engenharia", "Percentual executado de cada item, por medição"],
+  sol: ["Solicitação de compra", "Suprimentos", "O que a obra pediu, preço estimado e situação"],
+  ped: ["Pedido de compra", "Suprimentos", "Fornecedor, valor, o que chegou e o que falta"],
+  con: ["Contrato", "Suprimentos", "Valor, aditivos e o que falta medir"],
+  med: ["Medição de contrato", "Suprimentos", "Quanto foi medido, quando, e o título gerado"],
+  est: ["Estoque", "Suprimentos", "Quantidade e preço médio de cada insumo"],
+  pagar: ["Contas a pagar", "Financeiro", "Vencimento, nota ou previsão, rateio por item"],
+  pagas: ["Contas pagas", "Financeiro", "Tipo da baixa, data, descontos e valor líquido"],
+  receber: ["Contas a receber", "Financeiro", "Parcelas em aberto, vencimento e cliente"],
+  receb: ["Contas recebidas", "Financeiro", "Tipo, data e valor de cada recebimento"],
+  ext: ["Extrato de cliente e credor", "Financeiro", "Adiantamentos, aportes e devoluções"],
+  banco: ["Caixa e bancos", "Financeiro", "Saldo, movimentos e o que está conciliado"],
+  plano: ["Plano financeiro", "Financeiro", "Se é material, imposto, adiantamento ou despesa"],
+  planilha: ["Planilha modelo", "", "Obra sem Sienge, versão zero e cronograma"],
+  regras: ["Regras do EVCO", "", "O que é custo direto, indireto e despesa"],
+};
+
+const MENU = [
+  ["geral", "Painel geral"], ["painel", "Painel da obra"], ["rgo", "RGO mensal"], 0,
+  ["orcamento", "Orçamento"], ["planejamento", "Planejamento"], ["suprimentos", "Suprimentos"], 0,
+  ["apagar", "Contas a pagar"], ["pagas", "Contas pagas"], ["caixa", "Recebimentos e caixa"], ["realizar", "A realizar"], 0,
+  ["conferencia", "Conferência"], ["admin", "Administração"],
+];
+const menu = (on, admin) =>
+  `<div class="menu"><div class="marca">EVCO</div>${MENU.map((m) => (m ? `<span class="${m[0] === on ? "on" : ""}">${m[1]}</span>` : "<hr>")).join("")}
+  <div class="quem"><b>${admin ? "Administrador" : "Diretoria"}</b>${admin ? "Todas as empresas" : "Construtora Exemplo"}</div></div>`;
+const BAIXAR = '<span class="bt">Baixar Excel</span><span class="bt">Baixar PDF</span>';
+const topo = (nome, sels = [], fim = "Sienge lido hoje, 7h40", seta = true) =>
+  `<div class="topo"><span class="ob${seta ? "" : " semseta"}">${nome}</span>${sels.map((s) => `<span class="sel">${s}</span>`).join("")}<span class="fresco">${fim}</span></div>`;
+
+const bloco = (id, titulo, dentro, ex = "") => `<div class="q" id="${id}" ${ex}>${titulo ? `<h3>${titulo}</h3>` : ""}${dentro}</div>`;
+const blocoB = (id, ti, d) => bloco(id, ti, d).replace('class="q"', 'class="q combt"');
+const faixa = (id, l, st = "") =>
+  `<div class="q faixa" id="${id}" style="${st}">${l.map(([r, n, s, c]) => `<div><p class="rot">${r}</p><p class="num ${c || ""}">${n}</p>${s ? `<p class="sub">${s}</p>` : ""}</div>`).join("")}</div>`;
+const tabela = (cab, lins, ex = "") =>
+  `<table class="tb" ${ex}><thead><tr>${cab.map((c) => (Array.isArray(c) ? `<th class="n">${c[0]}</th>` : `<th>${c}</th>`)).join("")}</tr></thead><tbody>${lins.join("")}</tbody></table>`;
+const tr = (cels, cl = "") => `<tr class="${cl}">${cels.map((c) => (Array.isArray(c) ? `<td class="n ${c[1] || ""}">${c[0]}</td>` : `<td>${c}</td>`)).join("")}</tr>`;
+
+const LC = 805, LM = 378; // largura útil do bloco inteiro e do meio bloco
+const obraTopo = (sels, fim) => topo(obra.nome, sels || ["Unidade: todas", "Até 21/12/2026"], fim);
+const abas = (on) => ["Empresas e usuários", "Sienge e planilha", "Histórico"].map((a) => `<span class="aba${a === on ? " on" : ""}">${a}</span>`).join("");
+const entra120 = soma(prazos, (p) => p.entra), sai120 = soma(prazos, (p) => p.sai);
+
+const TELAS = [];
+
+// ---------- Painel geral ----------
+TELAS.push({
+  id: "geral", nome: "Painel geral", pergunta: "Como estão todas as obras?",
+  texto: "Coloca as obras da empresa lado a lado e avisa quais precisam de atenção.",
+  topo: topo("Construtora Exemplo", ["Obras: todas", "Até 21/12/2026"]),
+  linhas: "93px 1fr 240px",
+  corpo:
+    faixa("g-kpi", [
+      ["Orçado", mi(todas.orc), ""],
+      ["Comprometido", mi(comp(todas)), pc(comp(todas), todas.orc) + " do orçado"],
+      ["Pago", mi(todas.pago), pc(todas.pago, todas.orc) + " do orçado"],
+      ["Resultado previsto", mi(todas.rec - todas.fim), pc(todas.rec - todas.fim, todas.rec, 1) + " da receita"],
+    ]) +
+    `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;min-height:0">${bloco(
+      "g-pred",
+      "Quanto do orçado já foi assumido?",
+      horizonte({ w: LM, h: 268 }) + legenda("pago apagar ped alerta", "margin-top:10px;gap:4px 12px"),
+    )}${bloco(
+      "g-aten",
+      "Precisam de atenção",
+      `<ul class="aten">${[
+        ["Residencial Bela Vista", `Comprometido passou do orçado em ${rs(comp(obras[2]) - obras[2].orc)}.`],
+        ["Residencial Bela Vista", `Executou ${obras[2].fis}%. O previsto era ${obras[2].plan}%.`],
+        [obra.nome, `Executou ${fisico}%. O previsto era ${fisicoPlan}%.`],
+        [obra.nome, `Fundação passou do orçado em ${rs(estouro)}.`],
+        [obra.nome, `Caixa negativo em março. Faltam ${rs(aporte)} até 20/04/2027.`],
+      ]
+        .map(([a, b]) => `<li><b>${a}</b>${b}</li>`)
+        .join("")}</ul>`,
+    )}</div>` +
+    bloco(
+      "g-tab",
+      "Resultado por obra <small>R$ mil</small>",
+      tabela(
+        ["Obra", ["Executado"], ["Previsto"], ["Orçado"], ["Comprometido"], ["Pago"], ["Custo no fim"], ["Resultado previsto"], ["% da receita"]],
+        [
+          ...obras.map((o) =>
+            tr([
+              `<b>${o.n}</b>`,
+              [o.fis + "%", o.plan - o.fis >= 3 ? "al" : ""],
+              [o.plan + "%"],
+              [nf(o.orc)],
+              [nf(comp(o)), comp(o) > o.orc ? "al" : ""],
+              [nf(o.pago)],
+              [nf(o.fim), o.fim > o.orc ? "al" : ""],
+              [`<b>${nf(o.rec - o.fim)}</b>`],
+              [pc(o.rec - o.fim, o.rec, 1)],
+            ]),
+          ),
+          tr(["Total", [""], [""], [nf(todas.orc)], [nf(comp(todas))], [nf(todas.pago)], [nf(todas.fim)], [nf(todas.rec - todas.fim)], [pc(todas.rec - todas.fim, todas.rec, 1)]], "soma"),
+        ],
+        'style="--pad:8px"',
+      ),
+      'class="q larga"',
+    ),
+  fontes: [
+    { t: "g-pred", modo: "calha", f: "orc ped con pagar pagas" },
+    { t: "g-tab", modo: "direita", f: "obra plan avan receber receb" },
+  ],
+  regra: "<p><b>Custo no fim:</b> em cada etapa, vale o maior entre o orçado e o comprometido.</p><p><b>Resultado previsto:</b> receita contratada menos o custo no fim.</p>",
+});
+
+// ---------- Painel da obra ----------
+{
+  let y = 0;
+  const linhasClasse = classes
+    .map((c) => {
+      const s =
+        tx(0, y + 13, c.n, "start", "f") +
+        tx(c === direto ? 78 : c === indireto ? 90 : 62, y + 13, pc(c.orc, total.orc, 1) + " do orçado") +
+        tx(LM, y + 13, mi(c.orc), "end", "f") +
+        barra(0, y + 21, (LM * c.orc) / direto.orc, 19, c);
+      y += 56;
+      return s;
+    })
+    .join("");
+  const pr = predio({ x: 100, y: 3, w: 218, h: 21.5, laje: 2, parede: 2, fs: 13, vaoRot: 8, chao: 9 });
+  TELAS.push({
+    id: "painel", nome: "Painel da obra", pergunta: "Qual é o resultado desta obra?",
+    texto: "Quatro quadrantes, um para cada pergunta da diretoria, com a análise pronta embaixo.",
+    topo: obraTopo(),
+    linhas: "74px 1fr 1fr 70px",
+    corpo:
+      `<div class="q conta" id="p-res"><div><p class="rot">Receita contratada</p><p class="num">${mi(obra.receita)}</p></div><i>\u2212</i><div><p class="rot">Custo previsto no fim</p><p class="num">${mi(custoPrevisto)}</p></div><i>=</i><div><p class="rot">Resultado previsto</p><p class="num">${mi(resultado)}</p></div><div class="fimc"><p class="rot">Da receita</p><p class="num">${pc(resultado, obra.receita, 1)}</p></div></div>` +
+      `<div class="par">${bloco("p-q1", "Quanto a obra custa?", `<p class="lid"><span class="num">${mi(total.orc)}</span><span class="sub">orçado, com ${pc(comp(total), total.orc)} já assumido</span></p>${svg(LM, 154, linhasClasse, "Custo direto, indireto e despesas")}<div class="leg" style="margin-top:9px;gap:4px 12px">${LEG.pago}${LEG.apagar}${LEG.ped}<span><i class="c-orc"></i>A comprometer</span></div>`)}${bloco(
+        "p-q2",
+        "Em que ponto a obra está?",
+        `<p class="lid"><span class="num">${fisico}%</span><span class="sub">executado. O previsto era ${fisicoPlan}%.<br>De ${dt(obra.inicio)} a ${dt(obra.termino)}.</span></p>${curvaS({ w: LM, h: 144, cada: 5 })}<div class="leg" style="margin-top:6px"><span><i class="trac" style="color:var(--fis)"></i>Previsto</span><span><i class="lin" style="color:var(--fis)"></i>Executado</span><span><i class="lin" style="color:var(--pago)"></i>Pago</span></div>`,
+      )}</div>` +
+      `<div class="par">${bloco("p-q3", "Quanto já foi assumido?", `<p class="lid"><span class="num">${pc(comp(total), total.orc)}</span><span class="sub">comprometido, ${mi(comp(total))}. Já pago: ${mi(total.pago)}.<br>Em solicitação: ${rs(saldoSol)}, fora da soma.</span></p>${svg(LM, 158, pr.s, "Comprometido de cada etapa sobre o orçado")}`)}${bloco(
+        "p-q4",
+        "O dinheiro dá?",
+        `<p class="lid"><span class="num">${rs(caixa.saldo)}</span><span class="sub">em caixa. Em 120 dias entram ${mi(entra120)}<br>e saem ${mi(sai120)}.</span></p>${saldos({ w: LM, h: 166, itens: [{ r: "hoje", v: caixa.saldo }, ...prazos.map((p) => ({ r: p.ate + " dias", v: p.saldo }))] })}`,
+      )}</div>` +
+      `<div class="q faixa avisos" id="p-ana">${[
+        ["Fundação acima do orçado", `Passou ${rs(estouro)}, ${pc(estouro, etapas[0].orc, 1)} da etapa.`],
+        ["Obra atrás do previsto", `Faltaram ${fisicoPlan - fisico} pontos em novembro.`],
+        ["Caixa negativo em março", `Faltam ${rs(aporte)} até 20/04/2027.`],
+      ]
+        .map(([a, b]) => `<div><b>${a}</b>${b}</div>`)
+        .join("")}</div>`,
+    fontes: [
+      { t: "p-q1", modo: "calha", f: "orc regras" },
+      { t: "p-q2", modo: "direita", f: "obra plan avan pagas" },
+      { t: "p-q3", modo: "calha", f: "sol ped con med pagar pagas" },
+      { t: "p-q4", modo: "direita", f: "pagar receber receb banco" },
+    ],
+  });
+}
+
+// ---------- Orçamento ----------
+{
+  const LB = 150;
+  const ab = '<i class="ab"></i>', fe = '<i class="fe"></i>';
+  const lb = (e, nome, cl, un = "") =>
+    tr([nome, un, [pc(e.orc, total.orc, 1)], [nf(e.orc)], [nf(comp(e)), comp(e) > e.orc ? "al" : ""], [nf(e.pago)], [nf(e.orc - comp(e)), comp(e) > e.orc ? "al" : ""], barrinha(LB, 12, e)], cl);
+  const rows = [lb(direto, ab + "Custo direto", "forte")];
+  for (const e of etapas) {
+    const aberto = e.n === "Estrutura";
+    rows.push(lb(e, `<span class="rec">${aberto ? ab : fe}${e.n}</span>`, aberto ? "forte" : ""));
+    if (aberto) for (const it of itensEstrutura) rows.push(lb(it, `<span class="rec2">${it.c}</span>`, it.foco ? "foco" : "", it.u));
+  }
+  rows.push(lb(indireto, fe + "Custo indireto", "forte"), lb(despesas, fe + "Despesas", "forte"), lb(total, "Total da obra", "soma"));
+  const foco = itensEstrutura[0];
+  const nomeK = { ped: ["c-ped", "Pedido"], apagar: ["c-apagar", "A pagar"], pago: ["c-pago", "Pago"] };
+  TELAS.push({
+    id: "orcamento", nome: "Orçamento", pergunta: "Onde está cada real do orçamento?",
+    texto: "Desce do custo direto até o item, por unidade construtiva, e mostra o que formou o valor.",
+    topo: obraTopo(["Unidade: todas", "Custo: todos", "Ver por: etapa"]),
+    linhas: "1fr 196px",
+    corpo:
+      bloco(
+        "o-tab",
+        "Orçado, comprometido e pago <small>R$ mil</small>",
+        tabela(["Etapa e item", "Unidade", ["% do total"], ["Orçado"], ["Comprometido"], ["Pago"], ["Saldo"], `<span style="padding-left:14px">Comprometido sobre o orçado</span>`], rows, 'id="o-t"'),
+      ) +
+      bloco(
+        "o-comp",
+        `Concreto usinado, Torre <small>o que formou os ${rs(comp(foco))} comprometidos</small>`,
+        tabela(
+          ["Documento", ["Valor cheio"], ["Parte deste item"], ["Entra no item"], "Conta como"],
+          [
+            ...composicao.map((c) => tr([c.d, [rs(c.v)], [`<b>${c.p}%</b>`], [rs((c.v * c.p) / 100)], `<span class="leg" style="display:inline-flex"><span><i class="${nomeK[c.k][0]}"></i>${nomeK[c.k][1]}</span></span>`])),
+            tr(["Comprometido do item", [""], [""], [rs(comp(foco))], `${pc(comp(foco), foco.orc)} do orçado`], "soma"),
+          ],
+        ),
+      ),
+    fontes: [
+      { t: "o-tab", modo: "direita", f: "orc planilha regras", em: 0.2 },
+      { t: "o-comp", modo: "direita", f: "ped con med pagar pagas", em: 0.3 },
+    ],
+    regra: "<p><b>Comprometido:</b> pago, mais a pagar, mais o saldo de pedidos e contratos.</p><p><b>Percentual:</b> uma nota pode ser dividida entre itens. Aqui, 75% do concreto foi para a torre.</p>",
+  });
+}
+
+// ---------- Planejamento ----------
+TELAS.push({
+  id: "planejamento", nome: "Planejamento", pergunta: "A obra está no prazo?",
+  texto: "Compara o previsto com o executado, mês a mês e etapa por etapa.",
+  topo: obraTopo(["Unidade: todas", "Versão zero"]),
+  linhas: "74px 1fr 254px",
+  corpo:
+    faixa("l-kpi", [
+      ["Início", dt(obra.inicio)],
+      ["Término", dt(obra.termino)],
+      ["Executado em novembro", fisico + "%"],
+      ["Previsto em novembro", fisicoPlan + "%"],
+      ["Diferença", `${nf(fisico - fisicoPlan)} pontos`, "", "al"],
+    ]) +
+    bloco("l-cur", "Físico e financeiro <small>acumulado até cada mês</small>", curvaS({ w: LC, h: 306, cada: 2, rotulos: true, mr: 20 })) +
+    bloco("l-cro", "Etapas <small>contorno: previsto. Cheio: executado</small>", cronograma({ w: LC, h: 196 })),
+  fontes: [
+    { t: "l-kpi", modo: "direita", f: "obra" },
+    { t: "l-cur", modo: "direita", f: "plan avan pagas" },
+    { t: "l-cro", modo: "direita", f: "plan avan planilha", em: 0.25 },
+  ],
+  regra: "<p><b>Versão zero:</b> o planejamento do início da obra fica guardado. É com ele que o executado é comparado.</p>",
+});
+
+// ---------- Suprimentos ----------
+{
+  const lista = (l, falta) =>
+    l.map((p) => tr([p.c, `<b>${p.n}</b><small>${p.e}</small>`, `${andamento(84, 10, p.f, p.t)}<span class="pcz">${pc(p.f, p.t)}</span>`, [nf(p.t)], [`<b>${nf(p.t - p.f)}</b>`]]));
+  TELAS.push({
+    id: "suprimentos", nome: "Suprimentos", pergunta: "O que foi comprado e ainda não chegou?",
+    texto: "Acompanha a compra desde a solicitação até a entrega ou a medição.",
+    topo: obraTopo(["Unidade: todas", "Etapa: todas"]),
+    linhas: "93px 1fr 211px",
+    corpo:
+      faixa("s-kpi", [
+        ["Solicitado", rs(saldoSol), "ainda não é compromisso"],
+        ["Pedidos a entregar", rs(saldoPed), `${pedidos.length} pedidos`],
+        ["Contratos a medir", rs(saldoCon), `${contratos.length} contratos`],
+        ["Em estoque na obra", rs(soma(estoque, (e) => e.v)), "já comprado"],
+      ]) +
+      `<div class="par">${bloco("s-ped", "Pedidos de compra <small>R$ mil</small>", tabela(["Pedido", "Material", "Entregue", ["Valor"], ["Falta"]], lista(pedidos), 'data-d="1"'))}${bloco(
+        "s-con",
+        "Contratos <small>R$ mil</small>",
+        tabela(["Contrato", "Serviço", "Medido", ["Valor"], ["Falta"]], lista(contratos), 'data-d="1"') +
+          `<p class="sub" style="margin-top:auto">Fachada tem contrato assinado e nenhuma medição. A etapa começa em fevereiro.</p>`,
+      )}</div>` +
+      `<div class="par">${bloco("s-sol", "Solicitações abertas <small>R$ mil</small>", tabela(["Número", "Material", "Situação", ["Estimado"]], solicitacoes.map((s) => tr([s.c, `<b>${s.n}</b>`, s.s, [`<b>${nf(s.v)}</b>`]]))))}${bloco("s-est", "Estoque <small>R$ mil</small>", tabela(["Material", ["Valor"]], estoque.map((s) => tr([`<b>${s.n}</b>`, [nf(s.v)]]))))}</div>`,
+    fontes: [
+      { t: "s-ped", modo: "calha", f: "ped" },
+      { t: "s-con", modo: "direita", f: "con med" },
+      { t: "s-sol", modo: "calha", f: "sol" },
+      { t: "s-est", modo: "direita", f: "est" },
+    ],
+  });
+}
+
+// ---------- Contas a pagar ----------
+{
+  const lista = [...titulos.filter((t) => diasAte(t.venc) <= 30), ...previsoes30].sort((a, b) => a.venc.localeCompare(b.venc));
+  const col = [
+    { r: "Vencidas", p: [[vencidas, "var(--alerta)"]], al: 1 },
+    ...prazos.map((p, i) => ({ r: p.r, p: [[p.nota - (i ? 0 : vencidas), "var(--apagar)"], [p.prev, "var(--ped)"]] })),
+    { r: "Depois de 120", p: [[prevDepois, "var(--ped)"]] },
+  ];
+  TELAS.push({
+    id: "apagar", nome: "Contas a pagar", pergunta: "O que vence, e quando?",
+    texto: "Títulos em aberto em 30, 45, 60, 90 e 120 dias, separando nota de previsão.",
+    topo: obraTopo(["Unidade: todas", "Etapa: todas", "Com previsão"], BAIXAR),
+    linhas: "74px 190px 1fr",
+    corpo:
+      faixa("a-kpi", [
+        ["Vencidas", rs(vencidas), "", "al"],
+        ["Com nota", rs(total.apagar)],
+        ["Previsão", rs(total.ped)],
+        ["Total em aberto", rs(total.apagar + total.ped)],
+      ]) +
+      bloco("a-col", `Por prazo <small>R$ mil</small>`, `<div class="leg canto"><span><i class="c-apagar"></i>Com nota</span><span><i class="c-ped"></i>Previsão, pedido ou contrato sem nota</span></div>${colunas({ w: LC, h: 136, itens: col })}`) +
+      bloco(
+        "a-tab",
+        `Vencidas e próximos 30 dias <small>${lista.length} contas, ${rs(soma(lista, (t) => t.v))}</small>`,
+        tabela(
+          ["Vencimento", "Fornecedor", "Documento", "Referente a", "Etapa", "Tipo", ["Valor, R$"]],
+          lista.map((t) => tr([`<span class="${diasAte(t.venc) < 0 ? "al" : ""}">${dt(t.venc)}</span>`, `<b>${t.forn}</b>`, t.doc, t.ref, t.etapa, `<span class="leg" style="display:inline-flex"><span><i class="${t.tipo === "Nota" ? "c-apagar" : "c-ped"}"></i>${t.tipo}</span></span>`, [cheio(t.v)]])),
+          'data-c="1"',
+        ),
+      ),
+    fontes: [
+      { t: "a-col", modo: "direita", f: "pagar ped con" },
+      { t: "a-tab", modo: "direita", f: "pagar plano", em: 0.3 },
+    ],
+    regraT: "Regra",
+    regra: "<p><b>Previsão:</b> pedido ou contrato que ainda não tem nota. Quando a nota chega, ela toma o lugar da previsão.</p>",
+  });
+}
+
+// ---------- Contas pagas ----------
+TELAS.push({
+  id: "pagas", nome: "Contas pagas", pergunta: "Para onde foi o dinheiro?",
+  texto: "Tudo o que saiu do caixa, por data, fornecedor e etapa.",
+  topo: obraTopo(["Unidade: todas", "Dezembro de 2026"], BAIXAR),
+  linhas: "74px 244px 1fr",
+  corpo:
+    faixa("k-kpi", [
+      ["Pago na obra", mi(total.pago)],
+      ["Do orçado", pc(total.pago, total.orc)],
+      ["Em novembro", rs(pagoMes[8])],
+      ["Em dezembro, até o dia 21", rs(pagoMes[9])],
+    ]) +
+    bloco("k-col", "Pago por mês <small>R$ mil</small>", colunas({ w: LC, h: 190, itens: pagoMes.map((v, i) => ({ r: meses[i], p: [[v, "var(--pago)"]] })) })) +
+    `<div style="display:grid;grid-template-columns:1fr 226px;gap:16px;min-height:0">${bloco(
+      "k-tab",
+      `Pagamentos de dezembro <small>${pagos.length} títulos, ${rs(pagoMes[9])}</small>`,
+      tabela(
+        ["Data", "Fornecedor", "Documento", "Referente a", "Etapa", ["Valor, R$"]],
+        [...pagos.map((t) => tr([dc(t.d), `<b>${t.forn}</b>`, t.doc, t.ref, t.etapa, [cheio(t.v)]])), tr(["Total", "", "", "", "", [cheio(pagoMes[9])]], "soma")],
+      ),
+    )}${bloco(
+      "k-fora",
+      "Fora da soma",
+      `<p class="sub" style="margin:-2px 0 8px">Baixas em que o dinheiro não saiu do caixa.</p><ul class="fora">${foraDoPago.map((f) => `<li>${f.n}<b>${rs(f.v)}</b></li>`).join("")}</ul>`,
+    )}</div>`,
+  fontes: [
+    { t: "k-col", modo: "direita", f: "pagas" },
+    { t: "k-fora", modo: "direita", f: "pagas banco plano", em: 0.35 },
+  ],
+  regraT: "Regra",
+  regra: "<p><b>Pago:</b> só o que saiu do caixa. Previsão trocada pela nota, abatimento e cancelamento ficam à parte.</p>",
+});
+
+// ---------- Recebimentos e caixa ----------
+{
+  const col = [...prazos.map((p) => ({ r: p.r, p: [[p.entra, "var(--entra)"]] }))];
+  const cont = (n, v, cor) => `<li><span>${n}</span><b>${mi(v)}</b><small>${pc(v, obra.receita, 1)}</small>${svg(LM, 11, ret(0, 0, LM, 11, "var(--cal)") + ret(0, 0, (LM * v) / obra.receita, 11, cor))}</li>`;
+  TELAS.push({
+    id: "caixa", nome: "Recebimentos e caixa", pergunta: "Quanto entrou e quanto sobrou?",
+    texto: "Medido, recebido, adiantamentos, aportes, devoluções aos sócios e saldo no banco.",
+    topo: obraTopo(["Conta: todas", "Até 21/12/2026"]),
+    linhas: "74px 1fr 218px",
+    corpo:
+      faixa("c-kpi", [
+        ["Recebido", mi(caixa.recebido)],
+        ["A receber", mi(caixa.areceber)],
+        ["Aportes dos sócios", mi(caixa.aportes)],
+        ["Saldo em caixa", rs(caixa.saldo)],
+      ]) +
+      bloco(
+        "c-cas",
+        "Do que entrou até o saldo <small>R$ mil, desde o início da obra</small>",
+        cascata({
+          w: LC, h: 332,
+          itens: [
+            { n: "Recebido de clientes", v: caixa.clientes, cor: "var(--entra)" },
+            { n: "Adiantamento de clientes", v: caixa.adiantamentos, cor: "var(--entra)" },
+            { n: "Aportes dos sócios", v: caixa.aportes, cor: "var(--entra)" },
+            { n: "Contas pagas", v: -total.pago, cor: "var(--pago)" },
+            { n: "Devolução aos sócios", v: -caixa.devolucoes, cor: "var(--pago)" },
+            { n: "Saldo em caixa", v: caixa.saldo, cor: "var(--entra)", fim: 1 },
+          ],
+        }),
+      ) +
+      `<div class="par">${bloco("c-con", `Contrato com o cliente <small>${mi(obra.receita)}</small>`, `<ul class="cont">${cont("Medido", caixa.medido, "var(--entra)")}${cont("Recebido", caixa.recebido, "var(--entra)")}</ul><p class="sub" style="margin-top:auto">Falta receber ${mi(caixa.medido - caixa.recebido)} do que já foi medido.</p>`)}${bloco(
+        "c-ban",
+        "Contas bancárias <small>R$ mil</small>",
+        tabela(["Conta", "Conciliada até", ["Saldo"]], [...caixa.contas.map((c) => tr([`<b>${c.n}</b>`, "18/12/2026", [nf(c.v)]])), tr(["Total", "", [nf(caixa.saldo)]], "soma")]) +
+          `<p class="sub" style="margin-top:auto">Conciliada: o lançamento bateu com o extrato do banco.</p>`,
+      )}</div>`,
+    fontes: [
+      { t: "c-cas", modo: "direita", f: "receb pagas ext plano", em: 0.25 },
+      { t: "c-con", modo: "calha", f: "avan receber" },
+      { t: "c-ban", modo: "direita", f: "banco", em: 0.6 },
+    ],
+  });
+}
+
+// ---------- A realizar ----------
+TELAS.push({
+  id: "realizar", nome: "A realizar", pergunta: "O caixa aguenta os próximos 120 dias?",
+  texto: "Olha para a frente: o que entra, o que sai e quanto falta de aporte.",
+  topo: obraTopo(["Unidade: todas", "Próximos 120 dias"]),
+  linhas: "74px 1fr 278px",
+  corpo:
+    faixa("r-kpi", [
+      ["Em caixa hoje", rs(caixa.saldo)],
+      ["Entra em 120 dias", mi(entra120)],
+      ["Sai em 120 dias", mi(sai120)],
+      ["Aporte necessário", rs(aporte), "", "al"],
+    ]) +
+    `<div style="display:grid;grid-template-columns:1fr 302px;gap:16px;min-height:0">${bloco(
+      "r-es",
+      "Entra e sai <small>R$ mil</small>",
+      `${entraSai({ w: 487, h: 254 })}<div class="leg" style="margin-top:9px"><span><i class="c-entra"></i>Entra</span><span><i class="c-apagar"></i>Com nota</span><span><i class="c-ped"></i>Pedidos e contratos</span><span><i class="c-orc"></i>A comprometer</span></div>`,
+    )}${bloco("r-sal", "Saldo no fim do prazo <small>R$ mil</small>", saldos({ w: 270, h: 280, larg: 0.62, itens: prazos.map((p) => ({ r: String(p.ate), v: p.saldo })) }))}</div>` +
+    bloco(
+      "r-tab",
+      "Conta de cada prazo <small>R$ mil</small>",
+      tabela(
+        ["", ...prazos.map((p) => [`${p.r}<br>até ${dc(p.fim)}`])],
+        [
+          tr(["Saldo no começo", ...prazos.map((p) => [nf(p.ini), p.ini < 0 ? "al" : ""])]),
+          tr(["Entra", ...prazos.map((p) => [nf(p.entra)])]),
+          tr(["Sai, com nota", ...prazos.map((p) => [nf(-p.nota)])]),
+          tr(["Sai, pedidos e contratos", ...prazos.map((p) => [nf(-p.prev)])]),
+          tr(["Sai, a comprometer", ...prazos.map((p) => [nf(-p.novo)])]),
+          tr(["Saldo no fim", ...prazos.map((p) => [nf(p.saldo), p.saldo < 0 ? "al" : ""])], "soma"),
+          tr(["Serviço previsto, acumulado", ...prazos.map((p) => [fisicoEm(p.fim) + "%"])]),
+        ],
+        'data-c="1"',
+      ),
+    ),
+  fontes: [
+    { t: "r-es", modo: "calha", f: "receber pagar ped con" },
+    { t: "r-sal", modo: "direita", f: "banco", em: 0.75 },
+    { t: "r-tab", modo: "direita", f: "orc plan", em: 0.45 },
+  ],
+  regra: "<p><b>A comprometer:</b> o que o planejamento pede para o prazo e ainda não foi comprado.</p>",
+});
+
+// ---------- Conferência ----------
+{
+  const prova = [
+    ["Orçamento", total.orc], ["Contas pagas", total.pago], ["Contas a pagar", total.apagar], ["Pedidos e contratos", total.ped], ["Saldo no banco", caixa.saldo],
+  ];
+  TELAS.push({
+    id: "conferencia", nome: "Conferência", pergunta: "Dá para confiar nos números?",
+    texto: "Compara os totais com o Sienge e lista o que precisa ser corrigido lá.",
+    topo: obraTopo(["Até 21/12/2026"]),
+    linhas: "272px 1fr",
+    corpo:
+      bloco(
+        "f-pro",
+        "Prova dos totais <small>R$ mil</small>",
+        tabela(["Total", ["No Sienge"], ["No EVCO"], ["Diferença"], ""], prova.map(([n, v]) => tr([`<b>${n}</b>`, [nf(v)], [nf(v)], ["0"], '<span class="et">Bate</span>'])), 'data-g="1"'),
+      ) +
+      bloco(
+        "f-pen",
+        "Para corrigir no Sienge",
+        tabela(
+          ["O que não fecha", ["Casos"], ["Valor"], "O que fazer", ""],
+          pendencias.map((p) => tr([`<b>${p.t}</b>`, [p.q], [rs(p.v)], p.f, '<span class="bt">Ver casos</span>'])),
+          'data-g="1"',
+        ) + `<p class="sub" style="margin-top:auto">O EVCO não altera nada no Sienge. Depois da correção lá, o caso sai desta lista na próxima leitura.</p>`,
+      ),
+    fontes: [
+      { t: "f-pro", modo: "direita", f: "orc pagar pagas ped con banco" },
+      { t: "f-pen", modo: "direita", f: "obra orc pagar pagas banco" },
+    ],
+    regra: "<p><b>Diferença zero:</b> o total do EVCO é o mesmo que o do Sienge.</p>",
+  });
+}
+
+// ---------- RGO mensal ----------
+{
+  const o = rgo.out, n = rgo.nov;
+  const saldoOut = o.recebido + n.aportes - o.pago - n.devol;
+  const aPagarOut = 1012, pedOut = o.comp - o.pago - aPagarOut;
+  confere("RGO: saldo de outubro", saldoOut + (n.recebido - o.recebido) - (n.pago - o.pago), n.saldo);
+  const l = (nome, a, b, un = "") => tr([nome, [un === "%" ? a + "%" : nf(a)], [`<b>${un === "%" ? b + "%" : nf(b)}</b>`], [sinal(b - a) + (un === "%" ? " pontos" : "")]]);
+  const cab = ["", ["Outubro"], ["Novembro"], ["No mês"]];
+  TELAS.push({
+    id: "rgo", nome: "RGO mensal", pergunta: "Como a obra fechou o mês?",
+    texto: "O Registro Geral de Obra junta a gestão técnica e a financeira, compara com o mês anterior e vira PDF.",
+    topo: obraTopo(["2026"]),
+    linhas: "1fr",
+    corpo: `<div style="display:grid;grid-template-columns:134px 1fr;gap:16px;min-height:0">
+      <div class="q" id="m-mes" style="padding:12px 0"><h3 style="padding:0 14px">Meses</h3><ul class="mes">${["Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro"].map((m) => `<li class="${m === "Novembro" ? "on" : ""}">${m}<small>fechado</small></li>`).join("")}<li>Dezembro<small>aberto</small></li></ul><p style="margin-top:auto;padding:0 12px"><span class="bt" style="display:block;text-align:center">Fechar mês</span></p></div>
+      <div class="q" id="m-rel" style="padding:15px 20px">
+        <div class="rgo-t"><div><p class="num" style="font-size:27px">RGO de novembro de 2026</p><p class="sub">${obra.nome}. Fechado em 04/12/2026 pela Engenharia.</p></div><span class="bt">Baixar Excel</span><span class="bt cheio">Baixar PDF</span></div>
+        <div class="rgo-c">
+          <div id="m-tec"><h4>Gestão técnica</h4>
+            ${tabela(cab, [l("Executado", o.fis, n.fis, "%"), l("Previsto", curvaPlan[7], n.plan, "%"), l("Comprometido, R$ mil", o.comp, n.comp), tr(["Do orçado", [pc(o.comp, total.orc)], [`<b>${pc(n.comp, total.orc)}</b>`], [""]])])}
+            <h5>Comprometido por tipo de insumo <small>R$ mil</small></h5>${barrasH({ w: 306, itens: rgo.insumos, ml: 128, mr: 48, alt: 30 })}
+            <h5>Acima do orçado</h5><p class="linha"><span>Fundação</span><b class="al">${rs(estouro)}, ${pc(estouro, etapas[0].orc, 1)}</b></p>
+          </div>
+          <div id="m-fin"><h4>Gestão financeira</h4>
+            ${tabela(cab, [l("Contas pagas", o.pago, n.pago), l("Contas a pagar", aPagarOut, n.apagar), l("Pedidos e contratos", pedOut, n.ped), l("Recebido", o.recebido, n.recebido), l("Aportes dos sócios", n.aportes, n.aportes), l("Devolução aos sócios", n.devol, n.devol), tr(["Saldo em caixa", [nf(saldoOut)], [nf(n.saldo)], [sinal(n.saldo - saldoOut)]], "soma")])}
+            <h5>A pagar por prazo <small>R$ mil, em dias</small></h5><div style="height:6px"></div>${colunas({ w: 306, h: 154, larg: 0.62, itens: rgo.prazos.map((p) => ({ r: p.r, p: [[p.nota, "var(--apagar)"], [p.prev, "var(--ped)"]] })) })}<div class="leg" style="margin-top:7px"><span><i class="c-apagar"></i>Com nota</span><span><i class="c-ped"></i>Pedidos e contratos</span></div>
+          </div>
+        </div>
+        <div class="coment"><h5>Comentário da obra</h5><p>A estrutura chegou ao sétimo pavimento. A chuva parou a concretagem por seis dias e explica parte do atraso. A fundação fechou acima do orçado porque as estacas ficaram mais fundas que o projeto.</p></div>
+      </div></div>`,
+    fontesTitulo: "De onde vem",
+    fontes: [
+      { t: "m-tec", modo: "topo", telas: ["Orçamento", "Planejamento", "Suprimentos", "Conferência"] },
+      { t: "m-fin", modo: "direita", telas: ["Contas a pagar", "Contas pagas", "Recebimentos e caixa"], em: 0.3, borda: "m-rel" },
+    ],
+    regraT: "Regra",
+    regra: "<p><b>Mês fechado não muda.</b> O EVCO guarda a foto dos números no dia do fechamento. O que mudar depois entra no mês seguinte.</p>",
+  });
+}
+
+// ---------- Administração ----------
+TELAS.push({
+  id: "admin", nome: "Administração: empresas e usuários", pergunta: "Quem entra, e o que cada um vê?",
+  texto: "O painel de quem administra o sistema. Só o administrador abre esta parte.",
+  admin: 1,
+  topo: topo("Administração", [], abas("Empresas e usuários"), false),
+  linhas: "244px 1fr",
+  corpo:
+    blocoB(
+      "d-emp",
+      "Empresas",
+      `<span class="bt cheio canto">Nova empresa</span>` +
+        tabela(["Empresa", ["Obras"], ["Usuários"], "De onde vêm os dados", "Última leitura", "Situação"], [
+          tr(["<b>Construtora Exemplo</b>", ["4"], ["5"], "Sienge", "Hoje, 7h40", '<span class="et">Ativa</span>']),
+          tr(["<b>Incorporadora Modelo</b>", ["2"], ["3"], "Planilha modelo", "10/12/2026", '<span class="et">Ativa</span>']),
+          tr(["<b>Engenharia Amostra</b>", ["1"], ["1"], "Sienge", '<b class="al">Falhou hoje, 7h42</b>', '<span class="et">Ativa</span>']),
+        ], 'data-g="1"'),
+    ) +
+    blocoB(
+      "d-usu",
+      "Usuários <small>Construtora Exemplo</small>",
+      `<span class="bt cheio canto">Novo usuário</span>` +
+        tabela(["Nome", "Perfil", "Obras que vê", "Último acesso"], [
+          tr(["<b>Marina Alves</b>", "Empresa", "Todas da empresa", "Hoje, 8h12"]),
+          tr(["<b>Paulo Nunes</b>", "Empresa", "Todas da empresa", "Ontem, 17h30"]),
+          tr(["<b>Carla Dias</b>", "Empresa", "Todas da empresa", "18/12/2026"]),
+          tr(["<b>Rogério Lima</b>", "Cliente contratado", "Edifício Horizonte", "15/12/2026"]),
+          tr(["<b>Sônia Prado</b>", "Cliente contratado", "Galpão Norte", "Convite enviado"]),
+        ], 'data-g="1"') +
+        `<div class="perfis"><div><b>Administrador</b>Nós. Cadastra empresas, usuários e obras, importa e atualiza.</div><div><b>Empresa</b>A construtora. Consulta as próprias obras.</div><div><b>Cliente contratado</b>Consulta só as obras liberadas para ele.</div></div>`,
+    ),
+  fontes: [{ t: "d-emp", modo: "direita", f: "obra", em: 0.6 }],
+  regraT: "Regras",
+  regra: "<p><b>Uma empresa nunca vê a outra.</b> A separação vale para telas, relatórios e arquivos baixados.</p><p><b>Histórico:</b> toda mudança fica gravada com nome, data e valor antigo.</p>",
+});
+
+// ---------- Administração: cadastro ----------
+{
+  const campo = (r, v) => `<div class="cp"><p>${r}</p><span>${v}</span></div>`;
+  const op = (t, sub, on) => `<li class="${on ? "on" : ""}"><i></i><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span></li>`;
+  const mc = (t, on) => `<li class="${on ? "on" : ""}"><i></i>${t}</li>`;
+  const nomes = obras.map((o) => o.n);
+  TELAS.push({
+    id: "cadastro", nome: "Administração: cadastro", pergunta: "Como entra uma empresa nova?",
+    texto: "O administrador preenche, testa a ligação com o Sienge e convida cada pessoa.",
+    admin: 1, menuOn: "admin",
+    topo: topo("Administração", [], abas("Empresas e usuários"), false),
+    linhas: "1fr",
+    corpo: `<div class="par">${bloco(
+      "n-emp",
+      "Nova empresa",
+      campo("Razão social", "Construtora Exemplo Ltda.") +
+        `<div class="cp2">${campo("CNPJ", "00.000.000/0001-00")}${campo("Nome na tela", "Construtora Exemplo")}</div>` +
+        `<p class="gr">De onde vêm os dados</p><ul class="op lado">${op("Sienge", "", 1)}${op("Planilha modelo", "")}</ul>` +
+        campo("Endereço no Sienge", "exemplo.sienge.com.br") +
+        `<div class="cp2">${campo("Usuário da API", "exemplo-evco")}${campo("Senha da API", "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022")}</div>` +
+        `<p class="tst"><span class="bt">Testar conexão</span><span class="et">Conectado</span></p>` +
+        `<p class="gr">Obras encontradas no Sienge</p><ul class="mc">${nomes.map((n) => mc(n, 1)).join("")}</ul>` +
+        `<p class="pe"><span class="bt">Cancelar</span><span class="bt cheio">Salvar empresa</span></p>`,
+    )}${bloco(
+      "n-usu",
+      "Novo usuário",
+      campo("Nome", "Sônia Prado") +
+        campo("E-mail", "sonia@exemplo.com.br") +
+        campo("Empresa", "Construtora Exemplo") +
+        `<p class="gr">Perfil</p><ul class="op">${op("Empresa", "Vê todas as obras da construtora")}${op("Cliente contratado", "Vê só as obras marcadas abaixo", 1)}${op("Administrador", "Vê tudo e faz os cadastros")}</ul>` +
+        `<p class="gr">Obras que essa pessoa vê</p><ul class="mc">${nomes.map((n) => mc(n, n === "Galpão Norte")).join("")}</ul>` +
+        `<p class="pe"><span class="bt">Cancelar</span><span class="bt cheio">Enviar convite</span></p>`,
+    )}</div>`,
+    fontes: [
+      { t: "n-emp", modo: "calha", f: "obra" },
+      { t: "n-usu", modo: "direita", telas: ["Empresas cadastradas"], em: 0.55 },
+    ],
+    regraT: "Regras",
+    regra: "<p><b>Convite:</b> a pessoa recebe um e-mail e cria a própria senha.</p><p><b>Senha do Sienge:</b> fica guardada com criptografia e não volta a aparecer na tela.</p>",
+  });
+}
+
+TELAS.push({
+  id: "dados", nome: "Administração: Sienge e planilha", pergunta: "Como os dados entram?",
+  texto: "Direto do Sienge, em horários marcados, ou pela planilha modelo quando a obra não usa Sienge.",
+  admin: 1, menuOn: "admin",
+  topo: topo("Administração", [], abas("Sienge e planilha"), false),
+  linhas: "1fr 344px",
+  corpo:
+    `<div class="par">${bloco(
+      "e-sie",
+      "Sienge <small>Construtora Exemplo</small>",
+      `<p class="lid" style="margin-bottom:8px"><span class="et">Conectado</span><span class="sub">Última leitura hoje, 7h40. Próxima às 13h.</span></p>` +
+        tabela(["Última leitura", ["Lidos"], ["Mudaram"]], [
+          tr(["Títulos a pagar e pagos", ["236"], ["9"]]),
+          tr(["Pedidos e contratos", ["14"], ["2"]]),
+          tr(["Solicitações de compra", ["5"], ["1"]]),
+          tr(["Itens do orçamento", ["184"], ["0"]]),
+          tr(["Recebimentos", ["41"], ["3"]]),
+        ]) +
+        `<p style="margin-top:auto;display:flex;gap:9px"><span class="bt">Testar conexão</span><span class="bt cheio">Atualizar agora</span></p>`,
+    )}${bloco(
+      "e-reg",
+      "Direto, indireto ou despesa",
+      `<p class="sub" style="margin:-2px 0 8px">O Sienge não manda essa divisão pronta. A regra é escolhida aqui e vale para todas as telas.</p>` +
+        tabela(["Quando a etapa ou a conta for", "O custo é"], [
+          tr(["Etapas da construção", "<b>Direto</b>"]),
+          tr(["Administração local", "<b>Indireto</b>"]),
+          tr(["Canteiro, vigilância e grua", "<b>Indireto</b>"]),
+          tr(["Taxas, seguros e projetos", "<b>Despesa</b>"]),
+        ]) +
+        `<p style="margin-top:auto"><span class="bt">Mudar regra</span></p>`,
+    )}</div>` +
+    blocoB(
+      "e-pla",
+      "Planilha modelo <small>notas-de-novembro.xlsx, prévia antes de gravar</small>",
+      `<span class="canto" style="display:flex;gap:9px"><span class="bt">Baixar modelo</span><span class="bt cheio">Confirmar 46 linhas</span></span>` +
+        tabela(["Linha", "Unidade", "Item do orçamento", ["Percentual"], ["Valor, R$"], "Vencimento", "Situação"], [
+          tr(["12", "Torre", "Concreto usinado", ["75%"], ["72.000"], "28/12/2026", "Pronta"]),
+          tr(["13", "Garagem", "Concreto usinado", ["25%"], ["24.000"], "28/12/2026", "Pronta"]),
+          tr(["14", "Torre", '<span class="al">Alvenria</span>', ["100%"], ["42.000"], "10/02/2027", '<b class="al">Item não existe no orçamento</b>']),
+          tr(["15", "Torre", "Formas de madeira", ["100%"], ["32.000"], '<span class="al">31/02/2027</span>', '<b class="al">Data não existe</b>']),
+          tr(["16", "Torre", "Aço CA-50", ["100%"], ["48.000"], "05/01/2027", "Pronta"]),
+        ], 'data-g="1"') +
+        `<p class="sub" style="margin-top:auto">48 linhas lidas, 46 prontas e 2 com erro. Nada entra no sistema antes de confirmar.</p>`,
+    ),
+  fontes: [
+    { t: "e-sie", modo: "calha", capt: "Módulos do Sienge", texto: ["Engenharia", "Suprimentos", "Financeiro"] },
+    { t: "e-reg", modo: "direita", f: "plano regras", em: 0.5 },
+    { t: "e-pla", modo: "direita", f: "planilha", em: 0.4 },
+  ],
+  regraT: "Regra",
+  regra: "<p><b>Mandar a mesma planilha duas vezes</b> não dobra os valores: a linha repetida é reconhecida.</p>",
+});
+
+function cheio(v) {
+  return nf(v * 1000);
+}
+</script>
+<script>
+// parte técnica: cada consulta da API do Sienge, os campos que vêm e a tela onde entram.
+// nomes de rotas, campos e avisos copiados da documentação oficial (api.sienge.com.br/docs)
+const CONS = {
+  obra: {
+    api: "REST", rota: "/enterprises/{enterpriseId}", av: "BUILDING_STATUS_UPDATED", para: "dados",
+    regra: "Abre a obra no EVCO, com situação, início e término.",
+    c: [["id", "código da obra"], ["name", "nome"], ["buildingStatus", "situação da obra"], ["startDate, endDate", "início e término"], ["associatedCostCenters[]", "centros de custo da obra"], ["buildingAppropriationLevel", "até que nível a obra é apropriada"]],
+  },
+  orc: {
+    api: "BULK", rota: "/building-cost-estimation-items", av: "BUILDING_COST_ESTIMATION_UPDATED", para: "orcamento",
+    regra: "O orçado de cada item, por unidade construtiva.",
+    c: [["versionNumber", "versão do orçamento"], ["buildingUnitName", "unidade construtiva"], ["wbsCode", "código do item"], ["description", "nome do item"], ["quantity", "quantidade"], ["unitPrice", "preço unitário"], ["totalPrice", "preço total, que é o orçado"], ["pricesByCategory[]", "material e mão de obra"], ["scheduledPercentComplete", "percentual previsto na data"]],
+  },
+  plan: {
+    api: "REST", rota: "/building-projects/{buildingId}/sheets/<wbr>{buildingUnitId}/tasks", curta: "/building-projects/{buildingId}/sheets/{buildingUnitId}/tasks", para: "planejamento",
+    regra: "Forma a curva do previsto. A primeira versão fica guardada como versão zero.",
+    c: [["description", "tarefa"], ["level", "nível na estrutura"], ["startDate, finishDate", "início e término"], ["plannedExecutions[]", "execução prevista em cada mês"], ["plannedPercentage", "percentual previsto do mês"], ["totalPrice", "preço da tarefa"], ["costItems[]", "itens do orçamento na tarefa"], ["sheetItemId", "código do item"], ["costRatio", "percentual do item na tarefa"]],
+  },
+  avan: {
+    api: "REST", rota: "/building-projects/progress-logs", para: "planejamento",
+    regra: "É o executado. Só conta a medição aprovada.",
+    c: [["measurementNumber", "número da medição"], ["date", "data da medição"], ["statusApproval", "aprovada ou em elaboração"], ["taskId", "tarefa do planejamento"], ["measuredQuantity", "quantidade medida"], ["cumulativePercentage", "percentual executado, acumulado"]],
+  },
+  sol: {
+    api: "REST", rota: "/purchase-requests/all/items", av: "PURCHASE_REQUEST_ITEM_UPDATED", para: "suprimentos",
+    regra: "Aparece ao lado do comprometido e não soma.",
+    c: [["purchaseRequestId", "número da solicitação"], ["productDescription", "insumo pedido"], ["quantity", "quantidade"], ["estimatedPrice", "preço estimado"], ["authorized", "autorizada ou não"], ["withOpenQuantity", "filtro: só o que falta atender"]],
+  },
+  ped: {
+    api: "REST", rota: "/purchase-orders", mais: "/items, /delivery-schedules e /buildings-appropriations", av: "PURCHASE_ORDER_ITEM_MODIFIED", para: "suprimentos",
+    regra: "Soma no comprometido só o que falta entregar.",
+    c: [["id", "número do pedido"], ["supplierId", "fornecedor"], ["status", "pendente, parcial ou entregue"], ["totalAmount", "valor do pedido"], ["deliveredQuantity", "quantidade entregue"], ["openQuantity", "quantidade que falta"], ["forecastBillId", "título de previsão"], ["costEstimationItemReference", "item do orçamento"], ["percentage", "percentual do item"]],
+  },
+  con: {
+    api: "REST", rota: "/supply-contracts/all", mais: "/supply-contracts/items e /addenda", av: "CONTRACT_AUTHORIZED", para: "suprimentos",
+    regra: "Soma no comprometido só o que falta medir.",
+    c: [["contractNumber", "número do contrato"], ["supplierName", "fornecedor"], ["status", "pendente, medido ou rescindido"], ["totalLaborValue", "valor de mão de obra"], ["totalMaterialValue", "valor de material"], ["addendumNumber", "número do aditivo"], ["buildingAppropriations[]", "unidade, item e percentual"], ["sheetItemId", "código do item do orçamento"], ["measuredQuantity", "quantidade já medida"]],
+  },
+  med: {
+    api: "REST", rota: "/supply-contracts/measurements/all", mais: "/items e /clearing", av: "MEASUREMENT_AUTHORIZED", para: "suprimentos",
+    regra: "Baixa o saldo do contrato e gera o título a pagar.",
+    c: [["measurementNumber", "número da medição"], ["measurementDate", "data da medição"], ["measuredPercentage", "percentual medido"], ["netValue", "valor líquido"], ["dueDate", "vencimento"], ["bills[].billId", "título gerado"]],
+  },
+  est: {
+    api: "REST", rota: "/stock-inventories/{costCenterId}/items", av: "INVENTORY_MOVEMENT_CREATED", para: "suprimentos",
+    regra: "Mostra o que já foi comprado e ainda está na obra.",
+    c: [["resourceDescription", "insumo"], ["quantity", "quantidade em estoque"], ["averagePrice", "custo médio"], ["detailDescription", "detalhe do insumo"], ["trademarkDescription", "marca"], ["unitOfMeasure", "unidade de medida"]],
+  },
+  aprop: {
+    nome: "Apropriações por insumo", mod: "Suprimentos", telas: ["conferencia"],
+    api: "BULK", rota: "/building/resources", para: "conferencia",
+    regra: "Prova o saldo de pedidos e contratos, item por item.",
+    c: [["description", "insumo"], ["pending[]", "saldo de pedidos e contratos"], ["attended[]", "notas de compra e medições"], ["costEstimationItemReference", "item do orçamento"], ["percentage", "percentual do item"], ["value", "valor apropriado"]],
+  },
+  pagar: {
+    api: "BULK", rota: "/outcome?selectionType=D", nota: "D busca pela data de vencimento", av: "PAYMENT_INSTALLMENT_UPDATE", para: "apagar",
+    regra: "Soma como nota ou como previsão, nunca as duas.",
+    c: [["billId, installmentId", "título e parcela"], ["creditorName", "credor"], ["dueDate", "vencimento"], ["balanceAmount", "saldo a pagar"], ["forecastDocument", "nota ou previsão"], ["buildingsCosts[]", "unidade, item e percentual"]],
+  },
+  pagas: {
+    api: "BULK", rota: "/outcome?selectionType=P", nota: "P busca pela data de pagamento", av: "PAYMENT_RECEIPT_PROCESSED", para: "pagas",
+    regra: "Soma só a baixa que tirou dinheiro do caixa.",
+    c: [["payments[]", "cada baixa da parcela"], ["operationTypeName", "tipo da baixa"], ["paymentDate", "data do pagamento"], ["netAmount", "valor líquido pago"], ["discountAmount", "desconto"], ["taxAmount", "imposto"]],
+  },
+  receber: {
+    api: "BULK", rota: "/income?selectionType=D", nota: "D busca pela data de vencimento", av: "RECEIVABLE_INSTALLMENT_UPDATED", para: "caixa",
+    regra: "É o que ainda vai entrar, por vencimento.",
+    c: [["billId, installmentId", "título e parcela"], ["clientName", "cliente"], ["dueDate", "vencimento"], ["balanceAmount", "saldo a receber"], ["documentForecast", "é previsão, sim ou não"], ["originId", "módulo que gerou o título"]],
+  },
+  receb: {
+    api: "BULK", rota: "/income?selectionType=P", nota: "P busca pela data de pagamento", av: "RECEIPT_PROCESSED", para: "caixa",
+    regra: "Soma só a baixa que colocou dinheiro no caixa.",
+    c: [["receipts[]", "cada baixa da parcela"], ["operationTypeName", "tipo da baixa"], ["paymentDate", "data do recebimento"], ["netAmount", "valor líquido recebido"], ["additionAmount", "acréscimo"], ["accountNumber", "conta que recebeu"]],
+  },
+  ext: {
+    api: "BULK e REST", rota: "/customer-extract-history", mais: "/creditor-report/pdf", para: "caixa",
+    regra: "Mostra adiantamentos, aportes e devoluções.",
+    c: [["customer", "cliente"], ["installments[]", "parcelas do título"], ["currentBalance", "saldo da parcela"], ["installmentSituation", "em aberto, parcial ou recebida"], ["receipts[]", "baixas da parcela"], ["urlReport", "PDF do extrato do credor"]],
+  },
+  banco: {
+    api: "REST e BULK", rota: "/accounts-balances", mais: "/bank-movement", av: "BANK_MOVEMENT_CREATED", para: "caixa",
+    regra: "O saldo conciliado prova o caixa do EVCO.",
+    c: [["accountNumber", "conta"], ["amount", "saldo na data"], ["reconciledAmount", "saldo conciliado"], ["bankMovementDate", "data do movimento"], ["bankMovementAmount", "valor do movimento"], ["bankMovementReconcile", "conciliado ou não"]],
+  },
+  plano: {
+    api: "REST", rota: "/payment-categories", para: "dados",
+    regra: "Separa imposto e adiantamento do custo da obra.",
+    c: [["id", "código da conta"], ["name", "nome da conta"], ["tpConta", "de resultado ou totalizadora"], ["flAdiantamento", "conta de adiantamento"], ["flImposto", "conta de imposto"], ["flRedutora", "conta que reduz o total"]],
+  },
+  planilha: {
+    api: "XLSX ou CSV", texto: "A construtora baixa, preenche e envia", para: "dados",
+    regra: "As mesmas informações, para a obra sem Sienge.",
+    c: [["obra", "código ou nome da obra"], ["unidade_construtiva", "torre, garagem, bloco"], ["item_orcamento", "código do item"], ["percentual", "parte da nota que vai para o item"], ["valor", "custo em reais"], ["vencimento", "data de vencimento"]],
+  },
+  regras: {
+    api: "EVCO", texto: "Cadastro feito pelo administrador", para: "dados",
+    regra: "Divide o custo em direto, indireto e despesas.",
+    c: [["etapa", "etapa do orçamento"], ["plano_financeiro", "conta do Sienge"], ["classe", "direto, indireto ou despesa"]],
+  },
+};
+const nomeCons = (k) => CONS[k].nome || FONTES[k][0];
+const modCons = (k) => CONS[k].mod ?? FONTES[k][1];
+
+// telas que usam cada informação: a mesma conta da matriz, para as páginas nunca discordarem
+const ordemUso = ["geral", "painel", "orcamento", "planejamento", "suprimentos", "apagar", "pagas", "caixa", "realizar", "conferencia", "dados"];
+const nomeUso = (id) => (id === "dados" ? "Administração" : TELAS.find((t) => t.id === id).nome);
+const usoCons = (k) =>
+  CONS[k].telas ||
+  ordemUso.filter((id) => {
+    const f = [...TELAS.find((t) => t.id === id).fontes, ...(id === "dados" ? TELAS.find((t) => t.id === "admin").fontes : [])];
+    return f.some((x) => (x.f || "").split(" ").includes(k));
+  });
+const emLista = (l) => (l.length < 2 ? l.join("") : l.slice(0, -1).join(", ") + " e " + l[l.length - 1]);
+const caixaT = (cl, x, y, w, h, dentro, tag = "div", ex = "") => `<${tag} class="${cl}" ${ex} style="left:${r1(x)}px;top:${r1(y)}px;width:${r1(w)}px;height:${r1(h)}px">${dentro}</${tag}>`;
+const cod = (t) => `<code>${t}</code>`;
+
+// uma página: consulta, campos e tela, ligados por pontos
+function folhaTecnica(titulo, sub, grupos) {
+  const xq = 84, wq = 282, xc = 400, wc = 582, xe = 1016, we = 336, xt = 62;
+  const altK = (k) => (Math.ceil(CONS[k].c.length / 3) === 3 ? 130 : 94), linhas = grupos.flatMap((q) => q.ks);
+  const usado = 124 + grupos.length * 48 + (grupos.length - 1) * 20 + linhas.reduce((s, k) => s + altK(k) + 11, 0) - 11;
+  const vao = 11 + Math.max(0, Math.min(12, (932 - usado) / (linhas.length - 1)));
+  let y = 124, h = "", fios = "", nos = "";
+  grupos.forEach(({ mod, ks, fora }, g) => {
+    if (g) y += 20;
+    h += caixaT("tm" + (fora ? " fora" : ""), 48, y, 190, 36, mod);
+    h += `<p class="tt" style="left:${xc}px;top:${y + 6}px">O que vem</p><p class="tt" style="left:${xe}px;top:${y + 6}px">Onde entra</p>`;
+    const y0 = y + 36;
+    y += 48;
+    let fim = 0;
+    for (const k of ks) {
+      const q = CONS[k], alt = altK(k), cy = y + alt / 2;
+      const usos = usoCons(k), outros = usos.filter((id) => id !== q.para).map(nomeUso);
+      if (!usos.includes(q.para)) erros.push(`parte técnica: ${k} não aparece em ${q.para}`);
+      h += caixaT("tq" + (fora ? " fora" : ""), xq, y, wq, alt, `<h3>${nomeCons(k)}<small>${q.api}</small></h3>${q.rota ? cod(q.rota) : `<p>${q.texto}</p>`}${q.nota ? `<p>${q.nota}</p>` : ""}${q.mais ? `<p>com ${q.mais.replace(/\/[a-z/-]+/g, cod)}</p>` : ""}${q.av ? `<p>avisa por ${cod(q.av)}</p>` : ""}`);
+      h += caixaT("tc", xc, y, wc, alt, q.c.map(([a, b]) => `<div>${cod(a)}<span>${b}</span></div>`).join(""));
+      h += caixaT("te", xe, y, we, alt, `<h3>${nomeUso(q.para)}</h3><p>${q.regra}</p>${outros.length ? `<small>Também em ${emLista(outros.map((t) => t.replace(/ /g, "&nbsp;")))}</small>` : ""}`, "a", `href="#${q.para}"`);
+      fios += `<path d="M${xt + 7.4} ${cy}H${xq - 6}"/><path d="M${xq + wq + 6} ${cy}H${xc - 5}"/><path d="M${xc + wc + 6} ${cy}H${xe - 7}"/>`;
+      nos += `<circle cx="${xq}" cy="${cy}" r="5" class="${fora ? "" : "chei"}"/><circle cx="${xe}" cy="${cy}" r="5.5"/>`;
+      fim = cy;
+      y += alt + vao;
+    }
+    fios += `<path d="M${xt} ${y0 + 5}V${fim + 0.5}"/>`;
+  });
+  if (y - vao > 936) erros.push(`${titulo}: passa do rodapé (${y - vao})`);
+  return cab(titulo, sub) + h + `<svg class="fios" width="1400" height="989" viewBox="0 0 1400 989" aria-hidden="true">${fios}${nos}</svg>`;
+}
+
+// a página de abertura: o Sienge no topo, as consultas de cada módulo e o EVCO embaixo
+function folhaConsultas() {
+  const c = "var(--tinta)", M = 700;
+  let h = "", cheia = "", fios = "", nos = "";
+  const lado = (x, y, t, d) => (h += caixaT("tl2", x, y, 430, 62, `<h3>${t}</h3><p>${d}</p>`));
+  h += caixaT("traiz", M - 150, 122, 300, 62, `<h3>Sienge</h3>${cod("api.sienge.com.br")}`);
+  lado(48, 122, "API REST", "Páginas de até 200 registros.<br>Até 200 consultas por minuto; por dia, conforme o pacote.");
+  lado(922, 122, "API BULK", "O período inteiro numa consulta.<br>Até 20 consultas por minuto; por dia, conforme o pacote.");
+  lado(48, 198, "Acesso", "Usuário de API da construtora, com Basic Authentication e HTTPS.<br>O EVCO só consulta, não lança nada no Sienge.");
+  lado(922, 198, "Webhook", "O Sienge avisa na hora quando muda um título, um pedido,<br>um contrato ou uma medição.");
+  const L = 424, xs = [48, 488, 928], yB = 276, yM = 291, aM = 42;
+  cheia += lin(M, 184, M, yB, c, 2.4) + lin(478, 153, 550, 153, c, 2.4) + lin(850, 153, 922, 153, c, 2.4) + lin(478, 229, 922, 229, c, 2.4) + lin(xs[0] + L / 2, yB, xs[2] + L / 2, yB, c, 2.4);
+  const yF = 768;
+  ["Engenharia", "Suprimentos", "Financeiro"].forEach((m, i) => {
+    const x = xs[i], xv = x + 8;
+    cheia += lin(x + L / 2, yB - 1.2, x + L / 2, yM, c, 2.4);
+    h += caixaT("tm meio", x, yM, L, aM, m);
+    let y = yM + aM + 12, cy = 0;
+    for (const k of Object.keys(CONS).filter((k) => modCons(k) === m)) {
+      const q = CONS[k];
+      h += caixaT("tk", x + 26, y, L - 26, 47, `<h3>${nomeCons(k)}<small>${q.api}</small></h3>${cod(q.curta || q.rota)}${q.mais && /^\/(bank|cred)/.test(q.mais) ? " e " + cod(q.mais) : ""}`);
+      cy = y + 23.5;
+      fios += `<path d="M${xv + 7.4} ${cy}H${x + 20}"/>`;
+      nos += `<circle cx="${x + 26}" cy="${cy}" r="5" class="chei"/>`;
+      y += 53;
+    }
+    if (y - 6 > yF - 34) erros.push(`consultas: ${m} encosta no EVCO (${y})`);
+    fios += `<path d="M${xv} ${yM + aM + 5}V${yF - 19}H${x + L / 2}V${yF - 7}"/>`;
+    nos += `<circle cx="${x + L / 2}" cy="${yF}" r="5.5"/>`;
+  });
+  const passos = [
+    ["Leitura", "Em horário marcado, e na hora quando chega um webhook"],
+    ["Validação", "Confere tipo, data e valor de cada campo antes de aceitar"],
+    ["Tratamento", "Aplica rateio, tipo da baixa e classe do custo"],
+    ["Gravação", "Guarda pelo código do Sienge, sem repetir registro"],
+    ["Telas", "Cada usuário vê só as empresas e as obras dele"],
+  ];
+  h += caixaT("tev", 48, yF, 1304, 136, `<h3>EVCO</h3><ol>${passos.map(([a, b], i) => `<li><b>${i + 1}. ${a}</b>${b}</li>`).join("")}</ol>`);
+  const sv = (d) => `<svg class="fios" width="1400" height="989" viewBox="0 0 1400 989" aria-hidden="true">${d}</svg>`;
+  return cab("Parte técnica: as consultas ao Sienge", "O EVCO lê a API oficial do Sienge. Cada caixa é uma consulta, com o nome técnico dela.") + sv(cheia) + h + sv(fios + nos);
+}
+</script>
+<script>
+const F = []; // páginas, na ordem
+const nomeCurto = (t) => t.nome.replace("Administração: ", "");
+const miniaturas = [];
+const foto = (id, larg) => {
+  const k = larg / 1040;
+  miniaturas.push(id);
+  return `<div class="foto" data-foto="${id}" style="width:${larg}px;height:${Math.round(800 * k)}px"></div>`;
+};
+const cab = (h, p) => `<header class="cab"><h2>${h}</h2>${p ? `<p>${p}</p>` : ""}</header>`;
+
+// ---------- capa ----------
+{
+  const st = "font-size:21px";
+  const pr = predio({ x: 812, y: 322, w: 440, h: 71, laje: 6, parede: 4, fs: 21, vaoRot: 16, chao: 30, tam: st, fundo: "#fff" });
+  // grua apoiada no prédio
+  const c = "var(--tinta)", px = 1010, topo = 150, base = 316;
+  let g = "";
+  g += lin(px, base, px, topo - 34, c, 3) + lin(px + 20, base, px + 20, topo - 34, c, 3);
+  for (let y = base; y > topo + 10; y -= 20) g += lin(px, y, px + 20, y - 20, c, 1.6) + lin(px + 20, y, px, y - 20, c, 1.6);
+  const e = 806, d = 1316;
+  g += lin(e, topo, d, topo, c, 3) + lin(e + 16, topo + 16, d - 12, topo + 16, c, 2) + lin(d, topo, d - 12, topo + 16, c, 2) + lin(e, topo, e + 16, topo + 16, c, 2);
+  for (let x = e + 16; x < d - 14; x += 24) g += lin(x, topo + 16, x + 12, topo, c, 1.4) + lin(x + 12, topo, Math.min(x + 24, d - 12), topo + 16, c, 1.4);
+  g += lin(px + 10, topo - 52, e + 34, topo, c, 1.8) + lin(px + 10, topo - 52, d - 74, topo, c, 1.8);
+  g += lin(px, topo - 34, px + 10, topo - 52, c, 2.4) + lin(px + 20, topo - 34, px + 10, topo - 52, c, 2.4);
+  g += ret(e + 2, topo + 17, 34, 40, c);
+  const gx = 1212;
+  g += lin(gx, topo + 16, gx, topo + 84, c, 1.8) + lin(gx, topo + 84, gx - 38, topo + 106, c, 1.6) + lin(gx, topo + 84, gx + 38, topo + 106, c, 1.6) + ret(gx - 48, topo + 106, 96, 11, c);
+  F.push({
+    cl: "capa", id: "capa",
+    h: `<h1>EVCO</h1><p class="lema">O resultado de cada obra numa tela só</p>
+    <p class="sobre">Quanto foi orçado, quanto já está comprometido, quanto já foi pago e quanto ainda falta.</p>
+    <p class="data"><b>Ideia e telas do sistema</b><br>Dezembro de 2026</p>
+    <svg style="position:absolute;left:0;top:0" width="1400" height="989" viewBox="0 0 1400 989" role="img" aria-label="Um prédio em que cada andar é uma etapa da obra, preenchido pelo que já foi comprometido"><rect x="812" y="322" width="440" height="388" fill="#fff"/>${g}${pr.s}</svg>
+    <div class="leg"><p>Cada andar é uma etapa, com quanto do orçado já foi comprometido. A parede é o limite: o que passa dela estourou.</p>${"pago apagar ped alerta".split(" ").map((k) => LEG[k]).join("")}</div>`,
+  });
+}
+
+// ---------- a ideia ----------
+{
+  const cxs = [
+    ["Engenharia", "Orçamento, planejamento e avanço físico"],
+    ["Suprimentos", "Solicitação, pedido, contrato, medição e estoque"],
+    ["Financeiro", "Contas a pagar e pagas, a receber e recebidas, caixa e bancos"],
+  ];
+  F.push({
+    id: "ideia",
+    h:
+      cab("O Sienge registra a obra. O EVCO mostra o resultado.", "No Sienge, cada informação fica num módulo. O EVCO lê os módulos, junta tudo por obra e entrega pronto para decidir.") +
+      `<div class="fluxo">
+        <div class="ori"><p class="tit">Sienge</p>${cxs.map(([a, b]) => `<div class="mod"><b>${a}</b>${b}</div>`).join("")}<div class="mod fora"><b>Planilha modelo</b>Para a obra que não usa Sienge</div></div>
+        <div class="evco"><p>EVCO</p><ul><li>Junta por obra, unidade construtiva e item do orçamento</li><li>Separa custo direto, indireto e despesas</li><li>Conta cada real uma vez só</li></ul></div>
+        <div class="saida"><div class="mini" style="position:static" data-ir="painel">${foto("painel", 344)}<p class="nome">Telas para decidir</p></div><div class="mini" style="position:static" data-ir="rgo">${foto("rgo", 344)}<p class="nome">RGO mensal</p></div></div>
+      </div>
+      <div class="tres"><div><h3>EVCO e RGO</h3><p>EVCO é o sistema. RGO, o Registro Geral de Obra, é o fechamento que ele entrega todo mês.</p></div><div><h3>Primeiro o Sienge</h3><p>É a primeira ligação. Outros sistemas de gestão podem entrar depois, sem mudar as telas.</p></div><div><h3>O passado e o que vem</h3><p>As telas mostram o que já aconteceu. A tela <b>A&nbsp;realizar</b> mostra os próximos 120 dias.</p></div></div>`,
+    fluxo: 1,
+  });
+}
+
+// ---------- organograma ----------
+F.push({ id: "organograma" });
+
+// ---------- comprometido e pago ----------
+{
+  const ct = contratos[1], pg = 1120, ap = 140, fa = ct.t - ct.f;
+  confere("contrato da estrutura", pg + ap + fa, ct.t);
+  const passos = [
+    ["Solicitação", "sol", "A obra pediu o concreto. Ainda pode ser cancelada: aparece ao lado e não soma."],
+    ["Pedido ou contrato", "ped", "A compra foi fechada com o fornecedor. O dinheiro já tem destino."],
+    ["Conta a pagar", "apagar", "Chegou a nota ou a medição. O valor sai do pedido e ganha vencimento."],
+    ["Conta paga", "pago", "O dinheiro saiu do caixa. Só agora conta como pago."],
+  ];
+  const W = 1304, k = W / ct.t;
+  F.push({
+    id: "comprometido",
+    h:
+      cab("Comprometido é diferente de pago", "Uma compra passa por quatro passos até o dinheiro sair. O EVCO mostra em que passo está cada real e nunca conta o mesmo real duas vezes.") +
+      `<div class="passos">${passos.map(([n, c, t]) => `<div><h3>${n}</h3><div class="real ${c}">R$ 84 mil</div><p>${t}</p></div>`).join('<i class="elo"></i>')}</div>
+      <div class="chaves"><span style="left:0;width:290px" class="so">Só acompanha</span><span style="left:338px;width:966px">Comprometido</span><span style="left:1014px;width:290px;top:44px">Pago</span></div>
+      <div class="txt" style="left:48px;top:600px;width:1304px"><h3>No contrato, os três aparecem juntos</h3><p style="color:var(--t2)">Contrato da estrutura, ${rs(ct.t)}, com nove medições feitas.</p>
+      ${svg(W, 62, ret(0, 8, pg * k - 2, 54, "var(--pago)") + ret(pg * k, 8, ap * k - 2, 54, "var(--apagar)") + ret((pg + ap) * k, 8, fa * k, 54, "var(--ped)"), "Contrato da estrutura: pago, a pagar e a medir")}
+      <div class="rotb"><span style="left:0"><b>${rs(pg)}</b> pagos em oito medições</span><span style="left:${pg * k}px"><b>${rs(ap)}</b><br>a pagar</span><span style="left:${(pg + ap) * k}px"><b>${rs(fa)}</b> ainda sem medição</span></div></div>
+      <div class="cores"><h3>As cores valem para todas as telas</h3><div><p><b>Azul</b> é o que a obra gasta</p>${legenda("pago apagar ped")}</div><div><p><b>Verde</b> é o que a obra executa e recebe</p><div class="leg"><span><i class="c-entra"></i>Executado e recebido</span></div></div><div><p><b>Laranja</b> é o que pede atenção</p><div class="leg"><span><i class="c-alerta"></i>Acima do orçado, atrasado, vencido ou negativo</span></div></div></div>`,
+  });
+}
+
+// ---------- mapa das telas ----------
+F.push({ id: "mapa", mapa: 1 });
+
+// ---------- de onde vem ----------
+F.push({ id: "origem", matriz: 1 });
+
+// ---------- entrar ----------
+{
+  const pr = predio({ x: 124, y: 250, w: 250, h: 50, laje: 4, parede: 3, fs: 15, vaoRot: 10, chao: 15, tam: "font-size:15.5px", fundo: "#fff" });
+  F.push({
+    id: "entrar",
+    h:
+      cab("Entrar", "<b>Cada pessoa entra com o próprio acesso.</b> Não existe cadastro aberto: quem cria o usuário é o administrador.") +
+      `<div class="tela entrar"><div class="ent-l"><svg width="500" height="796" viewBox="0 0 500 796" aria-hidden="true"><rect x="124" y="250" width="250" height="274" fill="#fff"/>${pr.s}</svg></div>
+      <div class="ent-r"><p class="marca">EVCO</p><p class="ent-t">Entrar</p><p class="cpl">E-mail</p><div class="cpo"></div><p class="cpl">Senha</p><div class="cpo"></div><span class="bt cheio">Entrar</span><p class="sub" style="margin-top:18px;font-size:15px">Esqueci a senha</p></div></div>
+      <aside class="fontes"><h3>O que cada um vê</h3><div class="quemve"><div><b>Administrador</b>Somos nós. Vê todas as empresas e abre a Administração.</div><div><b>Empresa</b>É a construtora. Abre no Painel geral, só com as próprias obras.</div><div><b>Cliente contratado</b>Abre no Painel da obra, só nas obras liberadas para ele.</div></div></aside>`,
+  });
+}
+
+// ---------- telas ----------
+const caixaFonte = (x) => {
+  const g = new Map();
+  for (const k of (x.f || "").split(" ").filter(Boolean)) {
+    const m = FONTES[k][1] || "Fora do Sienge";
+    if (!g.has(m)) g.set(m, []);
+    g.get(m).push(FONTES[k][0]);
+  }
+  const lista = (l, oco) => `<ul>${l.map((t) => `<li><i class="pt ${oco ? "oco" : ""}"></i>${t}</li>`).join("")}</ul>`;
+  const dentro = (x.texto ? `<p class="md">${x.capt}</p>${lista(x.texto)}` : "") + [...g].map(([m, l]) => `<p class="md">${m}</p>${lista(l, m === "Fora do Sienge")}`).join("") + (x.telas ? lista(x.telas, 1) : "");
+  return `<div class="cx" data-t="${x.t}" data-modo="${x.modo}" data-em="${x.em || ""}" data-borda="${x.borda || ""}">${dentro}</div>`;
+};
+const ordemTelas = ["geral", "painel", "orcamento", "planejamento", "suprimentos", "apagar", "pagas", "caixa", "realizar", "conferencia", "rgo", "admin", "cadastro", "dados"];
+for (const id of ordemTelas) {
+  const t = TELAS.find((x) => x.id === id);
+  const soTelas = t.fontes.every((x) => x.telas);
+  F.push({
+    id: t.id, tela: 1,
+    h:
+      cab(t.nome, `<b>${t.pergunta}</b> ${t.texto}`) +
+      `<div class="tela">${menu(t.menuOn || t.id, t.admin)}<div class="area">${t.topo}<div class="corpo" style="grid-template-rows:${t.linhas}">${t.corpo}</div></div></div>
+      <aside class="fontes"><h3>De onde vem</h3><p class="chave">${soTelas ? '<span><i class="pt oco"></i>Outras telas do EVCO</span>' : '<span><i class="pt"></i>Sienge</span><span><i class="pt oco"></i>EVCO e planilha</span>'}</p>${t.fontes.map(caixaFonte).join("")}${t.regra ? `<div class="regra"><h3>${t.regraT || "Como calcula"}</h3>${t.regra}</div>` : ""}</aside>`,
+  });
+}
+document.title = "EVCO, ideia e telas do sistema";
+
+// ---------- parte técnica ----------
+for (const id of ["tecnica", "tec-eng", "tec-sup", "tec-fin"]) F.push({ id, nota: "Nomes técnicos conforme a documentação oficial da API do Sienge" });
+
+// ---------- ordem ----------
+{
+  const passos = [
+    ["Entrada dos dados", "Acesso, empresas e usuários. Leitura do Sienge e planilha modelo.", "admin cadastro dados"],
+    ["Orçamento por item", "Unidade construtiva, item, percentual e a divisão entre direto, indireto e despesas.", "orcamento"],
+    ["Painéis e contas", "A primeira parte para mostrar à construtora.", "geral painel apagar pagas"],
+    ["Suprimentos", "Solicitação, pedido, contrato, medição e estoque completam o comprometido.", "suprimentos"],
+    ["Prazo e caixa", "Cronograma, medição, aportes, saldo no banco e a prova dos totais.", "planejamento caixa conferencia"],
+    ["RGO mensal", "Fechar o mês, comparar com o anterior, comentar e baixar em PDF.", "rgo"],
+    ["A realizar", "Os próximos 120 dias: serviço, desembolso e aporte.", "realizar"],
+  ];
+  F.push({
+    id: "ordem",
+    h:
+      cab("Em que ordem construir", "Cada parte depende da anterior: primeiro o dado certo, depois o painel, por último a previsão.") +
+      `<ol class="ordem">${passos.map(([a, b, c], i) => `<li><span class="n">${i + 1}</span><div><h3>${a}</h3><p>${b}</p></div><div class="fts">${c.split(" ").map((id) => foto(id, 128)).join("")}</div></li>`).join("")}</ol>`,
+  });
+}
+
+// ---------- perguntas ----------
+{
+  const q = [
+    ["Qual é o pacote de API do Sienge, e ele inclui as consultas em lote (BULK)?", "Define quantas vezes por dia os números podem ser atualizados."],
+    ["Pedido de compra e contrato geram título de previsão no contas a pagar?", "Define a conta do comprometido, para nada somar duas vezes."],
+    ["Todo título é lançado com unidade construtiva e item do orçamento?", "Sem o item no título, não dá para comparar orçado e pago por item."],
+    ["O que vocês tratam como custo direto, custo indireto e despesa?", "O Sienge não manda essa divisão pronta."],
+    ["A solicitação de compra soma no comprometido ou aparece só ao lado?", "A sugestão é ao lado, porque ainda não há compra fechada."],
+    ["O planejamento está no Sienge, no MS Project ou no Prevision? A versão zero está guardada?", "Define se ele entra direto ou pela planilha."],
+    ["Onde ficam a medição do cliente, os adiantamentos, os aportes e as devoluções aos sócios?", "Alimenta a tela Recebimentos e caixa."],
+    ["Podem liberar uma base de teste ou uma amostra exportada do Sienge?", "Serve para conferir os números antes de usar de verdade."],
+  ];
+  F.push({
+    id: "perguntas",
+    h: cab("O que combinar com a construtora", "Oito respostas que mudam a forma de calcular ou de receber os dados.") + `<ol class="perg">${q.map(([a, b], i) => `<li><span class="n">${i + 1}</span><div><h3>${a}</h3><p>${b}</p></div></li>`).join("")}</ol>`,
+  });
+}
+
+// ---------- montar ----------
+const pag = (id) => F.findIndex((f) => f.id === id) + 1;
+
+// mapa: 12 telas em 3 fileiras
+{
+  const L = 262, H = Math.round((L * 800) / 1040), PX = 347, PY = H + 60;
+  const grade = [["admin", "geral", "painel", "rgo"], ["orcamento", "planejamento", "suprimentos", "conferencia"], ["apagar", "pagas", "caixa", "realizar"]];
+  const X = (c) => 48 + c * PX, Y = (r) => 142 + r * PY;
+  let h = "";
+  grade.forEach((l, r) => l.forEach((id, c) => {
+    const n = id === "admin" ? "Administração" : TELAS.find((t) => t.id === id).nome;
+    h += `<a class="mini" href="#${id}" style="left:${X(c)}px;top:${Y(r)}px;width:${L}px">${foto(id, L)}<p class="nome">${n}<small>${id === "admin" ? `páginas ${pag(id)} a ${pag("dados")}` : `página ${pag(id)}`}</small></p></a>`;
+  }));
+  const c = "var(--tinta)";
+  const m0 = Y(0) + H / 2;
+  let s = "";
+  const seta = (x, y, dir) => (dir === "d" ? `<path d="M${x - 10} ${y - 6}L${x} ${y}L${x - 10} ${y + 6}" class="ponta" fill="none" stroke="${c}" stroke-width="2.4"/>` : `<path d="M${x - 6} ${y - 10}L${x} ${y}L${x + 6} ${y - 10}" fill="none" stroke="${c}" stroke-width="2.4"/>`);
+  // painel geral -> painel da obra
+  s += lin(X(1) + L + 6, m0, X(2) - 6, m0, c, 2.4) + seta(X(2) - 5, m0, "d");
+  // painel da obra -> as telas da obra
+  const yb = Y(1) - 16;
+  F.mapaExtra = { X, Y, L, H, yb };
+  F[pag("mapa") - 1].h = cab("O mapa das telas", "A Administração recebe os dados. O Painel geral abre a obra, e a obra abre cada detalhe. Todo mês, o RGO junta tudo.") + h + `<svg class="fios mapaf" width="1400" height="989">${s}</svg><p class="chavem"><span><i class="ch"></i>Caminho entre as telas</span><span><i class="po"></i>Caminho da informação</span></p>`;
+}
+
+// organograma: o EVCO no topo, as telas abaixo e, em cada tela, o que ela puxa
+{
+  const c = "var(--tinta)", M = 700, cols = ["orcamento", "planejamento", "suprimentos", "apagar", "pagas", "caixa", "realizar"];
+  const vao = 16, L = (1304 - vao * (cols.length - 1)) / cols.length;
+  let h = "", cheia = "", pont = "", nos = "";
+  const cx = (cl, x, y, w, alt, t, sub, id) => {
+    const tag = id ? "a" : "div";
+    h += `<${tag} class="og ${cl}"${id ? ` href="#${id}"` : ""} style="left:${r1(x)}px;top:${r1(y)}px;width:${r1(w)}px;height:${alt}px"><b>${t}</b>${sub ? `<span>${sub}</span>` : ""}</${tag}>`;
+  };
+  const fio = (a, b, d, e) => (cheia += lin(r1(a), r1(b), r1(d), r1(e), c, 2.4));
+  const yE = 124, aE = 62, y1 = 214, yG = 243, aG = 52, yO = 321, y2 = 401, yB = 445, yT = 461, aT = 46, wC = 250, wL = 262, xe = 188, xd = 950;
+  // linhas cheias: uma tela abre a outra
+  fio(M, yE + aE, M, yB);
+  fio(xe + wL, y1, xd, y1);
+  fio(xe + wL, y2, xd, y2);
+  const xc = (i) => 48 + i * (L + vao);
+  fio(xc(0) + L / 2, yB, xc(cols.length - 1) + L / 2, yB);
+  cols.forEach((_, i) => fio(xc(i) + L / 2, yB - 1.2, xc(i) + L / 2, yT));
+  // caixas de cima
+  cx("raiz", M - wC / 2, yE, wC, aE, "EVCO");
+  cx("tl", xe, y1 - aG / 2, wL, aG, "Empresas e usuários", "Quem entra e o que cada um vê", "admin");
+  cx("tl", xd, y1 - aG / 2, wL, aG, "Sienge e planilha", "Por onde os dados entram", "dados");
+  cx("tl", M - wC / 2, yG, wC, aG, "Painel geral", "Todas as obras, lado a lado", "geral");
+  cx("tl", M - wC / 2, yO, wC, aG, "Painel da obra", "Junta tudo o que está abaixo", "painel");
+  cx("tl", xe, y2 - aG / 2, wL, aG, "Conferência", "Compara os totais com o Sienge", "conferencia");
+  cx("tl", xd, y2 - aG / 2, wL, aG, "RGO mensal", "Fecha o mês de cada obra", "rgo");
+  // as telas da obra e, em cada uma, o que ela puxa
+  const recuo = 26, aF = 30, passo = 36, aM = 19;
+  let fim = 0;
+  cols.forEach((id, i) => {
+    const t = TELAS.find((x) => x.id === id), x0 = xc(i), xv = x0 + 8;
+    cx("tl ob7", x0, yT, L, aT, t.nome, "", id);
+    const ks = [...new Set(t.fontes.flatMap((f) => (f.f || "").split(" ")).filter(Boolean))];
+    const mods = [...new Set(ks.map((k) => FONTES[k][1]))].sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1));
+    let y = yT + aT + 11, ult = 0;
+    for (const m of mods) {
+      h += `<p class="ogm" style="left:${r1(x0 + recuo)}px;top:${r1(y)}px">${m || "Fora do Sienge"}</p>`;
+      y += aM;
+      for (const k of Object.keys(FONTES).filter((k) => ks.includes(k) && FONTES[k][1] === m)) {
+        const dupla = FONTES[k][0].length > 24, aK = dupla ? 44 : aF, cy = y + aK / 2;
+        cx("ft" + (m ? "" : " fs"), x0 + recuo, y, L - recuo, aK, dupla ? FONTES[k][0].replace(" e ", "<br>e ") : FONTES[k][0]);
+        pont += `<path d="M${r1(xv + 7.4)} ${r1(cy)}H${r1(x0 + recuo - 6)}"/>`;
+        nos += `<circle cx="${r1(x0 + recuo)}" cy="${r1(cy)}" r="5" class="${m ? "chei" : ""}"/>`;
+        ult = cy;
+        y += passo + aK - aF;
+      }
+      y += 5;
+    }
+    pont += `<path d="M${r1(xv)} ${yT + aT + 5}V${r1(ult + 0.5)}"/>`;
+    fim = Math.max(fim, y);
+  });
+  if (fim > 916) erros.push("organograma passa da legenda: " + fim);
+  F[pag("organograma") - 1].h =
+    cab("Organograma do EVCO", "De cima para baixo, uma tela abre a outra. De baixo para cima, sobe a informação que cada tela puxa.") +
+    `<svg class="fios" width="1400" height="989" viewBox="0 0 1400 989" aria-hidden="true">${cheia}</svg>${h}<svg class="fios" width="1400" height="989" viewBox="0 0 1400 989" aria-hidden="true">${pont}${nos}</svg>` +
+    '<p class="chavem"><span><i class="ch"></i>Caminho entre as telas</span><span><i class="po"></i>Caminho da informação</span><span><i class="pt"></i>Sienge</span><span><i class="pt oco"></i>EVCO e planilha</span></p>';
+}
+
+// parte técnica
+{
+  const so = (m) => Object.keys(CONS).filter((k) => modCons(k) === m), sub = "Cada linha é uma consulta: os campos que o EVCO lê, com o nome técnico, e a tela que recebe a informação.";
+  const poe = (id, h) => (F[pag(id) - 1].h = h);
+  poe("tecnica", folhaConsultas());
+  poe("tec-eng", folhaTecnica("Engenharia e planilha: o que vem e onde entra", sub, [{ mod: "Engenharia", ks: so("Engenharia") }, { mod: "Fora do Sienge", ks: ["planilha", "regras"], fora: 1 }]));
+  poe("tec-sup", folhaTecnica("Suprimentos: o que vem e onde entra", sub, [{ mod: "Suprimentos", ks: so("Suprimentos") }]));
+  poe("tec-fin", folhaTecnica("Financeiro: o que vem e onde entra", sub, [{ mod: "Financeiro", ks: so("Financeiro") }]));
+}
+
+// matriz: linhas são as informações, colunas são as telas
+{
+  const cols = ["geral", "painel", "orcamento", "planejamento", "suprimentos", "apagar", "pagas", "caixa", "realizar", "conferencia", "dados"];
+  const usa = (id) => {
+    const t = TELAS.find((x) => x.id === id);
+    const extra = id === "dados" ? TELAS.find((x) => x.id === "admin").fontes : [];
+    return new Set([...t.fontes, ...extra].flatMap((x) => ((x.f || "") + " " + (x.extra || "")).split(" ")).filter(Boolean));
+  };
+  const usos = cols.map(usa);
+  const grupos = [["Engenharia", "obra orc plan avan"], ["Suprimentos", "sol ped con med est"], ["Financeiro", "pagar pagas receber receb ext banco plano"], ["Fora do Sienge", "planilha regras"]];
+  const x0 = 468, dx = (1304 - x0) / cols.length, topo = 50, alt = 34.4;
+  let y = topo, h = "", s = "";
+  const nomes = { dados: "Administração" };
+  cols.forEach((id, i) => {
+    const n = nomes[id] || TELAS.find((t) => t.id === id).nome;
+    h += `<p class="col" style="left:${x0 + i * dx}px;width:${dx}px"><span>${n}</span></p>`;
+  });
+  const ini = topo;
+  grupos.forEach(([g, ks]) => {
+    s += lin(0, y + 31, 1304, y + 31, "var(--linha)", 1);
+    h += `<p class="mod-t" style="top:${y}px">${g === "Fora do Sienge" ? g : "Sienge, " + g}</p>`;
+    y += 31;
+    ks.split(" ").forEach((k, i) => {
+      const cy = y + alt / 2;
+      h += `<div class="lin" style="top:${y}px;height:${alt}px"><b>${FONTES[k][0]}</b><span>${FONTES[k][2]}</span></div>`;
+      const on = usos.map((u, j) => (u.has(k) ? j : -1)).filter((j) => j >= 0);
+      if (!on.length) erros.push("informação sem tela: " + k);
+      const cx = (j) => x0 + j * dx + dx / 2;
+      s += `<path d="M${x0 - 6} ${cy}H${cx(on[on.length - 1])}" fill="none" stroke="var(--tinta)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray=".01 7"/>`;
+      on.forEach((j) => (s += `<circle cx="${cx(j)}" cy="${cy}" r="7.5" fill="${FONTES[k][1] ? "var(--tinta)" : "#fff"}" stroke="var(--tinta)" stroke-width="2.6"/>`));
+      y += alt;
+    });
+  });
+  let grade = "";
+  for (let j = 0; j < cols.length; j++) grade += ret(x0 + j * dx, 0, dx, y, j % 2 ? "#fff" : "#f0f5f6");
+  F[pag("origem") - 1].h =
+    cab("O que vem do Sienge, e em que tela aparece", "Siga os pontos: cada bolinha é uma tela que usa aquela informação. O RGO mensal junta o que já está nas outras telas.") +
+    `<div class="mz"><svg style="position:absolute;left:0;top:0" width="1304" height="${y + 4}" role="img" aria-label="Ligação entre as informações do Sienge e as telas">${grade}${s}</svg>${h}</div>`;
+}
+
+document.body.innerHTML = F.map((f, i) => `<section class="p ${f.cl || ""}" id="${f.id}">${f.h}${f.cl === "capa" ? "" : `<footer class="rod"><span>EVCO, ideia e telas do sistema</span><span>${f.nota || (f.tela ? "Obras, nomes e valores são exemplos" : "")}</span><span>${i + 1} de ${F.length}</span></footer>`}</section>`).join("");
+
+// ---------- fios pontilhados ----------
+const rel = (sec, el) => {
+  const R = sec.getBoundingClientRect(), b = el.getBoundingClientRect();
+  return { x: b.left - R.left, y: b.top - R.top, w: b.width, h: b.height, r: b.right - R.left, b: b.bottom - R.top };
+};
+function ligar(sec) {
+  const cxs = [...sec.querySelectorAll(".cx")];
+  if (!cxs.length) return;
+  const col = rel(sec, sec.querySelector(".fontes"));
+  const regra = sec.querySelector(".regra");
+  const it = cxs.map((el) => {
+    const a = rel(sec, sec.querySelector("#" + el.dataset.t));
+    const modo = el.dataset.modo;
+    const y = modo === "direita" ? a.y + a.h * (+el.dataset.em || 0.5) : a.y - 8;
+    return { el, a, modo, y, h: el.offsetHeight, x: el.dataset.borda ? rel(sec, sec.querySelector("#" + el.dataset.borda)).r : a.r };
+  });
+  let min = 60;
+  it.forEach((i) => {
+    i.top = Math.max(min, i.y - col.y - 20);
+    min = i.top + i.h + 13;
+  });
+  let max = regra ? regra.offsetTop - 18 : col.h;
+  for (const i of [...it].reverse()) {
+    if (i.top + i.h > max) i.top = max - i.h;
+    max = i.top - 13;
+  }
+  if (it[0].top < 56) console.error("caixas não cabem em " + sec.id + ": " + it[0].top);
+  let s = "";
+  it.forEach((i, k) => {
+    i.el.style.top = i.top + "px";
+    const y1 = col.y + i.top, py = Math.min(Math.max(i.y, y1 + 15), y1 + i.h - 15);
+    const xe = 1108 + (k % 2) * 7;
+    let d = `M${col.x - 3} ${py}`;
+    if (Math.abs(py - i.y) > 1) d += `H${xe}V${i.y}`;
+    const xt = i.modo === "direita" ? i.x : i.a.r - 24;
+    d += `H${xt}`;
+    let cy = i.y;
+    if (i.modo !== "direita") {
+      cy = i.a.y;
+    }
+    s += `<path d="${d}"/><circle cx="${xt}" cy="${cy}" r="5.5"/>`;
+  });
+  sec.insertAdjacentHTML("beforeend", `<svg class="fios" width="1400" height="989" viewBox="0 0 1400 989" aria-hidden="true">${s}</svg>`);
+}
+
+function fluxoIdeia() {
+  const sec = document.getElementById("ideia");
+  const ev = rel(sec, sec.querySelector(".evco"));
+  const mods = [...sec.querySelectorAll(".mod")].map((e) => rel(sec, e));
+  const sai = [...sec.querySelectorAll(".saida .foto")].map((e) => rel(sec, e));
+  let s = "";
+  mods.forEach((m, i) => {
+    const y = m.y + m.h / 2, ye = ev.y + 46 + i * ((ev.h - 92) / (mods.length - 1)), xm = (m.r + ev.x) / 2;
+    s += `<path d="M${m.r + 5} ${y}H${xm}V${ye}H${ev.x - 6}"/><circle cx="${ev.x}" cy="${ye}" r="5.5"/>`;
+  });
+  sai.forEach((m, i) => {
+    const y = m.y + m.h / 2, ye = ev.y + ev.h * (i ? 0.7 : 0.3), xm = (ev.r + m.x) / 2;
+    s += `<path d="M${ev.r + 5} ${ye}H${xm}V${y}H${m.x - 6}"/><circle cx="${m.x}" cy="${y}" r="5.5"/>`;
+  });
+  sec.insertAdjacentHTML("beforeend", `<svg class="fios" width="1400" height="989" aria-hidden="true">${s}</svg>`);
+}
+
+function fiosMapa() {
+  const { X, Y, L, H } = F.mapaExtra;
+  const c = "var(--tinta)";
+  // painel da obra desce para as oito telas da obra: tronco nos vãos entre colunas
+  let s = "";
+  const b1 = Y(1) - 13, b2 = Y(2) - 13, xm = X(2) + L / 2, xt = X(1) + L + 42;
+  s += lin(xm, Y(0) + H + 34, xm, b1, c, 2.4) + lin(xt, b1, xt, b2, c, 2.4);
+  for (const b of [b1, b2]) {
+    s += lin(X(0) + L / 2, b, X(3) + L / 2, b, c, 2.4);
+    for (let i = 0; i < 4; i++) s += lin(X(i) + L / 2, b, X(i) + L / 2, b + 12, c, 2.4);
+  }
+  // RGO recebe das telas da obra (pontilhado)
+  const xr = X(3) + L + 22, yr = Y(0) + H / 2;
+  s += `<path d="M${X(3) + L / 2 + 8} ${b1}H${xr}V${yr}H${X(3) + L + 6}"/><circle cx="${X(3) + L}" cy="${yr}" r="5.5"/>`;
+  // a administração alimenta o painel geral (pontilhado)
+  s += `<path d="M${X(0) + L + 7} ${yr}H${X(1) - 6}"/><circle cx="${X(1)}" cy="${yr}" r="5.5"/>`;
+  document.querySelector(".mapaf").insertAdjacentHTML("beforeend", s);
+}
+
+// ---------- miniaturas: cópia da própria tela (o gerador troca por imagem) ----------
+function encherFotos() {
+  for (const el of document.querySelectorAll("[data-foto]")) {
+    const orig = document.querySelector(`#${el.dataset.foto} .tela`);
+    const cp = orig.cloneNode(true);
+    cp.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    cp.style.transform = `scale(${el.clientWidth / 1040})`;
+    el.setAttribute("aria-hidden", "true");
+    el.append(cp);
+  }
+}
+
+// ---------- conferência do desenho ----------
+function conferirDesenho() {
+  const pr = [];
+  for (const sec of document.querySelectorAll(".p")) {
+    const vaza = (el, pai, nome, folga = 0) => {
+      const a = el.getBoundingClientRect(), p = pai.getBoundingClientRect();
+      const b = { left: p.left + folga, right: p.right - folga, top: p.top, bottom: p.bottom - Math.min(folga, 6) };
+      if (!a.width || !a.height) return;
+      const e = Math.round(b.left - a.left), d = Math.round(a.right - b.right), t = Math.round(b.top - a.top), f = Math.round(a.bottom - b.bottom);
+      if (e > 1 || d > 1 || t > 1 || f > 1) pr.push(`${sec.id}: ${nome} vaza (esq ${e}, dir ${d}, topo ${t}, base ${f})`);
+    };
+    sec.querySelectorAll(":scope > .tela .corpo > *").forEach((q) => vaza(q, q.parentElement, q.id || "linha"));
+    sec.querySelectorAll(":scope > .tela .q").forEach((q) => {
+      const folga = Math.round(parseFloat(getComputedStyle(q).paddingLeft));
+      q.querySelectorAll(":scope > *, .tb, .leg, .sub, .num, svg").forEach((c) => vaza(c, q, `${q.id} > ${c.tagName.toLowerCase()}.${c.getAttribute("class") || ""}`, c.classList.contains("canto") || c.closest(".canto") ? 0 : folga));
+    });
+    sec.querySelectorAll(":scope > *:not(svg)").forEach((c) => vaza(c, sec, c.className || c.tagName));
+  }
+  document.querySelectorAll(".mz .col").forEach((c) => {
+    const s = c.firstElementChild, r = document.createRange();
+    r.selectNodeContents(s);
+    const a = r.getBoundingClientRect(), b = c.getBoundingClientRect();
+    if (a.width > b.width - 2) pr.push(`matriz: título "${s.textContent}" com ${Math.round(a.width)} px em coluna de ${Math.round(b.width)}`);
+  });
+  const cxT = [...document.querySelectorAll(".tm, .tq, .tc, .te, .tk, .tl2, .traiz, .tev")];
+  cxT.forEach((o, i) => {
+    const b = o.getBoundingClientRect(), r = document.createRange(), nome = o.closest(".p").id + ": " + o.textContent.slice(0, 34);
+    r.selectNodeContents(o);
+    const a = r.getBoundingClientRect();
+    if (a.left < b.left + 5 || a.right > b.right - 5 || a.top < b.top + 3 || a.bottom > b.bottom - 3) pr.push(`${nome}: texto ${Math.round(a.width)}x${Math.round(a.height)} em caixa de ${Math.round(b.width)}x${Math.round(b.height)}`);
+    if (o.classList.contains("tc")) {
+      const f = [...o.children].map((d) => { const m = [...d.children].map((n) => { const x = document.createRange(); x.selectNodeContents(n.firstChild); return x.getBoundingClientRect(); }); return { left: Math.min(...m.map((q) => q.left)), right: Math.max(...m.map((q) => q.right)) }; });
+      f.forEach((d, j) => { if (j % 3 < 2 && f[j + 1] && d.right > f[j + 1].left - 5) pr.push(`${nome}: campo "${o.children[j].textContent}" encosta no vizinho`); });
+    }
+    cxT.slice(i + 1).forEach((q) => {
+      const d = q.getBoundingClientRect();
+      if (b.left < d.right && d.left < b.right && b.top < d.bottom && d.top < b.bottom) pr.push(`${nome}: encosta em ${q.textContent.slice(0, 30)}`);
+    });
+  });
+  const ogs = [...document.querySelectorAll(".og")];
+  ogs.forEach((o, i) => {
+    const b = o.getBoundingClientRect(), r = document.createRange();
+    r.selectNodeContents(o);
+    const a = r.getBoundingClientRect(), nome = o.textContent;
+    if (a.width > b.width - 12 || a.height > b.height - 2) pr.push(`organograma: "${nome}" com ${Math.round(a.width)}x${Math.round(a.height)} em caixa de ${Math.round(b.width)}x${Math.round(b.height)}`);
+    ogs.slice(i + 1).forEach((q) => {
+      const d = q.getBoundingClientRect();
+      if (b.left < d.right && d.left < b.right && b.top < d.bottom && d.top < b.bottom) pr.push(`organograma: "${nome}" encosta em "${q.textContent}"`);
+    });
+  });
+  return [...new Set(pr)];
+}
+
+document.querySelectorAll("h3, h4, h5").forEach((x) => x.setAttribute("role", "none"));
+document.fonts.ready.then(() => {
+  document.querySelectorAll(".p").forEach(ligar);
+  fluxoIdeia();
+  fiosMapa();
+  const pr = conferirDesenho();
+  encherFotos();
+  if (erros.length) console.error("SOMAS: " + erros.join("; "));
+  if (pr.length) console.error("DESENHO:\n" + pr.join("\n"));
+  document.documentElement.dataset.pronto = "1";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Organograma do EVCO</title>
+<meta name="claude:search" content="Mapa das telas do EVCO e das fontes do Sienge que alimentam cada uma, ligadas por linhas pontilhadas. Ao clicar numa tela ou numa fonte, as ligações dela ficam destacadas. Embaixo vem o estudo: esboço do painel da obra em quadrantes, caminho do comprometido até o pago, tabela do que vem do Sienge, correções, ordem de construção e perguntas para a construtora. Também chamado de estudo do Sienge, mapa de telas ou fluxo de informações.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#f4f0ea);--mut:light-dark(#575049,#b9b1a7);
+--card:light-dark(#ffffff,#25211e);--line:light-dark(#cdc7be,#3f3934);--brick:light-dark(#c8371e,#f2694c);
+--slab:light-dark(#141210,#080706);--cell:light-dark(#2c2824,#221e1b);--wire:light-dark(#7b7168,#6d645b);
+--field:light-dark(#c8371e,#96280f);--bar:light-dark(#141210,#f4f0ea);--bar2:light-dark(#a99f93,#857b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:700;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.2vw,52px);line-height:1.05;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.6vw,38px);line-height:1.08;letter-spacing:-.015em}
+h3{font-size:18px;line-height:1.25}
+p{margin:0;max-width:66ch;text-wrap:pretty}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--brick);outline-offset:3px}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.band{padding:clamp(34px,5vw,68px) max(16px,4vw)}
+.w{max-width:1200px;margin:0 auto;display:grid;gap:22px}
+.branco{background:var(--card)}
+.tijolo{background:var(--field);color:#fff}
+.preto{background:var(--slab);color:#f4f0ea}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+
+.topo{padding-bottom:clamp(20px,3vw,36px)}
+.topo .w{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px clamp(24px,5vw,72px);align-items:end}
+.topo p{font-size:17px}
+nav{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;padding:0 max(16px,4vw);border-block:1px solid var(--line)}
+nav a{flex:none;padding:12px 0;font-weight:500;text-decoration:none;min-height:44px}
+nav a:hover{text-decoration:underline}
+
+/* mapa */
+.regua{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center}
+.regua span{display:inline-flex;gap:8px;align-items:center}
+.g{flex:none;display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor}
+.g.s2{background:currentColor}.g.s1{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+#lig{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;max-width:none;border-bottom:3px dotted var(--brick)}
+#mapa{position:relative;display:grid;grid-template-columns:minmax(0,9fr) minmax(34px,8fr) minmax(0,14fr);align-items:start}
+#fios{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#fontes{grid-column:1;display:grid;gap:12px}
+#telas{grid-column:3}
+.placa{background:var(--card);padding:18px 0 10px;border-radius:4px}
+.placa>h3,.placa>h4,.placa>p{padding-inline:18px;position:relative;z-index:2}
+.placa>h3{font-size:24px}
+.placa>h4{margin:16px 0 4px;font-size:14px;font-weight:500;color:var(--mut)}
+#telas .placa{background:var(--slab);color:#f4f0ea;padding:18px 18px 20px}
+#telas h3,#telas p{padding-inline:0}
+#telas>.placa>p{color:#cbc3b8;font-size:15px;margin-top:4px}
+.no{position:relative;z-index:2;display:flex;gap:10px;align-items:center;width:100%;min-height:44px;padding:8px 18px;border:0;background:none;color:inherit;font:inherit;font-weight:500;line-height:1.25;text-align:start;cursor:pointer}
+#fontes .no{border-top:1px solid var(--line);color:var(--mut)}
+#fontes .no:hover{color:var(--ink)}
+#fontes .no.on{color:var(--ink);font-weight:700}
+#telas .no{align-items:flex-start;padding:11px 14px;background:var(--cell);border-radius:4px;color:#f4f0ea}
+#telas .no .g{margin-top:4px}
+#telas .no b{display:block;font-weight:700;font-size:16px}
+#telas .no small{display:block;margin-top:3px;font-size:14px;font-weight:400;line-height:1.35;color:#d3cbc0}
+#telas .no.on{box-shadow:0 0 0 2px #f2694c}
+#telas .no:hover{background:#3a342f}
+#mapa .no.sel,#mapa .no.sel:hover{background:#c8371e;color:#fff;font-weight:700}
+#telas .no.sel small{color:#fff}
+.arv,.arv ul{list-style:none;margin:0;padding:0}
+.arv{margin-top:10px}
+.arv ul{padding-left:22px}
+.arv li{position:relative;padding-top:8px}
+.arv ul>li::before,.arv ul>li:not(:last-child)::after{content:"";position:absolute;left:-12px;top:0;border-left:2px solid var(--wire)}
+.arv ul>li::before{width:12px;height:28px;border-bottom:2px solid var(--wire)}
+.arv ul>li:not(:last-child)::after{bottom:0}
+
+/* fica, muda, entra */
+.tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px clamp(20px,3vw,44px)}
+.tres h3{font-size:24px;padding-bottom:10px;border-bottom:2px solid var(--ink)}
+.tres ul{list-style:none;margin:0;padding:0}
+.tres li{padding:10px 0;border-bottom:1px solid var(--line)}
+
+/* esboco */
+.app{background:var(--card);color:var(--ink);border-radius:8px;overflow:hidden}
+.app header{display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between;align-items:baseline;padding:18px clamp(16px,2.4vw,28px);border-bottom:1px solid var(--line)}
+.app header h3{font-size:22px}
+.app .ana{padding:14px clamp(16px,2.4vw,28px);border-bottom:1px solid var(--line);max-width:none}
+.quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}
+.q{background:var(--card);padding:22px clamp(16px,2.4vw,28px);display:grid;grid-template-rows:auto auto 1fr auto;gap:14px}
+.num{font-size:clamp(30px,4vw,42px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.num small{display:block;margin-top:7px;font-size:14px;font-weight:400;letter-spacing:0;line-height:1.35;color:var(--mut)}
+.bars{display:grid;gap:10px;align-content:start;font-size:14px}
+.b{display:grid;grid-template-columns:104px minmax(0,1fr) 62px;gap:10px;align-items:center}
+.b span:last-child{text-align:right;font-weight:500;font-variant-numeric:tabular-nums}
+.b div{display:flex;gap:2px;height:16px}
+.b i{height:100%;background:var(--bar)}
+.b i:last-child{border-radius:0 4px 4px 0}
+.b i.c2{background:var(--bar2)}.b i.br{background:var(--brick)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}
+.leg span{display:inline-flex;gap:7px;align-items:center}
+.leg i{width:12px;height:12px;border-radius:2px;background:var(--bar)}
+.leg i.c2{background:var(--bar2)}.leg i.br{background:var(--brick)}
+.curva svg{display:block;width:100%;height:120px;overflow:visible}
+.curva path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.curva .eixo{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);padding-top:6px;border-top:1px solid var(--line)}
+.puxa{border-top:3px dotted var(--brick);padding-top:10px;font-size:14px;max-width:none}
+
+/* caminho do dinheiro */
+.cam{display:grid;grid-template-columns:minmax(0,1fr) 58px 58px;gap:0 10px;list-style:none;margin:0;padding:0}
+.cam li.p{grid-column:1;display:grid;grid-template-columns:minmax(0,14fr) minmax(0,22fr);gap:2px 24px;padding:15px 0 15px 34px;border-top:1px solid var(--line);position:relative}
+.cam li.p::before{content:"";position:absolute;left:4px;top:19px;width:14px;height:14px;border-radius:50%;background:var(--ink)}
+.cam li.p:not(.fim)::after{content:"";position:absolute;left:10px;top:33px;bottom:-19px;border-left:2px solid var(--ink)}
+.cam li.p b{font-size:18px;line-height:1.3}
+.cam li.v{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;border-radius:4px;color:#fff}
+.v.com{grid-column:2;grid-row:2/7;background:#141210}.v.pag{grid-column:3;grid-row:5/7;background:#c8371e}
+:root[data-theme=dark] .v.com{background:#f4f0ea;color:#141210}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .v.com{background:#f4f0ea;color:#141210}}
+
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:start;font-weight:500;color:var(--mut);padding:0 18px 10px 0;border-bottom:2px solid var(--ink)}
+td{vertical-align:top;padding:12px 18px 12px 0;border-bottom:1px solid var(--line)}
+td:first-child{font-weight:700;width:19%}td:nth-child(2){width:31%}td:nth-child(3){width:26%}
+td .g{margin-inline-end:8px;vertical-align:-1px}
+
+.dois{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px clamp(24px,4vw,56px)}
+.dois>div{display:grid;gap:6px;align-content:start;border-top:2px solid currentColor;padding-top:14px}
+.dois.tri{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.preto .bars{gap:16px}
+.par{display:grid;gap:5px}
+.par .b{grid-template-columns:minmax(0,1fr) 84px}
+.par .b div{height:14px}
+.preto .b i{background:#f4f0ea}.preto .b i.br,.preto .leg i.br{background:#f2694c}.preto .leg i{background:#f4f0ea}
+.preto a{color:#fff}
+
+.passos{margin:0;padding:0;list-style:none;counter-reset:p;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(24px,4vw,56px)}
+.passos li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr);padding:16px 0;border-top:1px solid var(--line)}
+.passos li::before{content:counter(p);font-size:28px;font-weight:700;line-height:1;color:var(--brick)}
+.perg{margin:0;padding:0;list-style:none;counter-reset:p;display:grid;gap:0}
+.perg li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,3fr) minmax(0,2fr);gap:4px 20px;padding:15px 0;border-top:1px solid rgba(255,255,255,.4)}
+.perg li::before{content:counter(p);font-size:26px;font-weight:700;line-height:1.1}
+.perg b{font-size:18px;line-height:1.35;font-weight:700}
+.bt{justify-self:start;min-height:48px;padding:0 22px;border:0;border-radius:4px;background:#fff;color:#141210;font:700 16px/1 "Schibsted Grotesk",system-ui,sans-serif;cursor:pointer}
+.tijolo a:focus-visible,.tijolo button:focus-visible{outline-color:#fff}
+
+@media(max-width:860px){.topo .w,.tres,.dois,.passos{grid-template-columns:minmax(0,1fr)}.tres{gap:30px}}
+@media(max-width:760px){.quad{grid-template-columns:minmax(0,1fr)}.perg li{grid-template-columns:34px minmax(0,1fr)}.perg li span{grid-column:2}}
+@media(max-width:600px){
+#lig{position:static}
+#mapa{grid-template-columns:minmax(0,10fr) 30px minmax(0,13fr)}
+.placa{padding-top:14px}.placa>h3,.placa>h4{padding-inline:10px}.placa>h3{font-size:20px}.placa>h4{font-size:13px}
+.no{padding:8px 10px;font-size:14px;gap:7px}#telas .placa{padding:14px 10px}#telas .no{padding:9px 9px}
+#telas .no b{font-size:15px}#telas .no small{font-size:13px;margin-left:-20px}
+.arv ul{padding-left:12px}.arv ul>li::before,.arv ul>li:not(:last-child)::after{left:-7px}.arv ul>li::before{width:7px}
+.g{width:12px;height:12px}
+.cam{grid-template-columns:minmax(0,1fr) 34px 34px;gap:0 6px}.cam li.p{grid-template-columns:minmax(0,1fr);padding-left:28px}.cam li.v{font-size:15px}
+.b{grid-template-columns:88px minmax(0,1fr) 56px;gap:8px}
+table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:12px;border-bottom:1px solid var(--line)}
+.stack td{display:flow-root;width:auto!important;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}
+.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;font-weight:400;color:var(--mut)}
+.stack td:first-child{padding-inline-start:0;font-size:18px}.stack td:first-child::before{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band topo"><div class="w">
+<h1>A base serve. Falta puxar mais do Sienge.</h1>
+<div style="display:grid;gap:12px">
+<p>O EVCO terá 12 telas: 1 está pronta, 7 existem em parte e 4 são novas. Do Sienge interessam 16 fontes: 2 já chegam do jeito certo, 7 chegam em parte e 7 ainda não chegam.</p>
+<p><a href="#perguntas">Oito respostas da construtora</a> definem o resto.</p>
+</div>
+</div></header>
+
+<nav aria-label="Partes do estudo">
+<a href="#mapa-telas">Organograma</a><a href="#muda">O que muda</a><a href="#painel">Painel da obra</a><a href="#dinheiro">Comprometido e pago</a><a href="#sienge">O que vem do Sienge</a><a href="#erros">Correções</a><a href="#ordem">Ordem de construção</a><a href="#perguntas">Perguntas</a>
+</nav>
+
+<main>
+<section class="band" id="mapa-telas" style="padding-top:clamp(20px,3vw,34px)"><div class="w" style="gap:12px">
+<h2>Organograma: telas e fontes</h2>
+<div class="regua"><span>Clique numa tela ou numa fonte para ver as ligações.</span><span><i class="g s2"></i>pronta</span><span><i class="g s1"></i>em parte</span><span><i class="g"></i>falta fazer</span></div>
+<p id="lig" aria-live="polite"></p>
+<div id="mapa">
+<svg id="fios" aria-hidden="true"></svg>
+<div id="fontes"></div>
+<div id="telas"><div class="placa"><h3>EVCO</h3><p>Entrada com login. Administrador vê tudo, empresa vê as próprias obras, cliente vê só as obras liberadas.</p><div id="arvore"></div></div></div>
+</div>
+</div></section>
+
+<section class="band branco" id="muda"><div class="w">
+<h2>Você não precisa recomeçar</h2>
+<div class="tres">
+<div><h3>Fica</h3><ul><li>Login, perfis e separação dos dados por empresa</li><li>Cadastro de empresas, usuários e obras</li><li>Importação de planilha com prévia e erro por linha</li><li>Histórico de quem fez o quê</li><li>Programa que busca os dados do Sienge em segundo plano</li></ul></div>
+<div><h3>Muda</h3><ul><li>Leitura do Sienge: corrigir erros e guardar unidade construtiva, item e percentual</li><li>Painel da obra: quatro quadrantes no lugar de uma página comprida</li><li>Orçamento: descer da etapa até o item</li><li>Planilha modelo: colunas e abas novas</li><li>Nome na tela: de RGO para EVCO</li></ul></div>
+<div><h3>Entra</h3><ul><li>Solicitação, pedido, contrato, medição e estoque</li><li>Regra do que é direto, indireto e despesa</li><li>Relatórios próprios de contas a pagar e contas pagas</li><li>Conferência do que não fecha</li><li>Fechamento mensal do RGO e, depois, o a realizar</li></ul></div>
+</div>
+<p class="mut">Entendi assim os nomes: EVCO é o sistema inteiro e RGO é o fechamento do mês dentro dele.</p>
+</div></section>
+
+<section class="band tijolo" id="painel"><div class="w">
+<h2>Painel da obra: quatro quadrantes para decidir</h2>
+<p>Esboço com números de exemplo. No pé de cada quadrante está de onde ele puxa.</p>
+<div class="app">
+<header><h3>Residencial Exemplo</h3><span class="mut">Posição de dezembro de 2026</span></header>
+<p class="ana"><b>Análise:</b> a obra está 4 pontos atrás do previsto, já assumiu 65% do orçamento e, sem aporte, termina os próximos 120 dias com R$ 0,1 mi em caixa.</p>
+<div class="quad">
+<div class="q"><h3>Quanto a obra custa?</h3>
+<div class="num">R$ 12,0 mi<small>orçado</small></div>
+<div class="bars" id="qa"></div>
+<p class="puxa">Puxa de: Orçamento da obra, Regras do EVCO</p></div>
+<div class="q"><h3>Em que ponto a obra está?</h3>
+<div class="num">48%<small>executado, contra 52% previsto. Início em 02/03/2026, término em 30/11/2027.</small></div>
+<div class="curva"><svg viewBox="0 0 200 100" preserveAspectRatio="none" role="img" aria-label="Curva do previsto até 100% em novembro de 2027 e do realizado, 48% em dezembro de 2026"><path id="prev" stroke="var(--bar2)"/><path id="real" stroke="var(--brick)" style="stroke-width:3"/></svg><div class="eixo"><span>mar/26</span><span>jan/27</span><span>nov/27</span></div><div class="leg" style="margin-top:8px"><span><i class="c2"></i>previsto</span><span><i class="br"></i>realizado</span></div></div>
+<p class="puxa">Puxa de: Cadastro da obra, Planejamento, Avanço físico</p></div>
+<div class="q"><h3>Quanto já foi assumido?</h3>
+<div class="num">65%<small>do orçado. Faltam pagar R$ 1,5 mi com nota e R$ 1,2 mi em pedidos e contratos.</small></div>
+<div class="bars"><div class="bars" id="qb"></div><p style="font-size:14px">Em solicitação: R$ 0,3 mi, fora da soma.</p></div>
+<p class="puxa">Puxa de: Solicitação, Pedido, Contrato, Medição, Contas a pagar, Contas pagas</p></div>
+<div class="q"><h3>O dinheiro dá?</h3>
+<div class="num">R$ 0,7 mi<small>em caixa: recebeu 5,8 e pagou 5,1. Em 120 dias entram 1,9 e saem 2,5.</small></div>
+<div class="bars"><div class="leg"><span><i></i>a pagar com nota</span><span><i class="c2"></i>a pagar previsto</span></div><div class="bars" id="qc"></div></div>
+<p class="puxa">Puxa de: Contas a pagar, Contas a receber, Contas recebidas, Contas pagas</p></div>
+</div></div>
+</div></section>
+
+<section class="band" id="dinheiro"><div class="w">
+<h2>Comprometido é diferente de pago</h2>
+<p>A compra anda por seis passos no Sienge. No EVCO, cada real aparece no passo em que está e é somado uma vez só.</p>
+<ol class="cam">
+<li class="p" style="grid-row:1"><b>Solicitação de compra</b><span>A obra pediu. Ainda não há compra, então aparece ao lado, sem somar.</span></li>
+<li class="p" style="grid-row:2"><b>Pedido ou contrato</b><span>A compra foi fechada. O Sienge pode gerar um título de previsão.</span></li>
+<li class="p" style="grid-row:3"><b>Nota ou medição liberada</b><span>Chegou o documento de verdade. Ele toma o lugar da previsão.</span></li>
+<li class="p" style="grid-row:4"><b>Título a pagar</b><span>A conta tem valor e vencimento. O rateio por item só vem se a construtora exigir.</span></li>
+<li class="p" style="grid-row:5"><b>Baixa por pagamento</b><span>O dinheiro saiu. É o incorrido do e-mail da consultoria.</span></li>
+<li class="p fim" style="grid-row:6"><b>Conciliação</b><span>O pagamento bateu com o extrato do banco.</span></li>
+<li class="v com">Comprometido</li><li class="v pag">Pago</li>
+</ol>
+<div class="dois">
+<div><h3>O e-mail e a reunião definem diferente</h3><p>Para o e-mail, comprometido é contas pagas mais contas a pagar. A reunião incluiu solicitação, pedido e medição. Tirando a solicitação, as duas contas dão o mesmo número quando pedidos e contratos geram título de previsão.</p></div>
+<div><h3>Como saber se a conta fechou</h3><p>O Sienge informa, por item do orçamento, o que já foi atendido e o que está pendente em pedidos e contratos (<code>/building/resources</code>). O comprometido do EVCO tem de bater com isso.</p></div>
+</div>
+</div></section>
+
+<section class="band branco" id="sienge"><div class="w">
+<h2>O que vem de cada parte do Sienge</h2>
+<p>Conferi os endereços na <a href="https://api.sienge.com.br/docs/">documentação oficial da API</a> em 21/12/2026. BULK é a consulta em massa, com limite diário próprio.</p>
+<table class="stack"><thead><tr><th>Fonte</th><th>O que vem</th><th>Na API</th><th>No sistema hoje</th></tr></thead><tbody id="tab"></tbody></table>
+<h3 style="font-size:24px;margin-top:14px">O que o Sienge não manda pronto</h3>
+<div class="dois">
+<div><h3>Direto, indireto e despesa</h3><p>O Sienge só diz o tipo de insumo (material, mão de obra, equipamento). A divisão nasce de uma regra no EVCO, por unidade, etapa ou conta do plano financeiro.</p></div>
+<div><h3>Foto do fim do mês</h3><p>O Sienge mostra o número de hoje. Para comparar meses, o RGO precisa guardar os números no dia do fechamento.</p></div>
+<div><h3>Versão zero do planejamento</h3><p>A API devolve só a versão atual das tarefas. O EVCO guarda a primeira ou recebe por planilha, que já aceita versão zero do avanço.</p></div>
+<div><h3>Planejamento fora do Sienge</h3><p>Se estiver no MS Project ou no Prevision, entra pela planilha modelo.</p></div>
+<div><h3>Devolução aos sócios</h3><p>O extrato do credor sai só em PDF. O valor será lido nas contas pagas, pela conta do plano financeiro.</p></div>
+<div><h3>Obra sem Sienge</h3><p>Entra toda por planilha. O modelo precisa ganhar unidade construtiva, item, percentual, pedidos, contratos e cronograma.</p></div>
+</div>
+</div></section>
+
+<section class="band preto" id="erros"><div class="w">
+<h2>Cinco correções antes de construir</h2>
+<p>Quatro apareceram ao rodar a leitura do Sienge que já existe no projeto com dados simulados, no formato da documentação. A do centro de custo está na regra do banco de dados. Falta repetir com dados reais.</p>
+<div class="dois">
+<div style="grid-column:1/-1"><h3>Soma como pago o que não saiu do caixa</h3>
+<p>O Sienge tem sete tipos de baixa. Cancelamento, Substituição, Bens e Outros não movimentam dinheiro, e o abatimento repete um adiantamento já pago. O sistema soma todos.</p>
+<div class="leg" style="margin-top:8px"><span><i></i>valor certo</span><span><i class="br"></i>o que o sistema soma</span></div>
+<div class="dois" id="prova" style="margin-top:6px;gap:18px clamp(24px,4vw,56px);grid-template-columns:repeat(auto-fit,minmax(230px,1fr))"></div></div>
+<div><h3>Não vê o pagamento de conta antiga</h3><p>A busca é pela data do título e volta três meses. Um título de julho pago em 15 de dezembro ficou de fora da leitura de 21 de dezembro e continua como conta em aberto.</p></div>
+<div><h3>Joga fora a unidade e o item</h3><p>Um título dividido em dois itens do orçamento, 60% e 40%, virou uma linha só, sem unidade construtiva e sem item. O Sienge manda os três dados.</p></div>
+<div><h3>Pode estourar o limite do pacote</h3><p>Cada atualização faz 25 consultas BULK com 1 obra e 60 com 8. O <a href="https://api.sienge.com.br/docs/general-information.html">limite por dia</a> é 10 no Free, 20 no Start, 50 no Special, 100 no Essencial, 200 no Enterprise e 600 no Business. <a href="https://api.sienge.com.br/docs/general-bulk.html">Outra página oficial</a> diz que BULK só existe no Ultimate.</p></div>
+<div><h3>Aceita um centro de custo por obra</h3><p>No Sienge, a mesma obra pode ter vários centros de custo ligados. Hoje só dá para ligar um, e o gasto dos outros não entra.</p></div>
+</div>
+<h3 style="font-size:24px;margin-top:10px">Para conferir com dados reais</h3>
+<div class="dois tri">
+<div><h3>Marca de previsão</h3><p>Qualquer texto no campo faz o título virar previsão. Se o Sienge mandar "N" para dizer não, todos viram previsão.</p></div>
+<div><h3>Imposto retido</h3><p>O imposto sai do título na primeira baixa e pode voltar como outro título, o da guia. Líquido mais guia tem de fechar com o bruto.</p></div>
+<div><h3>Pagamento lançado direto no banco</h3><p>Não passa por título. Sem ler os movimentos de Caixa e Bancos, o total pago fica menor que o do Sienge.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="ordem"><div class="w">
+<h2>Ordem de construção</h2>
+<ol class="passos">
+<li><div><h3>Preparar o projeto</h3><p>Reinstalar as bibliotecas, que estão com os vínculos quebrados neste computador, salvar a exportação em Excel e PDF e trocar o nome para EVCO.</p></div></li>
+<li><div><h3>Corrigir a leitura do Sienge</h3><p>As cinco correções acima, com teste para cada uma.</p></div></li>
+<li><div><h3>Guardar unidade, item e percentual</h3><p>Mais a tela com a regra de direto, indireto e despesa.</p></div></li>
+<li><div><h3>Painel da obra, Orçamento, Contas a pagar e Contas pagas</h3><p>Primeira entrega para mostrar à construtora.</p></div></li>
+<li><div><h3>Suprimentos</h3><p>Solicitação, pedido, contrato, medição e estoque completam o comprometido.</p></div></li>
+<li><div><h3>Planejamento, Recebimentos e caixa, Conferência</h3><p>Datas, versão zero, medição do cliente, aportes e saldo do banco.</p></div></li>
+<li><div><h3>RGO mensal</h3><p>Fechar o mês, comparar com o anterior, comentar e gerar o PDF.</p></div></li>
+<li><div><h3>A realizar</h3><p>Serviços, desembolso e necessidade de aporte nos próximos 30 a 120 dias.</p></div></li>
+</ol>
+<p class="mut">A planilha modelo ganha as colunas novas junto com cada passo.</p>
+</div></section>
+
+<section class="band tijolo" id="perguntas"><div class="w">
+<h2>Oito perguntas para a construtora</h2>
+<ol class="perg" id="lista">
+<li><b>Qual é o pacote de APIs do Sienge e ele inclui as consultas BULK?</b><span>Define quantas vezes por dia dá para atualizar.</span></li>
+<li><b>Pedido de compra e contrato geram título de previsão no contas a pagar?</b><span>Define a conta do comprometido.</span></li>
+<li><b>A apropriação de obra é obrigatória (parâmetro 218)? Vai até a obra, a unidade, a etapa ou o item?</b><span>Sem item no título, não há orçado contra pago por item.</span></li>
+<li><b>No orçamento, como vocês separam custo direto, indireto e despesas?</b><span>O Sienge não manda essa divisão.</span></li>
+<li><b>Solicitação de compra soma no comprometido ou aparece só ao lado?</b><span>Recomendo ao lado: ainda não há compra fechada.</span></li>
+<li><b>O planejamento está no Sienge, no MS Project ou no Prevision? A versão zero está guardada?</b><span>Define se vem pela API ou por planilha.</span></li>
+<li><b>A medição para o cliente é feita em contrato no Sienge? Em quais contas ficam adiantamentos, aportes e devoluções aos sócios?</b><span>Alimenta a tela Recebimentos e caixa.</span></li>
+<li><b>Podem liberar uma base de teste ou uma amostra exportada do Sienge?</b><span>Para conferir os números antes de usar de verdade.</span></li>
+</ol>
+<button class="bt" id="copiar" type="button">Copiar perguntas</button>
+</div></section>
+</main>
+
+<footer class="band"><div class="w" style="gap:8px"><p class="mut">Estudo de 21/12/2026. Fontes: código do projeto, anotações da reunião, e-mail da consultoria, apostila Contas a Pagar do Sienge e documentação oficial da API. Nada aqui foi conferido numa conta real do Sienge.</p></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+// n nome, s situação (2 pronta, 1 em parte, 0 falta), v o que vem, a endereço na API, h como está hoje
+const F={
+obra:{n:'Cadastro da obra',s:1,v:'Nome, início, término, situação e até que nível a apropriação vai.',a:'/enterprises/{obra}',h:'Só nome e código.'},
+orc:{n:'Orçamento da obra',s:1,v:'Unidade construtiva, item, quantidade, preço e valor por tipo de insumo.',a:'/building-cost-estimation-items (BULK)',h:'Soma por etapa. Perde a unidade e o item.'},
+plan:{n:'Planejamento',s:1,v:'Tarefas com início e término, e o percentual previsto de cada mês.',a:'/building-projects/{obra}/sheets/{unidade}/tasks',h:'Percentual até o mês atual, sem datas.'},
+avan:{n:'Avanço físico',s:2,v:'Percentual executado de cada item, em cada medição da obra.',a:'/building-projects/progress-logs',h:'Percentual da obra, mês a mês.'},
+sol:{n:'Solicitação de compra',s:0,v:'O que a obra pediu, quantidade, preço estimado, situação e item do orçamento.',a:'/purchase-requests/all/items',h:'Não puxa.'},
+ped:{n:'Pedido de compra',s:0,v:'Fornecedor, valor, o que já foi entregue, o que falta e o que está atrasado.',a:'/purchase-orders',h:'Não puxa.'},
+con:{n:'Contrato',s:0,v:'Valor, aditivos e saldo de mão de obra e de material.',a:'/supply-contracts/all',h:'Não puxa.'},
+med:{n:'Medição de contrato',s:0,v:'Quanto foi medido, quando, e o título que a medição gerou.',a:'/supply-contracts/measurements/all',h:'Não puxa.'},
+est:{n:'Estoque',s:0,v:'Quantidade e preço médio de cada insumo na obra.',a:'/stock-inventories/{centro}/items',h:'Não puxa.'},
+pagar:{n:'Contas a pagar',s:1,v:'Parcelas em aberto, vencimento, fornecedor, previsão ou nota, e rateio por unidade, item e percentual.',a:'/outcome (BULK), por vencimento',h:'Puxa, mas sem a unidade e o item.'},
+pagas:{n:'Contas pagas',s:1,v:'Cada baixa com tipo, data, valor bruto, descontos, impostos e líquido.',a:'/outcome (BULK), por data de pagamento',h:'Puxa, mas soma baixa que não é pagamento.'},
+receber:{n:'Contas a receber',s:2,v:'Parcelas em aberto, vencimento e cliente.',a:'/income (BULK)',h:'Puxa saldo, vencimento e cliente.'},
+receb:{n:'Contas recebidas',s:1,v:'Cada recebimento com tipo, data e valor.',a:'/income (BULK)',h:'Puxa, sem separar o tipo da baixa.'},
+ext:{n:'Extrato do cliente e do credor',s:0,v:'Adiantamentos, aportes e devoluções, e o que já foi descontado.',a:'/customer-extract-history (BULK) e /creditor-report/pdf',h:'Não puxa.'},
+banco:{n:'Caixa e bancos',s:0,v:'Saldo de cada conta, movimentos e o que já está conciliado.',a:'/accounts-balances e /bank-movement (BULK)',h:'Não puxa.'},
+plano:{n:'Plano financeiro',s:1,v:'As contas que dizem se é material, imposto, adiantamento ou despesa.',a:'/payment-categories',h:'Só o nome que vem no título.'},
+planilha:{n:'Planilha modelo',s:1,v:'Obra sem Sienge, versão zero e planejamento em Excel.',a:'',h:'Lançamentos, orçamento e avanço.'},
+regras:{n:'Regras do EVCO',s:0,v:'O que é direto, indireto e despesa.',a:'',h:'Não existe.'}};
+const G=[['Sienge',[['Engenharia','obra orc plan avan'],['Suprimentos','sol ped con med est'],['Financeiro','pagar pagas receber receb ext banco plano']]],['Fora do Sienge',[['','planilha regras']]]];
+const T={
+geral:{n:'Painel geral',s:1,d:'Todas as obras num quadro: prazo de um lado, custo do outro, com alerta em quem precisa de atenção.',de:'obra orc plan avan ped con pagar pagas receber receb'},
+painel:{n:'Painel da obra',s:1,d:'Os quatro quadrantes para decidir: custo, prazo, comprometido e caixa.',de:'obra orc plan avan sol ped con med pagar pagas receber receb regras'},
+orcamento:{n:'Orçamento',s:1,d:'Orçado, comprometido, pago e saldo por unidade construtiva, etapa e item. Direto, indireto e despesas.',de:'orc ped con med pagar pagas planilha regras'},
+planejamento:{n:'Planejamento',s:1,d:'Início e término, previsto e realizado por mês, comparação com a versão zero.',de:'obra plan avan planilha'},
+suprimentos:{n:'Suprimentos',s:0,d:'O caminho da compra: solicitado, pedido, entregue, contratado, medido e em estoque.',de:'orc sol ped con med est'},
+apagar:{n:'Contas a pagar',s:1,d:'Títulos em aberto em 30, 45, 60, 90 e 120 dias, separando nota de previsão.',de:'ped con pagar plano'},
+pagas:{n:'Contas pagas',s:1,d:'O que saiu do caixa, por data, fornecedor e item, conferido com o banco.',de:'pagas banco plano'},
+caixa:{n:'Recebimentos e caixa',s:1,d:'Recebido, a receber, percentual medido, adiantamentos, aportes, devoluções e saldo do banco.',de:'med receber receb ext banco plano'},
+conferencia:{n:'Conferência',s:0,d:'O que não fecha: gasto sem item do orçamento, baixa sem conciliação, centro de custo sem obra.',de:'obra orc pagar pagas banco'},
+realizar:{n:'A realizar',s:0,d:'Próximos 30 a 120 dias: serviços, desembolso e necessidade de aporte. Fica para o fim.',de:'orc plan ped con pagar receber banco'},
+rgo:{n:'RGO mensal',s:0,d:'Fecha o mês: congela os números das outras telas da obra, compara com o mês anterior, recebe comentários e vira PDF.',de:'',te:'painel orcamento planejamento suprimentos apagar pagas caixa conferencia'},
+admin:{n:'Administração',s:2,d:'Empresas, usuários, integração, planilhas e histórico. Só o administrador entra.',de:'obra plano planilha regras'}};
+const L=x=>x?x.split(' '):[],nomeS=['falta fazer','em parte','pronta'];
+const g=s=>`<i class="g s${s}" role="img" aria-label="${nomeS[s]}"></i>`;
+const nf=f=>`<button type="button" class="no" id="f-${f}">${g(F[f].s)}<span>${F[f].n}</span></button>`;
+const nt=t=>`<button type="button" class="no" id="t-${t}">${g(T[t].s)}<span><b>${T[t].n}</b><small>${T[t].d}</small></span></button>`;
+$('fontes').innerHTML=G.map(([a,gs])=>`<div class="placa"><h3>${a}</h3>${gs.map(([b,x])=>(b?`<h4>${b}</h4>`:'<div style="height:10px"></div>')+L(x).map(nf).join('')).join('')}</div>`).join('');
+const filhas='orcamento planejamento suprimentos apagar pagas caixa conferencia realizar rgo'.split(' ');
+$('arvore').innerHTML=`<ul class="arv"><li>${nt('geral')}<ul><li>${nt('painel')}<ul>${filhas.map(t=>`<li>${nt(t)}</li>`).join('')}</ul></li></ul></li><li>${nt('admin')}</li></ul>`;
+$('tab').innerHTML=Object.values(F).map(f=>`<tr><td>${f.n}</td><td>${f.v}</td><td>${f.a?f.a.replace(/\/[^\s,]+/g,c=>`<code>${c}</code>`):'Não vem do Sienge'}</td><td>${g(f.s)}${f.h}</td></tr>`).join('');
+
+let k='t',id='painel';
+const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a.at(-1);
+const fios=()=>{
+ const m=$('mapa').getBoundingClientRect();let fundo='',frente='';
+ for(const t in T){const de=L(T[t].de),B=$('t-'+t).getBoundingClientRect();
+  de.forEach((f,i)=>{const A=$('f-'+f).getBoundingClientRect(),x1=A.right-m.left+2,y1=A.top-m.top+A.height/2,x2=B.left-m.left-2,y2=B.top-m.top+(i+1)/(de.length+1)*B.height,c=(x2-x1)*.5;
+   const p=`M${x1.toFixed(1)} ${y1.toFixed(1)}C${(x1+c).toFixed(1)} ${y1.toFixed(1)} ${(x2-c).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+   if(k==='t'?t===id:f===id)frente+=`<path d="${p}" fill="none" stroke="#f2694c" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="0 8"/><circle cx="${x1}" cy="${y1}" r="5" fill="#f2694c"/>`;
+   else fundo+=`<path d="${p}" fill="none" stroke="var(--wire)" stroke-opacity=".34" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="0 7"/>`;});}
+ $('fios').innerHTML=fundo+frente;};
+const pinta=()=>{
+ const usa=k==='t'?L(T[id].de):[],por=k==='f'?Object.keys(T).filter(t=>L(T[t].de).includes(id)):L(T[id].te);
+ for(const f in F){const e=$('f-'+f),s=k==='f'&&f===id;e.classList.toggle('sel',s);e.classList.toggle('on',usa.includes(f));e.setAttribute('aria-pressed',s);}
+ for(const t in T){const e=$('t-'+t),s=k==='t'&&t===id;e.classList.toggle('sel',s);e.classList.toggle('on',por.includes(t));e.setAttribute('aria-pressed',s);}
+ $('lig').innerHTML=k==='f'?`<b>${F[id].n}</b> alimenta ${lista(por.map(t=>T[t].n))}.`:usa.length?`<b>${T[id].n}</b> puxa de ${lista(usa.map(f=>F[f].n))}.`:`<b>${T[id].n}</b> não puxa direto do Sienge: congela ${lista(por.map(t=>T[t].n))}.`;
+ fios();};
+for(const f in F)$('f-'+f).addEventListener('click',()=>{k='f';id=f;pinta();});
+for(const t in T)$('t-'+t).addEventListener('click',()=>{k='t';id=t;pinta();});
+pinta();
+const ro=new ResizeObserver(fios);ro.observe($('mapa'));
+document.fonts?.ready.then(fios);
+
+const br=n=>n.toFixed(1).replace('.',',');
+const bar=(r,ps,v)=>`<div class="b"><span>${r}</span><div>${ps.map(([w,c])=>`<i class="${c||''}" style="width:${w}%"></i>`).join('')}</div><span>${v}</span></div>`;
+$('qa').innerHTML=[['Direto',8.4],['Indireto',2.4],['Despesas',1.2]].map(([n,v])=>bar(n,[[v/8.4*100]],br(v)+' mi')).join('');
+$('qb').innerHTML=[['Orçado',12,'c2'],['Comprometido',7.8,''],['Pago',5.1,'br']].map(([n,v,c])=>bar(n,[[v/12*100,c]],br(v)+' mi')).join('');
+$('qc').innerHTML=[[30,.6,.1],[45,.8,.2],[60,1,.4],[90,1.3,.7],[120,1.5,1]].map(([d,a,b])=>bar(`em ${d} dias`,[[a/2.5*98],[b/2.5*98,'c2']],br(a+b)+' mi')).join('');
+const pv=[1,3,7,12,18,25,32,39,46,52,58,64,69,74,79,84,88,92,95,98,100],rl=[1,3,6,11,16,23,30,36,42,48];
+const cam=a=>a.map((y,i)=>(i?'L':'M')+i*10+' '+(100-y)).join('');
+$('prev').setAttribute('d',cam(pv));$('real').setAttribute('d',cam(rl));
+const par=(r,v,c)=>`<div class="b"><div><i class="${c}" style="width:${v/20}%"></i></div><span>R$ ${v.toLocaleString('pt-BR')}</span></div>`;
+$('prova').innerHTML=[['Previsão trocada pela nota',1000,2000],['Título cancelado',0,700],['Adiantamento abatido na nota',500,1000]].map(([n,a,b])=>`<div class="par"><b>${n}</b>${par('',a,'')}${par('',b,'br')}</div>`).join('');
+
+$('copiar').addEventListener('click',async()=>{
+ const t=[...document.querySelectorAll('#lista li b')].map((e,i)=>`${i+1}. ${e.textContent}`).join('\n'),b=$('copiar');
+ try{await navigator.clipboard.writeText(t);b.textContent='Copiado';}catch{b.textContent='Não deu: selecione o texto acima';}
+ setTimeout(()=>b.textContent='Copiar perguntas',2500);});
+}
+</script>
+</body>
+</html>
