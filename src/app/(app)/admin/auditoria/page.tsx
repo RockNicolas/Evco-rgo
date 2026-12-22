@@ -3,7 +3,7 @@ import { AuditoriaTable } from "@/features/auditoria/components/auditoria-table"
 import { LIMITE_AUDITORIA, listarAuditoria } from "@/features/auditoria/service";
 import { requireAdmin } from "@/features/auth/session";
 
-export const metadata = { title: "Auditoria — RGO" };
+export const metadata = { title: "Auditoria — EVCO" };
 
 export default async function AuditoriaPage() {
   const ctx = await requireAdmin();

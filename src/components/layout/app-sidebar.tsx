@@ -33,8 +33,8 @@ export function AppSidebar({ perfil }: { perfil: Perfil }) {
                   <Building2 className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">RGO</span>
-                  <span className="truncate text-xs text-muted-foreground">Registro Geral de Obra</span>
+                  <span className="truncate font-semibold">EVCO</span>
+                  <span className="truncate text-xs text-muted-foreground">Resultado por obra</span>
                 </div>
               </Link>
             </SidebarMenuButton>

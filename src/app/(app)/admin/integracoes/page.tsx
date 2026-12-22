@@ -5,7 +5,7 @@ import { IntegracaoFormDialog } from "@/features/integracoes/components/integrac
 import { IntegracoesTable } from "@/features/integracoes/components/integracoes-table";
 import { listarIntegracoes } from "@/features/integracoes/service";
 
-export const metadata = { title: "Integrações — RGO" };
+export const metadata = { title: "Integrações — EVCO" };
 
 export default async function IntegracoesPage() {
   const ctx = await requireAdmin();

@@ -20,7 +20,7 @@ const DEFINICOES = [
 /** O relatório do painel em Excel: uma aba por seção, números como números (com fórmulas nos totais). */
 export async function gerarPainelXlsx(d: DashboardDados, meta: MetaRelatorio): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "RGO — Registro Geral de Obra";
+  wb.creator = "EVCO";
   wb.created = meta.geradoEm;
   wb.title = meta.titulo;
 

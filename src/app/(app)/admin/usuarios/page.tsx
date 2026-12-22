@@ -6,7 +6,7 @@ import { listarObras } from "@/features/obras/service";
 import { UsuarioFormDialog } from "@/features/usuarios/components/usuario-form-dialog";
 import { UsuariosTable } from "@/features/usuarios/components/usuarios-table";
 
-export const metadata = { title: "Usuários — RGO" };
+export const metadata = { title: "Usuários — EVCO" };
 
 export default async function UsuariosPage() {
   const ctx = await requireAdmin();

@@ -15,7 +15,7 @@ const NENHUMA = "nenhuma";
 
 export type ObraRgo = { id: string; codigo: string; nome: string };
 
-/** Quais obras do ERP alimentam quais obras do RGO. Sem vínculo, a obra do ERP é ignorada na sincronização. */
+/** Quais obras do ERP alimentam quais obras do EVCO. Sem vínculo, a obra do ERP é ignorada na sincronização. */
 export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoId: string; vinculos: VinculoRow[]; obrasRgo: ObraRgo[] }) {
   const router = useRouter();
   const [obrasErp, setObrasErp] = useState<ObraDoErp[] | null>(null);
@@ -93,7 +93,7 @@ export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoI
       <CardHeader>
         <CardTitle>Obras vinculadas</CardTitle>
         <CardDescription>
-          Só as obras vinculadas são sincronizadas. Cada obra do ERP corresponde a uma obra do RGO (o mesmo centro de custo / empreendimento).
+          Só as obras vinculadas são sincronizadas. Cada obra do ERP corresponde a uma obra do EVCO (o mesmo centro de custo / empreendimento).
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -165,7 +165,7 @@ export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoI
               {semVinculo > 0 && (
                 <Button variant="outline" onClick={criarFaltantes} disabled={ocupado !== null}>
                   {ocupado === "criar" && <Loader2 className="animate-spin" />}
-                  Criar {semVinculo} obra(s) no RGO
+                  Criar {semVinculo} obra(s) no EVCO
                 </Button>
               )}
               <Button variant="ghost" onClick={() => setObrasErp(null)} disabled={ocupado !== null}>

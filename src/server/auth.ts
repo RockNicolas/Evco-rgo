@@ -11,7 +11,7 @@ export function createAuth(db: Database) {
   const env = getEnv();
 
   return betterAuth({
-    appName: "RGO",
+    appName: "EVCO",
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: drizzleAdapter(db, { provider: "pg", schema }),

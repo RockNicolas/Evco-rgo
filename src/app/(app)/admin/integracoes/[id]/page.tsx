@@ -17,7 +17,7 @@ import { listarObras } from "@/features/obras/service";
 import { formatDateTimeBR } from "@/lib/dates";
 import { ERP_LABEL } from "@/lib/domain";
 
-export const metadata = { title: "Integração — RGO" };
+export const metadata = { title: "Integração — EVCO" };
 
 export default async function IntegracaoPage({ params }: PageProps<"/admin/integracoes/[id]">) {
   const { id } = await params;

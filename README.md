@@ -1,4 +1,4 @@
-# RGO — Registro Geral de Obra
+# EVCO — resultado por obra
 
 Sistema web que une financeiro e custos de obras, com dashboards e gráficos para a diretoria.
 Dados vêm de ERPs (Sienge, UAU) e de planilhas em modelo padrão.
@@ -116,7 +116,7 @@ ficam cadastráveis, aguardando a documentação da API).
 1. **Nova integração**: empresa, subdomínio do Sienge (`minhaempresa` de `minhaempresa.sienge.com.br`), usuário e senha da API
    (criptografados com `ENCRYPTION_KEY`; a senha nunca é exibida de volta) e o **código do indexador de correção** do Sienge.
 2. **Testar conexão**: valida as credenciais e ativa a integração. Mudar endereço ou credenciais volta ao estado "Pausada".
-3. **Vincular obras**: "Buscar obras no ERP" lista os empreendimentos; escolha a obra do RGO de cada um (ou crie as que faltam).
+3. **Vincular obras**: "Buscar obras no ERP" lista os empreendimentos; escolha a obra do EVCO de cada um (ou crie as que faltam).
    Só obras vinculadas são sincronizadas.
 4. **Sincronizar agora** (incremental: reprocessa os últimos meses configurados) ou **Carga histórica** (todo o período).
    A sincronização automática (a cada 6 h, diária, dias úteis) e o webhook são opcionais.

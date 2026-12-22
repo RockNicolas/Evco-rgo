@@ -6,7 +6,7 @@ import { obterObra } from "@/features/obras/queries";
 import { OrcamentoView } from "@/features/orcamento/components/orcamento-view";
 import { listarOrcamento } from "@/features/orcamento/service";
 
-export const metadata = { title: "Orçamento — RGO" };
+export const metadata = { title: "Orçamento — EVCO" };
 
 export default async function OrcamentoPage({ params }: PageProps<"/obras/[obraId]/orcamento">) {
   const { obraId } = await params;

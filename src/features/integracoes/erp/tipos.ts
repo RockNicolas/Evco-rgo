@@ -31,7 +31,7 @@ export type LancamentoErp = {
   contraparte: string | null;
   documento: string | null;
   descricao: string | null;
-  /** Plano financeiro do ERP; vira categoria do RGO. */
+  /** Plano financeiro do ERP; vira categoria do EVCO. */
   categoria: { codigo: string; nome: string };
   /** Texto auxiliar para reconhecer aporte/adiantamento/devolução a sócios. */
   pistaClasse: string;

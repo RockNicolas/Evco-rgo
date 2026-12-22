@@ -19,7 +19,7 @@ import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoe
 import { LANCAMENTO_CLASSE_LABEL } from "@/lib/domain";
 import { formatBRL } from "@/lib/money";
 
-export const metadata = { title: "Visão geral — RGO" };
+export const metadata = { title: "Visão geral — EVCO" };
 
 const primeiro = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 

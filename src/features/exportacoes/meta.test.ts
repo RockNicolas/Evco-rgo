@@ -56,12 +56,12 @@ describe("descreverFiltrosLancamentos", () => {
 
 describe("nomeDeArquivo", () => {
   it("ASCII, minúsculo, sem espaços nem caracteres de caminho", () => {
-    expect(nomeDeArquivo(["painel", "2025-11", "a", "2026-10"], "xlsx")).toBe("rgo-painel-2025-11-a-2026-10.xlsx");
-    expect(nomeDeArquivo(["lancamentos", "São José/../etc", "20261004"], "pdf")).toBe("rgo-lancamentos-sao-jose-etc-20261004.pdf");
-    expect(nomeDeArquivo(["../../x"], "xlsx")).toBe("rgo-x.xlsx");
+    expect(nomeDeArquivo(["painel", "2025-11", "a", "2026-10"], "xlsx")).toBe("evco-painel-2025-11-a-2026-10.xlsx");
+    expect(nomeDeArquivo(["lancamentos", "São José/../etc", "20261004"], "pdf")).toBe("evco-lancamentos-sao-jose-etc-20261004.pdf");
+    expect(nomeDeArquivo(["../../x"], "xlsx")).toBe("evco-x.xlsx");
   });
   it("sem nada aproveitável, um nome genérico", () => {
-    expect(nomeDeArquivo(["///", "  "], "pdf")).toBe("rgo-relatorio.pdf");
+    expect(nomeDeArquivo(["///", "  "], "pdf")).toBe("evco-relatorio.pdf");
   });
 });
 

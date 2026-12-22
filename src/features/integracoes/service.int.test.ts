@@ -259,7 +259,7 @@ describe("vínculo de obras", () => {
     expect(erro).toBeInstanceOf(Error);
   });
 
-  it("cria obras no RGO a partir do ERP, já vinculadas, tratando códigos repetidos", async () => {
+  it("cria obras no EVCO a partir do ERP, já vinculadas, tratando códigos repetidos", async () => {
     const id = await criar();
     // Já existe uma obra com o código "555" na empresa.
     await getDb().insert(obra).values({ empresaId: fx.ids.empresaA, codigo: "555", nome: "Obra manual 555" });

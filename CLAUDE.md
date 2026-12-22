@@ -1,6 +1,8 @@
 @AGENTS.md
 
-# RGO — Registro Geral de Obra
+# EVCO — resultado por obra
+
+**EVCO** é o sistema; **RGO** (Registro Geral de Obra) é o fechamento mensal que ele entrega. Nomes internos antigos (`rgo_app`, `rgo_enable_rls`, banco, contêiner e pacote `rgo`) continuam: trocá-los quebraria bancos já criados.
 
 Sistema web que une financeiro e custos de obras, com dashboards para a diretoria: custo, receita e margem por obra, por empresa e consolidado. Dados vêm de ERPs (Sienge primeiro, depois UAU) e de planilhas em modelo padrão. Interface e mensagens em **pt-BR**.
 

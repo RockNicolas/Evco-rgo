@@ -68,7 +68,7 @@ function adicionarInstrucoes(wb: ExcelJS.Workbook) {
   };
   const texto = (t: string) => ws.addRow([t]);
 
-  titulo("Modelo de importação — RGO (Registro Geral de Obra)", 16);
+  titulo("Modelo de importação — EVCO", 16);
   ws.addRow([]);
   texto("1. Preencha uma ou mais abas: Lancamentos, Orcamento e AvancoFisico. Deixe vazias as que não for usar.");
   texto("2. Mantenha a primeira linha (cabeçalho). Colunas em azul-escuro são obrigatórias; as cinza, opcionais.");
@@ -99,7 +99,7 @@ function adicionarInstrucoes(wb: ExcelJS.Workbook) {
 /** Arquivo-modelo .xlsx: instruções + uma aba vazia por conjunto de dados. */
 export async function gerarModeloXlsx(): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "RGO";
+  wb.creator = "EVCO";
   adicionarInstrucoes(wb);
   for (const d of DATASETS) adicionarAba(wb, d);
   return new Uint8Array(await wb.xlsx.writeBuffer());

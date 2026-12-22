@@ -6,7 +6,7 @@ import { requireAdmin } from "@/features/auth/session";
 import { ImportacaoDetalhe } from "@/features/importacoes/components/importacao-detalhe";
 import { obterImportacao } from "@/features/importacoes/service";
 
-export const metadata = { title: "Importação — RGO" };
+export const metadata = { title: "Importação — EVCO" };
 
 export default async function ImportacaoPage({ params }: PageProps<"/importacoes/[id]">) {
   const { id } = await params;

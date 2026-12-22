@@ -4,7 +4,7 @@ import { EmpresaFormDialog } from "@/features/empresas/components/empresa-form-d
 import { EmpresasTable } from "@/features/empresas/components/empresas-table";
 import { listarEmpresas } from "@/features/empresas/service";
 
-export const metadata = { title: "Empresas — RGO" };
+export const metadata = { title: "Empresas — EVCO" };
 
 export default async function EmpresasPage() {
   const ctx = await requireAdmin();

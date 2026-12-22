@@ -54,7 +54,7 @@ export function LoginForm({ next }: { next?: string }) {
   return (
     <Card className="w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">Registro Geral de Obra</CardTitle>
+        <CardTitle className="text-xl">EVCO</CardTitle>
         <CardDescription>Entre com seu e-mail e senha.</CardDescription>
       </CardHeader>
       <CardContent>

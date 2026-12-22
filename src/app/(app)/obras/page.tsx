@@ -5,7 +5,7 @@ import { ObrasTable } from "@/features/obras/components/obras-table";
 import { listarEmpresas } from "@/features/empresas/service";
 import { listarObras } from "@/features/obras/service";
 
-export const metadata = { title: "Obras — RGO" };
+export const metadata = { title: "Obras — EVCO" };
 
 export default async function ObrasPage() {
   const ctx = await requireContext();

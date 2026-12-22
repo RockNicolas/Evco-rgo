@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RGO — Registro Geral de Obra",
+  title: "EVCO",
   description: "Custos, receitas e margem das obras em um só lugar.",
 };
 

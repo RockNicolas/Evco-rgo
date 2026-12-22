@@ -88,7 +88,7 @@ test.describe.serial("integrações com ERP: operação (contra o Sienge falso)"
     await expect(page.getByRole("button", { name: "Sincronizar agora" })).toBeDisabled();
   });
 
-  test("vincula a obra do ERP a uma obra do RGO", async ({ page }) => {
+  test("vincula a obra do ERP a uma obra do EVCO", async ({ page }) => {
     await entrar(page, E2E.admin.email);
     await page.goto(`/admin/integracoes/${integracao.id}`);
     await expect(page.getByText("Nenhuma obra vinculada ainda.")).toBeVisible();
@@ -96,13 +96,13 @@ test.describe.serial("integrações com ERP: operação (contra o Sienge falso)"
     await page.getByRole("button", { name: "Buscar obras no ERP" }).click();
     await expect(page.getByText(integracao.obraErp.nome)).toBeVisible();
     await expect(page.getByText("Empreendimento E2E Cento e Dois")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Criar 2 obra\(s\) no RGO/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Criar 2 obra\(s\) no EVCO/ })).toBeVisible();
 
     await page.locator(`#vinculo-${integracao.obraErp.id}`).click();
     // Só as obras DA EMPRESA da integração são oferecidas (a da outra empresa não).
     await expect(page.getByRole("option", { name: new RegExp(E2E.obras.b1.codigo) })).toHaveCount(0);
     await page.getByRole("option", { name: new RegExp(E2E.obras.a1.codigo) }).click();
-    await expect(page.getByRole("button", { name: /Criar 1 obra\(s\) no RGO/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Criar 1 obra\(s\) no EVCO/ })).toBeVisible();
 
     await page.getByRole("button", { name: "Salvar vínculos" }).click();
     await expect(page.getByText("Vínculos salvos.")).toBeVisible();

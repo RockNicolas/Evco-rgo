@@ -113,7 +113,7 @@ describe("sincronização de custos e receitas", () => {
       }),
       // título de previsão, ainda em aberto
       parcelaPagarFake(2, { originalAmount: 3000, balanceAmount: 3000, payments: [], forecastDocument: "PREV-1", billDate: "2026-03-01", dueDate: "2026-04-30" }),
-      // centro de custo sem vínculo no RGO: ignorada
+      // centro de custo sem vínculo no EVCO: ignorada
       parcelaPagarFake(3, { paymentsCategories: [{ costCenterId: 999, financialCategoryId: "9.99", financialCategoryName: "Outros", financialCategoryRate: 100 }] }),
       // devolução a sócio (classe fora da margem)
       parcelaPagarFake(4, {
@@ -163,7 +163,7 @@ describe("sincronização de custos e receitas", () => {
 
     // Log e contadores.
     const texto = logTexto(linha);
-    expect(texto).toMatch(/Itens ignorados por centro de custo\/obra sem vínculo no RGO: 999/);
+    expect(texto).toMatch(/Itens ignorados por centro de custo\/obra sem vínculo no EVCO: 999/);
     expect(texto).toMatch(/categoria\(s\) criada\(s\)/);
     expect(linha.lidos).toBe(6); // 4 pagar + 2 receber
     expect(linha.gravados).toBe(rows.length);

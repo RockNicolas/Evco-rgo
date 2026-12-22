@@ -5,7 +5,7 @@ import { listarAvanco } from "@/features/avanco/service";
 import { requireContext } from "@/features/auth/session";
 import { obterObra } from "@/features/obras/queries";
 
-export const metadata = { title: "Avanço físico — RGO" };
+export const metadata = { title: "Avanço físico — EVCO" };
 
 export default async function AvancoPage({ params }: PageProps<"/obras/[obraId]/avanco">) {
   const { obraId } = await params;

@@ -47,7 +47,7 @@ export const integracao = pgTable(
   ],
 );
 
-/** Mapa obra do ERP ↔ obra do RGO. */
+/** Mapa obra do ERP ↔ obra do EVCO. */
 export const integracaoObra = pgTable(
   "integracao_obra",
   {

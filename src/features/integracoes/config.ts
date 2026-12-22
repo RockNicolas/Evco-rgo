@@ -21,7 +21,7 @@ export const configIntegracaoSchema = z.object({
   sincronizarAvanco: z.boolean().default(true),
   /** Quantos meses de avanço físico buscar (um chamada por mês e por obra). */
   mesesAvanco: z.number().int().min(1).max(24).default(3),
-  /** Cria no RGO as categorias que o ERP usa (plano financeiro) e que ainda não existem. */
+  /** Cria no EVCO as categorias que o ERP usa (plano financeiro) e que ainda não existem. */
   criarCategoriasAutomaticamente: z.boolean().default(true),
   /** Eventos de webhook a registrar no ERP (nomes conforme a documentação de eventos do ERP). */
   eventosWebhook: z.array(z.string().min(1)).default([]),

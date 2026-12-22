@@ -12,7 +12,7 @@ export type TotaisLancamentos = { total: number; somaCustoCentavos: number; soma
  */
 export async function gerarLancamentosXlsx(rows: LancamentoRow[], totais: TotaisLancamentos, meta: MetaRelatorio): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "RGO — Registro Geral de Obra";
+  wb.creator = "EVCO";
   wb.created = meta.geradoEm;
   wb.title = meta.titulo;
 

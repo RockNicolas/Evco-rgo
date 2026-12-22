@@ -24,7 +24,7 @@ async function copiar(texto: string, aviso: string) {
 }
 
 /**
- * Webhook: o ERP avisa quando algo muda e o RGO sincroniza na hora. O segredo só aparece uma vez
+ * Webhook: o ERP avisa quando algo muda e o EVCO sincroniza na hora. O segredo só aparece uma vez
  * (guardamos apenas o hash), então ele é exibido logo após ser gerado.
  */
 export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }: { integracaoId: string; url: string; ativo: boolean; eventos: string[]; podeRegistrar: boolean }) {
@@ -80,7 +80,7 @@ export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }
           <Badge variant={ativo ? "default" : "secondary"}>{ativo ? "Ativo" : "Inativo"}</Badge>
         </CardTitle>
         <CardDescription>
-          Opcional. Com o webhook, o ERP avisa quando algo muda e o RGO sincroniza em seguida, sem esperar o próximo horário agendado. Os dados sempre são lidos pela API do ERP; o aviso apenas dispara a leitura.
+          Opcional. Com o webhook, o ERP avisa quando algo muda e o EVCO sincroniza em seguida, sem esperar o próximo horário agendado. Os dados sempre são lidos pela API do ERP; o aviso apenas dispara a leitura.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -125,7 +125,7 @@ export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }
             <ConfirmDialog
               trigger={<Button variant="ghost">Desativar</Button>}
               title="Desativar o webhook?"
-              description="O RGO deixa de aceitar avisos do ERP para esta integração (o agendamento continua valendo). Se o webhook estiver cadastrado no ERP, remova-o lá também."
+              description="O EVCO deixa de aceitar avisos do ERP para esta integração (o agendamento continua valendo). Se o webhook estiver cadastrado no ERP, remova-o lá também."
               confirmLabel="Desativar"
               successMessage="Webhook desativado."
               action={async () => {

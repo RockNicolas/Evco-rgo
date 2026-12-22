@@ -5,7 +5,7 @@ import { ImportacoesTable } from "@/features/importacoes/components/importacoes-
 import { UploadForm } from "@/features/importacoes/components/upload-form";
 import { listarImportacoes } from "@/features/importacoes/service";
 
-export const metadata = { title: "Importações — RGO" };
+export const metadata = { title: "Importações — EVCO" };
 
 export default async function ImportacoesPage() {
   const ctx = await requireAdmin();

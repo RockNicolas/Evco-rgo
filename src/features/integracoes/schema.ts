@@ -67,7 +67,7 @@ export const vinculosSchema = z.object({
       const obras = new Set<string>();
       v.forEach((x, i) => {
         if (origens.has(x.idOrigem)) ctx.addIssue({ code: "custom", path: [i, "idOrigem"], message: "Obra do ERP repetida" });
-        if (obras.has(x.obraId)) ctx.addIssue({ code: "custom", path: [i, "obraId"], message: "Obra do RGO vinculada duas vezes" });
+        if (obras.has(x.obraId)) ctx.addIssue({ code: "custom", path: [i, "obraId"], message: "Obra do EVCO vinculada duas vezes" });
         origens.add(x.idOrigem);
         obras.add(x.obraId);
       });

@@ -6,7 +6,7 @@ import { resumoObra } from "@/features/obras/service";
 import { formatDateBR } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 
-export const metadata = { title: "Obra — RGO" };
+export const metadata = { title: "Obra — EVCO" };
 
 function Kpi({ titulo, valor, descricao }: { titulo: string; valor: string; descricao?: string }) {
   return (

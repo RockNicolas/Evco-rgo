@@ -32,13 +32,13 @@ export function descreverFiltrosPainel(f: FiltrosDashboard, opcoes: Opcoes): Met
 
 export const textoGeradoEm = (meta: Pick<MetaRelatorio, "geradoEm">): string => formatDateTimeBR(meta.geradoEm);
 
-/** Nome de arquivo seguro (ASCII, sem espaços): "rgo-painel-2025-11_a_2026-10.xlsx". */
+/** Nome de arquivo seguro (ASCII, sem espaços): "evco-painel-2025-11_a_2026-10.xlsx". */
 export function nomeDeArquivo(partes: string[], extensao: "xlsx" | "pdf"): string {
   const corpo = partes
     .map((p) => slugify(p))
     .filter(Boolean)
     .join("-");
-  return `rgo-${corpo || "relatorio"}.${extensao}`;
+  return `evco-${corpo || "relatorio"}.${extensao}`;
 }
 
 type FiltrosLancamentosTexto = { tipo?: string; situacao?: string; classe?: string; de?: string; ate?: string; q?: string };

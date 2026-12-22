@@ -5,7 +5,7 @@ import { CategoriasTable } from "@/features/categorias/components/categorias-tab
 import { listarCategorias } from "@/features/categorias/service";
 import { listarEmpresas } from "@/features/empresas/service";
 
-export const metadata = { title: "Categorias — RGO" };
+export const metadata = { title: "Categorias — EVCO" };
 
 export default async function CategoriasPage() {
   const ctx = await requireAdmin();

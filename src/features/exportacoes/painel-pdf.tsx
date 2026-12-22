@@ -28,7 +28,7 @@ function Rodape({ meta }: { meta: MetaRelatorio }) {
   return (
     <View style={s.rodape} fixed>
       <Text>
-        RGO - Registro Geral de Obra · {meta.titulo} · gerado em {textoGeradoEm(meta)} por {meta.usuario}
+        EVCO · {meta.titulo} · gerado em {textoGeradoEm(meta)} por {meta.usuario}
       </Text>
       <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
     </View>
@@ -88,7 +88,7 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
   );
 
   const documento = (
-    <Document title={meta.titulo} author={meta.usuario} creator="RGO - Registro Geral de Obra" producer="RGO" language="pt-BR">
+    <Document title={meta.titulo} author={meta.usuario} creator="EVCO" producer="EVCO" language="pt-BR">
       {/* 1. Resumo e evolução */}
       <Page size="A4" orientation="landscape" style={s.pagina}>
         <Cabecalho meta={meta} />

@@ -24,7 +24,7 @@ import {
 } from "@/lib/domain";
 import { formatBRL } from "@/lib/money";
 
-export const metadata = { title: "Lançamentos — RGO" };
+export const metadata = { title: "Lançamentos — EVCO" };
 
 const primeiro = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 

@@ -243,7 +243,7 @@ function versaoVigente(itens: ItemOrcamento[]): ItemOrcamento[] {
 }
 
 /**
- * Itens do orçamento do Sienge → linhas do orçamento do RGO: soma o valor dos itens-folha por
+ * Itens do orçamento do Sienge → linhas do orçamento do EVCO: soma o valor dos itens-folha por
  * (etapa de primeiro nível da EDT × grupo de custo, conforme o tipo de insumo). Os agrupadores
  * (sem workItemId) só dão nome às etapas, para não contar duas vezes.
  */

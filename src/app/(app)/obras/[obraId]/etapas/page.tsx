@@ -4,7 +4,7 @@ import { EtapasView } from "@/features/etapas/components/etapas-view";
 import { listarEtapas } from "@/features/etapas/service";
 import { obterObra } from "@/features/obras/queries";
 
-export const metadata = { title: "Etapas — RGO" };
+export const metadata = { title: "Etapas — EVCO" };
 
 export default async function EtapasPage({ params }: PageProps<"/obras/[obraId]/etapas">) {
   const { obraId } = await params;

@@ -324,7 +324,7 @@ export async function testarConexaoIntegracao(ctx: AppContext, id: string, amb: 
 
 export type ObraDoErp = ObraErp & { vinculadaA: string | null };
 
-/** Obras/empreendimentos do ERP, marcando quais já estão vinculadas a uma obra do RGO. */
+/** Obras/empreendimentos do ERP, marcando quais já estão vinculadas a uma obra do EVCO. */
 export async function listarObrasDoErp(ctx: AppContext, id: string, amb: AdapterDe = {}): Promise<ObraDoErp[]> {
   const { adapter } = await adapterDaIntegracao(ctx, id, amb);
   let obras: ObraErp[];
@@ -363,7 +363,7 @@ export async function salvarVinculos(ctx: AppContext, integracaoId: string, vinc
   });
 }
 
-/** Cria obras no RGO a partir de empreendimentos do ERP e já as vincula. */
+/** Cria obras no EVCO a partir de empreendimentos do ERP e já as vincula. */
 export async function criarObrasDoErp(ctx: AppContext, integracaoId: string, obras: { idOrigem: string; nome: string }[]): Promise<{ criadas: number }> {
   return withScope(ctx, async (tx) => {
     const [integ] = await tx.select().from(integracao).where(eq(integracao.id, integracaoId));
@@ -405,7 +405,7 @@ export async function solicitarSincronizacao(ctx: AppContext, integracaoId: stri
     if (integ.status === "pausada") throw new ActionError("Teste a conexão antes de sincronizar (a integração está pausada).");
 
     const [vinculos] = await tx.select({ n: count() }).from(integracaoObra).where(eq(integracaoObra.integracaoId, integracaoId));
-    if ((vinculos?.n ?? 0) === 0) throw new ActionError("Vincule ao menos uma obra do ERP a uma obra do RGO antes de sincronizar.");
+    if ((vinculos?.n ?? 0) === 0) throw new ActionError("Vincule ao menos uma obra do ERP a uma obra do EVCO antes de sincronizar.");
 
     // Execuções "presas" há horas não bloqueiam (o worker reassume ou o registro fica como histórico).
     const [emAndamento] = await tx

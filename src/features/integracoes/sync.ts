@@ -61,7 +61,7 @@ class Diario {
   }
 }
 
-/** Resolve (e cria, se permitido) as categorias do RGO a partir do plano financeiro do ERP. */
+/** Resolve (e cria, se permitido) as categorias do EVCO a partir do plano financeiro do ERP. */
 class SessaoCategorias {
   private porCodigo = new Map<string, string>();
   private porGrupo = new Map<CategoriaGrupo, string>();
@@ -229,12 +229,12 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
       amb.ambiente ?? { permitirCustom: getEnv().ERP_ALLOW_CUSTOM_BASE_URL },
     );
 
-    // 3) Só sincroniza o que está vinculado a uma obra do RGO.
+    // 3) Só sincroniza o que está vinculado a uma obra do EVCO.
     const vinculos = await db
       .select({ idOrigem: integracaoObra.idOrigem, obraId: integracaoObra.obraId })
       .from(integracaoObra)
       .where(eq(integracaoObra.integracaoId, integ.id));
-    if (vinculos.length === 0) throw new Error("Nenhuma obra do ERP está vinculada a uma obra do RGO. Vincule as obras antes de sincronizar.");
+    if (vinculos.length === 0) throw new Error("Nenhuma obra do ERP está vinculada a uma obra do EVCO. Vincule as obras antes de sincronizar.");
     const obrasMapeadas = new Map(vinculos.map((v) => [v.idOrigem, v.obraId]));
     const idsObrasRgo = [...obrasMapeadas.values()];
 
@@ -302,7 +302,7 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
     if (distorcoes > 0) diario.add("aviso", `${distorcoes} parcela(s) de custo sem apropriação ao orçamento da obra (distorção).`);
     if (semObra.size > 0) {
       const top = [...semObra.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} (${n})`).join(", ");
-      diario.add("aviso", `Itens ignorados por centro de custo/obra sem vínculo no RGO: ${top}${semObra.size > 8 ? "..." : ""}.`);
+      diario.add("aviso", `Itens ignorados por centro de custo/obra sem vínculo no EVCO: ${top}${semObra.size > 8 ? "..." : ""}.`);
     }
 
     // 4) Orçamento (previsto) e avanço físico, por obra vinculada.
