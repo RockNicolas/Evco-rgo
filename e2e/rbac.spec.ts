@@ -1,17 +1,18 @@
 import { expect, test } from "@playwright/test";
 import { entrar } from "./helpers";
+import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
 
 /** Pega, como administrador, o caminho (/obras/<id>) de cada obra fixa do e2e. */
 async function caminhosDasObras(browser: import("@playwright/test").Browser) {
   const contexto = await browser.newContext();
   const page = await contexto.newPage();
-  await page.goto("http://localhost:3000/login");
+  await page.goto(`${ENDERECO}/login`);
   await page.getByLabel("E-mail").fill(E2E.admin.email);
   await page.getByLabel("Senha").fill(E2E.senha);
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
-  await page.goto("http://localhost:3000/obras");
+  await page.goto(`${ENDERECO}/obras`);
 
   const caminho = async (nome: string) => (await page.getByRole("link", { name: nome }).first().getAttribute("href"))!;
   const resultado = {

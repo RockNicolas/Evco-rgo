@@ -1,10 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { ENDERECO, PORTA } from "./e2e/ambiente";
 
-try {
-  process.loadEnvFile();
-} catch {
-  // sem .env: usa o ambiente do processo
-}
+process.env.BETTER_AUTH_URL = ENDERECO;
 // O servidor de dev herda este ambiente; o segredo só precisa existir e ter 32+ caracteres.
 process.env.BETTER_AUTH_SECRET ??= "segredo-apenas-para-e2e-0123456789abcdef";
 // Integrações: chave só para o e2e (32 bytes em base64) e permissão de endereço personalizado, para o
@@ -25,14 +22,14 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: ENDERECO,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: "pnpm dev",
-    url: "http://localhost:3000/login",
+    command: `pnpm dev --port ${PORTA}`,
+    url: `${ENDERECO}/login`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

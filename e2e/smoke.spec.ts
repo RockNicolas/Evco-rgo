@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
 
 async function entrar(page: Page, email: string, senha: string = E2E.senha) {
@@ -33,8 +34,7 @@ test.describe("autenticação", () => {
   test("administrador entra, vê o painel e sai", async ({ page }) => {
     await entrar(page, E2E.admin.email);
     await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-    await expect(page.getByText(/Olá, Ana./)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Painel geral" })).toBeVisible();
 
     await page.getByRole("button", { name: "Menu do usuário" }).click();
     await expect(page.getByText("Administrador")).toBeVisible();
@@ -59,15 +59,14 @@ test.describe("autenticação", () => {
     await page.getByLabel("E-mail").fill(E2E.admin.email);
     await page.getByLabel("Senha").fill(E2E.senha);
     await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page).toHaveURL(/localhost:3000\/dashboard/);
+    await expect(page).toHaveURL(`${ENDERECO}/dashboard`);
   });
 });
 
 test.describe("perfis", () => {
   test("empresa vê o painel em modo leitura", async ({ page }) => {
     await entrar(page, E2E.empresaUser.email);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-    await expect(page.getByText(/Olá, Eva./)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Painel geral" })).toBeVisible();
     // Em modo leitura: o painel e as obras da própria empresa, sem a administração.
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a1.codigo) })).toBeVisible();
     await expect(page.getByRole("link", { name: "Usuários" })).toHaveCount(0);
@@ -75,8 +74,7 @@ test.describe("perfis", () => {
 
   test("cliente vê só o que foi liberado", async ({ page }) => {
     await entrar(page, E2E.clienteUser.email);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-    await expect(page.getByText(/Olá, Caio./)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Painel geral" })).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a1.codigo) })).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a2.codigo) })).toHaveCount(0);
   });

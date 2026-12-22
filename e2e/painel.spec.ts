@@ -3,16 +3,16 @@ import { entrar } from "./helpers";
 import { E2E } from "./users";
 
 const { painel } = E2E;
-const URL_PAINEL = `/dashboard?empresa=${painel.id}`;
+const URL_PERIODO = `/dashboard/periodo?empresa=${painel.id}`;
 
 /** O cartão (KPI ou seção) cujo texto contém o título. */
 const cartao = (page: import("@playwright/test").Page, titulo: string | RegExp) => page.locator("[data-slot=card]", { hasText: titulo }).first();
 
-test.describe("painel de indicadores", () => {
+test.describe("análise por período", () => {
   test("administrador: números do período, tabela por obra, grupos, vencimentos e gráficos", async ({ page }) => {
     await entrar(page, E2E.admin.email);
-    await page.goto(URL_PAINEL);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
+    await page.goto(URL_PERIODO);
+    await expect(page.getByRole("heading", { name: "Análise por período" })).toBeVisible();
 
     // KPIs (só operacional: o aporte de R$ 5.000 não é receita).
     await expect(cartao(page, "Receita realizada")).toContainText("R$ 8.000,00");
@@ -52,7 +52,7 @@ test.describe("painel de indicadores", () => {
 
   test("período: o resultado muda, mas o orçado e o acumulado continuam; filtros ficam na URL", async ({ page }) => {
     await entrar(page, E2E.admin.email);
-    await page.goto("/dashboard");
+    await page.goto("/dashboard/periodo");
 
     // Por nome do campo: o rótulo de um <select> inclui o texto das opções, então getByLabel é ambíguo.
     await page.locator("select[name=empresa]").selectOption({ label: painel.nome });
@@ -75,7 +75,7 @@ test.describe("painel de indicadores", () => {
 
   test("filtro por grupo de custo restringe lançamentos e orçamento", async ({ page }) => {
     await entrar(page, E2E.admin.email);
-    await page.goto(`${URL_PAINEL}&grupo=mao_obra_direta`);
+    await page.goto(`${URL_PERIODO}&grupo=mao_obra_direta`);
     // Só mão de obra direta: R$ 700 a pagar, nenhum custo realizado, orçamento (que é de materiais) fora.
     await expect(cartao(page, "Custo realizado")).toContainText("A pagar: R$ 700,00");
     await expect(cartao(page, "Receita realizada")).toContainText("R$ 0,00");
@@ -84,39 +84,33 @@ test.describe("painel de indicadores", () => {
 
   test("parâmetros inválidos na URL não quebram a página", async ({ page }) => {
     await entrar(page, E2E.admin.email);
-    const r = await page.goto("/dashboard?de=lixo&ate=2026-99&obra=nao-e-uuid&grupo=inexistente&empresa=");
+    const r = await page.goto("/dashboard/periodo?de=lixo&ate=2026-99&obra=nao-e-uuid&grupo=inexistente&empresa=");
     expect(r?.status()).toBe(200);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Análise por período" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Aplicar" })).toBeVisible();
   });
 
   test("empresa só enxerga as próprias obras: pedir a empresa do painel pela URL não mostra nada", async ({ page }) => {
     await entrar(page, E2E.empresaUser.email);
 
-    await page.goto("/dashboard");
+    await page.goto("/dashboard/periodo");
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a1.codigo) })).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(E2E.painel.obra.codigo) })).toHaveCount(0);
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.b1.codigo) })).toHaveCount(0);
     await expect(page.getByText(painel.nome)).toHaveCount(0); // nem como opção de filtro
 
-    await page.goto(URL_PAINEL);
+    await page.goto(URL_PERIODO);
     await expect(cartao(page, "Obras")).toContainText("0");
     await expect(cartao(page, "Receita realizada")).toContainText("R$ 0,00");
     await expect(page.getByText("R$ 8.000,00")).toHaveCount(0);
     await expect(page.getByRole("link", { name: new RegExp(painel.obra.codigo) })).toHaveCount(0);
   });
 
-  test("cliente só enxerga a obra liberada, e o painel dela abre pela aba da obra", async ({ page }) => {
+  test("cliente só enxerga a obra liberada", async ({ page }) => {
     await entrar(page, E2E.clienteUser.email);
-    await page.goto("/dashboard");
+    await page.goto("/dashboard/periodo");
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a1.codigo) })).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(E2E.obras.a2.codigo) })).toHaveCount(0);
     await expect(cartao(page, "Obras")).toContainText("1");
-
-    await page.getByRole("link", { name: new RegExp(E2E.obras.a1.codigo) }).click();
-    await expect(page.getByRole("heading", { name: new RegExp(E2E.obras.a1.nome) })).toBeVisible();
-    await page.getByRole("link", { name: /Painel da obra/ }).click();
-    await expect(page).toHaveURL(/\/dashboard\?obra=[0-9a-f-]{36}$/);
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
   });
 });

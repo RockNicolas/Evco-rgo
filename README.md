@@ -38,12 +38,13 @@ Perfis: **Administrador** (tudo), **Empresa** (leitura das próprias obras) e **
 ### Dados de demonstração (opcional)
 
 ```bash
-pnpm db:seed             # 3 empresas, 8 obras, ~1.400 lançamentos, orçamento e avanço físico
+pnpm db:seed             # 3 empresas, 8 obras, ~1.580 lançamentos, orçamento e avanço físico
 pnpm db:seed --limpar    # remove os dados de demonstração
 ```
 
 Logins (senha de todos: `Demo@12345`): `admin@rgo.demo` (administrador), `aurora@rgo.demo` e
 `horizonte@rgo.demo` (empresa) e `cliente@rgo.demo` (só 3 obras liberadas).
+A obra **AUR-001** imita uma obra lida do Sienge (unidades, itens e apropriação); as outras têm só etapas.
 O seed **recusa rodar em banco que tenha empresas reais** — use só no `develop`.
 
 Conferência: abra `http://localhost:3000/api/health` — deve responder `{"status":"ok","db":"up"}`.
@@ -85,28 +86,40 @@ O sistema mostra uma **prévia** e os **erros por linha** (aba, linha, coluna, v
 - **Reimportar não duplica.** Com a coluna `id_externo`, reenviar uma linha a **atualiza**; sem ela, linhas idênticas são reconhecidas pelo conteúdo.
 - Tudo é gravado numa única transação: se algo falhar, nada é alterado.
 
-## Painel de indicadores
+## Telas
 
-**Visão geral** (todos os perfis, somente leitura; cada um vê só as próprias obras): custo, receita e margem por obra, por empresa e consolidado.
-Filtros por empresa, obra, grupo de custo e período ficam na URL (o link é compartilhável). Mostra:
+Todos os perfis só leem, e cada um vê apenas as próprias obras. Os filtros ficam na URL, então o link é compartilhável.
 
-- KPIs do período: receita e custo realizados (e a receber/a pagar), margem realizada e projetada, obras;
-- receita × custo × margem mês a mês;
-- por obra: **orçado × comprometido × incorrido**, desvio do orçamento e margens (clique no cabeçalho para ordenar = ranking);
-- **% comprometido por grupo** (materiais, máquinas e equipamentos, MOD, MOI, serviços...);
-- custo por categoria e por etapa; avanço físico planejado × realizado; contas a pagar/receber por **faixa de vencimento**
-  (30/45/60/90/120 dias, com e sem título de previsão); e, à parte, aportes/adiantamentos/devoluções (fora da margem).
+- **Painel geral**: orçado, comprometido, pago e resultado previsto de cada obra e do conjunto, com as obras que precisam de atenção.
+- **Painel da obra**: o resultado de uma obra em quatro perguntas. Quanto custa (direto, indireto e despesas), em que ponto está
+  (previsto × executado × pago), quanto já foi assumido em cada etapa e se o dinheiro dá para os próximos 120 dias.
+- **Orçamento**: da etapa ao item, por unidade construtiva, com o percentual de cada um e os documentos que formaram o valor.
+- **Contas a pagar**: o que vence e quando, separando o que já tem nota do que ainda é previsão.
+- **Contas pagas**: o que saiu do caixa em cada mês e, à parte, as baixas que não foram pagamento.
+- **Análise por período** (botão no Painel geral): receita, custo e margem mês a mês, por competência, por grupo, categoria e etapa.
 
-Regras: só lançamentos **operacionais** entram na margem; comprometido = pago + a pagar; o orçado é o orçamento **vigente**.
-Resultado, evolução e distribuições usam o período (por competência); orçado × comprometido, grupos e avanço são **acumulados até o mês final**;
-vencimentos olham a partir de hoje. A seção "Como os números são calculados" da própria tela repete isso.
+Como os números são calculados:
+
+- **Comprometido** = pago + a pagar (com nota e previsão). O saldo de pedidos, contratos e medições **ainda não entra**: a leitura deles é a
+  próxima etapa, e as telas avisam.
+- **Pago** segue a data do pagamento e só conta a baixa que tirou dinheiro do caixa. Devolução a sócios e afins aparecem à parte, fora do custo.
+- **Custo no fim** = em cada etapa, o maior entre o orçado e o comprometido. O gasto sem etapa só aumenta o total quando não cabe no que falta comprometer.
+  A obra concluída custou o que gastou e ainda deve; a que está em andamento sem orçamento fica sem previsão.
+- **Resultado previsto** = receita da obra − custo no fim. A receita é a contratada (cadastro da obra) ou, sem ela, a recebida mais a receber.
+- Nos **totais de várias obras**, o percentual do orçado conta só as que têm orçamento, e o resultado só as que têm orçamento (ou já terminaram) e receita.
+  A tela diz quantas ficaram de fora.
+- **Direto, indireto ou despesa** vem da etapa; o gasto sem etapa usa o tipo da categoria. Os dois são ajustados nos cadastros.
+- A **Análise por período** olha a competência: contas de meses seguintes ficam de fora, então o comprometido dela pode ser menor que o do Painel geral.
 
 ## Exportação (Excel e PDF)
 
-- **Visão geral**: baixa o painel em Excel ou PDF, com os mesmos números e filtros da tela.
-- **Obra → Lançamentos**: baixa a lista em Excel, com os mesmos filtros (até 50.000 linhas por arquivo).
+- **Contas a pagar** e **Contas pagas**: Excel (até 20.000 contas) e PDF (até 500).
+- **Orçamento**: Excel com todas as etapas e todos os itens da obra.
+- **Análise por período**: Excel e PDF.
+- **Obras → uma obra → Lançamentos**: Excel (até 50.000 linhas).
 
-Cada perfil só exporta o que já enxerga, e toda exportação fica registrada na auditoria (quem, quando e com que filtros).
+O arquivo traz os mesmos números e filtros da tela. Cada perfil só exporta o que já enxerga, e toda exportação fica na auditoria (quem, quando
+e com que filtros).
 
 ## Integração com o Sienge
 
@@ -162,7 +175,8 @@ incremental (no máximo uma por minuto por integração). A URL precisa ser púb
 | `pnpm worker` | worker pg-boss |
 
 Os testes de integração e o e2e usam o banco do `.env` (branch `develop`): rodam as migrations e criam dados de teste com ids próprios.
-Na primeira execução do e2e: `pnpm exec playwright install chromium`.
+Na primeira execução do e2e: `pnpm exec playwright install chromium`. Se a porta 3000 estiver ocupada por outro programa, escolha outra:
+`$env:E2E_PORT = "3200"; pnpm test:e2e` (PowerShell).
 
 ## Estrutura
 
@@ -170,7 +184,7 @@ Na primeira execução do e2e: `pnpm exec playwright install chromium`.
 src/app/           rotas (App Router) e route handlers
 src/features/      módulos de negócio (empresas, obras, usuários, etapas, orçamento, lançamentos, ...)
 src/server/        env, banco (Drizzle), auth e fila — só servidor
-src/components/    ui/ (shadcn) e layout/
+src/components/    ui/ (shadcn), layout/ e painel/ (blocos, colunas e filtros das telas)
 src/lib/           utilitários puros (moeda, datas pt-BR)
 worker/            processo pg-boss
 drizzle/           migrations

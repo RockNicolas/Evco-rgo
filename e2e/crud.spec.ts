@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { entrar, escolher, sufixo } from "./helpers";
+import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
 
 test.describe("cadastros do administrador", () => {
@@ -51,7 +52,7 @@ test.describe("cadastros do administrador", () => {
     await expect(page.getByRole("cell", { name: "Fundação", exact: true })).toBeVisible();
 
     // --- Orçamento ---
-    await page.getByRole("link", { name: "Orçamento" }).click();
+    await page.getByRole("navigation", { name: "Seções da obra" }).getByRole("link", { name: "Orçamento" }).click();
     await page.getByRole("button", { name: "Novo item" }).click();
     await escolher(page, "Etapa", /Fundação/);
     await escolher(page, "Categoria", "Materiais de construção");
@@ -169,16 +170,16 @@ test.describe("usuários", () => {
     // O novo cliente entra (contexto limpo, sem a sessão do admin).
     const contexto = await browser.newContext();
     const clientePage = await contexto.newPage();
-    await clientePage.goto("http://localhost:3000/login");
+    await clientePage.goto(`${ENDERECO}/login`);
     await clientePage.getByLabel("E-mail", { exact: true }).fill(email);
     await clientePage.getByLabel("Senha").fill("SenhaInicial123");
     await clientePage.getByRole("button", { name: "Entrar" }).click();
     await expect(clientePage).toHaveURL(/\/dashboard/);
 
-    await clientePage.goto("http://localhost:3000/obras");
+    await clientePage.goto(`${ENDERECO}/obras`);
     await expect(clientePage.getByRole("link", { name: E2E.obras.a1.nome })).toBeVisible();
     await expect(clientePage.getByRole("link", { name: E2E.obras.a2.nome })).toHaveCount(0);
-    await clientePage.goto(`http://localhost:3000${hrefA2}`);
+    await clientePage.goto(`${ENDERECO}${hrefA2}`);
     await expect(clientePage.getByText("Obra não encontrada")).toBeVisible();
     await contexto.close();
   });

@@ -1,0 +1,139 @@
+import { type Page, expect, test } from "@playwright/test";
+import { entrar } from "./helpers";
+import { E2E } from "./users";
+
+const { painel } = E2E;
+
+/** Um número da faixa do alto da tela, pelo rótulo. */
+const numero = (page: Page, rotulo: string) => page.locator("dl > div", { has: page.locator("dt", { hasText: new RegExp(`^${rotulo}$`) }) });
+const bloco = (page: Page, titulo: string) => page.locator("section", { has: page.getByRole("heading", { name: titulo }) });
+
+/** Baixa o arquivo do link com a sessão da página e confere que veio mesmo uma planilha ou um PDF. */
+async function baixar(page: Page, formato: "Excel" | "PDF") {
+  const href = await page.getByRole("group", { name: "Exportar" }).getByRole("link", { name: formato }).getAttribute("href");
+  const r = await page.request.get(href!);
+  expect(r.status(), href!).toBe(200);
+  expect(r.headers()["content-type"]).toContain(formato === "PDF" ? "application/pdf" : "spreadsheetml");
+  expect((await r.body()).subarray(0, 4).toString("latin1")).toBe(formato === "PDF" ? "%PDF" : "PK\u0003\u0004");
+}
+
+test.describe("do painel geral ao documento", () => {
+  test("os mesmos números em todas as telas: painel geral, painel da obra e orçamento", async ({ page }) => {
+    await entrar(page, E2E.admin.email);
+    await page.goto(`/dashboard?empresa=${painel.id}`);
+    await expect(page.getByRole("heading", { name: "Painel geral" })).toBeVisible();
+    await expect(numero(page, "Orçado")).toContainText("R$ 10 mil");
+    await expect(numero(page, "Comprometido")).toContainText("42% do orçado"); // 2.500 pagos + 1.700 a pagar
+    await expect(numero(page, "Pago")).toContainText("25% do orçado");
+    // Receita prevista 11.000 (8.000 recebidos + 3.000 a receber) menos o custo no fim, 10.000.
+    await expect(numero(page, "Resultado previsto")).toContainText("9,1% da receita");
+
+    await bloco(page, "Resultado por obra").getByRole("link", { name: painel.obra.nome }).click();
+    await expect(page).toHaveURL(/\/painel-da-obra\?obra=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name: "Painel da obra" })).toBeVisible();
+    for (const pergunta of ["Quanto a obra custa?", "Em que ponto a obra está?", "Quanto já foi assumido?", "O dinheiro dá?"]) {
+      await expect(page.getByRole("heading", { name: pergunta })).toBeVisible();
+    }
+    await expect(page.getByRole("definition").filter({ hasText: "R$ 1.000,00" })).toBeVisible(); // resultado previsto
+    await expect(bloco(page, "Quanto já foi assumido?")).toContainText("42%");
+    await expect(bloco(page, "Em que ponto a obra está?")).toContainText("Sem medição");
+
+    await page.getByRole("link", { name: "Ver por etapa" }).click();
+    await expect(page.getByRole("heading", { name: "Orçamento", exact: true })).toBeVisible();
+    const linha = (nome: RegExp) => page.getByRole("row", { name: nome });
+    await expect(linha(/^Estrutura/)).toContainText("6.500"); // saldo = 10.000 - 3.500
+    await expect(linha(/^Estrutura/)).toContainText("35%");
+    await expect(linha(/^Sem etapa do orçamento/)).toContainText("Fora do orçamento");
+    await expect(linha(/^Total da obra/)).toContainText("42%");
+    await baixar(page, "Excel");
+  });
+
+  test("contas a pagar: separa nota de previsão, filtra e exporta o que está na tela", async ({ page }) => {
+    await entrar(page, E2E.admin.email);
+    await page.goto(`/contas-a-pagar?empresa=${painel.id}`);
+    await expect(numero(page, "Com nota")).toContainText("R$ 1 mil");
+    await expect(numero(page, "Previsão, sem nota")).toContainText("R$ 700,00");
+    await expect(page.getByRole("row", { name: /Aço A Pagar/ })).toContainText("R$ 1.000,00");
+    await expect(bloco(page, "Vencidas e próximos 30 dias")).toContainText("1 conta");
+
+    await page.getByLabel("Mostrar").selectOption("todas");
+    await expect(page).toHaveURL(/prazo=todas/);
+    await expect(page.getByRole("row", { name: /^Total/ })).toContainText("R$ 1.700,00");
+    await baixar(page, "Excel");
+    await baixar(page, "PDF");
+
+    // Clicar na coluna do gráfico mostra só aquele prazo.
+    await page.getByRole("link", { name: /46 a 60 dias/ }).click();
+    await expect(page.getByRole("row", { name: /Previsão/ })).toContainText("R$ 700,00");
+    await expect(page.getByRole("row", { name: /Aço A Pagar/ })).toHaveCount(0);
+  });
+
+  test("contas pagas: o mês atual, com o que saiu do caixa", async ({ page }) => {
+    await entrar(page, E2E.admin.email);
+    await page.goto(`/contas-pagas?empresa=${painel.id}`);
+    await expect(numero(page, "Do orçado")).toContainText("25%");
+    await expect(page.getByRole("row", { name: /Cimento Já Pago/ })).toContainText("R$ 2.500,00");
+    await expect(page.getByRole("row", { name: /Aço A Pagar/ })).toHaveCount(0); // ainda não foi paga
+    await expect(bloco(page, "Fora da soma")).toContainText("Nenhuma neste mês");
+    await baixar(page, "PDF");
+
+    await page.getByPlaceholder("Fornecedor, documento ou item").fill("nada com esse nome");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(/Nenhum pagamento em .* com esses filtros/)).toBeVisible();
+  });
+
+  test("o menu leva a obra escolhida de uma tela para a outra", async ({ page }) => {
+    await entrar(page, E2E.clienteUser.email);
+    await bloco(page, "Resultado por obra").getByRole("link", { name: E2E.obras.a1.nome }).click();
+    await expect(page.getByRole("heading", { name: "Painel da obra" })).toBeVisible();
+    for (const [link, rota] of [["Contas a pagar", "contas-a-pagar"], ["Contas pagas", "contas-pagas"], ["Orçamento", "orcamento"]] as const) {
+      await page.locator("[data-slot=sidebar]").getByRole("link", { name: link }).click();
+      await expect(page).toHaveURL(new RegExp(`/${rota}\\?obra=[0-9a-f-]{36}$`));
+      await expect(page.getByRole("heading", { name: link, exact: true })).toBeVisible();
+    }
+  });
+});
+
+test.describe("quem pode ver o quê", () => {
+  const TELAS = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/contas-a-pagar", "/contas-pagas"];
+  const ARQUIVOS = ["/api/exportacoes/painel?formato=pdf", "/api/exportacoes/orcamento", "/api/exportacoes/contas-a-pagar?formato=pdf", "/api/exportacoes/contas-pagas?formato=xlsx"];
+
+  test("sem login, nenhuma tela abre e nenhum relatório sai", async ({ page, request }) => {
+    for (const rota of TELAS) {
+      await page.goto(rota);
+      await expect(page, rota).toHaveURL(/\/login\?next=/);
+    }
+    for (const rota of ARQUIVOS) expect((await request.get(rota)).status(), rota).toBe(401);
+  });
+
+  test("obra de outra empresa: a tela não abre, o arquivo não sai e nada diz que ela existe", async ({ page, browser }) => {
+    const contexto = await browser.newContext();
+    const admin = await contexto.newPage();
+    await entrar(admin, E2E.admin.email);
+    await admin.goto("/obras");
+    const alheia = (await admin.getByRole("link", { name: E2E.obras.b1.nome }).first().getAttribute("href"))!.split("/").pop()!;
+    await contexto.close();
+
+    for (const quem of [E2E.empresaUser, E2E.clienteUser]) {
+      await page.context().clearCookies();
+      await entrar(page, quem.email);
+      for (const rota of ["/painel-da-obra", "/orcamento"]) {
+        await page.goto(`${rota}?obra=${alheia}`);
+        await expect(page.getByText("Obra não encontrada"), rota).toBeVisible();
+      }
+      await page.goto(`/contas-a-pagar?obra=${alheia}&prazo=todas`);
+      await expect(page.getByText("Nenhuma conta em aberto com esses filtros.")).toBeVisible();
+      await expect(page.getByText(E2E.obras.b1.nome)).toHaveCount(0);
+      expect((await page.request.get(`/api/exportacoes/orcamento?obra=${alheia}`)).status()).toBe(404);
+    }
+  });
+
+  test("parâmetros inválidos na URL não quebram as telas", async ({ page }) => {
+    await entrar(page, E2E.admin.email);
+    for (const rota of TELAS) {
+      const r = await page.goto(`${rota}?obra=nao-e-uuid&empresa=&unidade=&etapa=x&aberta=y&item=z&prazo=nunca&mes=2026-99&pagina=-1&situacao=lixo&obra=repetida`);
+      expect(r?.status(), rota).toBe(200);
+      await expect(page.getByRole("heading", { level: 1 }), rota).toBeVisible();
+    }
+  });
+});

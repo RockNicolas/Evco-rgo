@@ -11,7 +11,7 @@ Sistema web que une financeiro e custos de obras, com dashboards para a diretori
 ```
 pnpm dev            # Next em http://localhost:3000 (precisa de DATABASE_URL no .env: branch develop do Neon)
 pnpm check          # lint + typecheck + testes unitários — rodar ao fim de cada fase
-pnpm test:e2e       # Playwright (sobe o dev server sozinho; precisa do banco)
+pnpm test:e2e       # Playwright (sobe o dev server sozinho; precisa do banco; porta 3000 ocupada: E2E_PORT=3200)
 pnpm db:generate    # gera migration a partir de src/server/db/schema
 pnpm db:migrate     # aplica migrations
 pnpm worker         # processo pg-boss (separado do Next)
@@ -25,7 +25,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - **Só Next.js 16** (App Router + Server Actions). Nada de SPA Vite.
 - Perfis: **Administrador** (global; único que cria/edita/importa/sincroniza), **Empresa** (somente leitura, só as próprias obras), **Cliente contratado** (somente leitura, só obras vinculadas; pode ter vínculo com mais de uma empresa).
 - Empresa = `organization` do Better Auth (com campos extras).
-- Saldos de pedidos/contratos, estoque e fluxo de caixa projetado ficam na **Fase 8** (pós-MVP).
+- Ordem do que falta: Suprimentos (saldo de pedidos, contratos e medições, que ainda **não** entra no comprometido) → Planejamento, Caixa e Conferência → RGO mensal (fechamento congelado) → A realizar. O desenho das telas está em `docs/`.
 - Trabalho em fases; ao fim de cada uma: `pnpm check` (+ e2e quando houver UI), commit em `develop` e resumo. O usuário autorizou seguir para as fases seguintes sem aguardar aprovação a cada uma (só parar se houver bloqueio real); o merge `develop` → `main` continua dependendo dele.
 
 ## Git e ambientes
@@ -56,7 +56,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Componentes de UI: shadcn/ui (`src/components/ui`, gerado pelo CLI; `cn` vem do pacote `cn`, do próprio shadcn).
 
 **Multi-tenant (implementado na Fase 2)**
-- Consulta de domínio **só** por `withScope(ctx, (tx) => ...)` (`src/server/db/scope.ts`): abre transação, faz `SET LOCAL ROLE rgo_app` e injeta o escopo (`app.*`) lido pelas políticas de RLS. Lint proíbe importar `@/server/db/client` em `app/`, `components/` e `features/` (exceto `auth` e `integracoes`).
+- Consulta de domínio **só** por `withScope(ctx, (tx) => ...)` (`src/server/db/scope.ts`): abre transação, faz `SET LOCAL ROLE rgo_app` e injeta o escopo (`app.*`) lido pelas políticas de RLS. Lint proíbe importar `@/server/db/client` em `app/`, `components/` e `features/` (exceto `auth` e `integracoes`). Também desliga o JIT do Postgres: nas consultas das telas ele gastava mais tempo compilando do que lendo (com 100 mil lançamentos, o Painel geral foi de 2,9 s para 1,3 s).
 - Mesmo com RLS, filtre por empresa/obra na consulta: o RLS é a rede de segurança, não a regra de negócio. Nunca confie em `empresa_id` vindo do client.
 - **Toda tabela de domínio nova**: `empresa_id` (+ `obra_id` quando houver), FK composta `(obra_id, empresa_id)` → `obra(id, empresa_id)`, e uma migration custom chamando `SELECT rgo_enable_rls(tabela, obra|empresa|admin)` (modos em `drizzle/0002_rls_tenant.sql`). Isso também concede DML ao `rgo_app`. Tabelas de auth (`user`, `account`, `session`...) nunca recebem GRANT ao `rgo_app`.
 - **Views materializadas e SQL cru ignoram RLS**: ao agregar (dashboards), filtrar explicitamente por empresa/obra do contexto e ter teste de isolamento.
@@ -72,7 +72,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Toda escrita chama `registrarAuditoria(tx, ctx, ...)` (campos sensíveis são omitidos). Auditoria é append-only.
 - Edição/exclusão de lançamento e orçamento só para `origem = manual`; os de planilha/ERP são mantidos pela importação/sincronização.
 - Listas grandes: paginação no servidor com filtros na URL (GET, validados por Zod, valores inválidos descartados). Listas pequenas: `DataTable` (TanStack Table v8) no navegador.
-- Dados de demonstração: `scripts/seed-data.ts` (puro e determinístico, testado) + `scripts/seed.ts`.
+- Dados de demonstração: `scripts/seed-data.ts` (puro e determinístico, testado) + `scripts/seed-erp.ts` (a obra AUR-001 imita uma lida do Sienge: unidades, itens, apropriação e baixas) + `scripts/seed.ts`.
 
 **Importação de planilhas (Fase 4)**
 - `src/features/importacoes/`: `modelo.ts` é a ÚNICA fonte das colunas (gera o modelo .xlsx/.csv, o leitor e as instruções). Pipeline: `ler-arquivo.ts` (xlsx via SheetJS 0.20 do CDN oficial — o pacote `xlsx` do npm está abandonado e vulnerável; exige assinatura ZIP; csv próprio em `csv.ts`) → `linhas.ts` (Zod por linha) → `montar-previa.ts` (puro: resolve obra/categoria/etapa e calcula a chave de idempotência) → `service.ts` (prévia guardada em `importacao.payload`; confirmação em UMA transação com `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... IS DISTINCT FROM`, que devolve inseridos/atualizados/sem mudança).
@@ -95,7 +95,16 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Webhook (`/api/webhooks/[erp]/[integracaoId]`): `Authorization: Bearer` comparado por hash em tempo constante; 401 idêntico para id inexistente, ERP errado e segredo errado; corpo nunca é confiado, só dispara sincronização incremental.
 - Testes: unitários com o Sienge falso (`src/test/fake-sienge.ts`, servidor HTTP com os formatos dos OpenAPI); integração com Postgres e pg-boss reais (`sync`, `service`, `fila`); e2e contra o Sienge falso (o Playwright liga `ERP_ALLOW_CUSTOM_BASE_URL=true` só para o servidor dele). Nunca testar contra o Sienge real.
 
-**Dashboards (Fase 6)**
+**Resultado por obra (Painel geral, Painel da obra, Orçamento, Contas a pagar e Contas pagas)**
+- `src/features/resultado/base.ts` é a ÚNICA leitura de custo dessas telas: `comBase` monta duas tabelas virtuais, `fatia` (custo já dividido pela apropriação) e `orcada` (orçamento vigente; os itens do ERP substituem o resumo da mesma obra do ERP). Tela nova usa as duas: nunca somar `lancamento` por fora, senão o número muda de uma tela para outra.
+- Chave da linha: `i:<unidade>:<EDT sem zeros à esquerda>` (item), `e:<etapa>` (subetapa), `c:<unidade>:<categoria>` (sem item). Comparar EDT só por `normalizarEdt`/`edtSql`. **Natureza** (direto, indireto, despesa) = a da etapa; sem etapa, a da categoria.
+- `resultado/calculos.ts` (puro): `comprometido` = pago + a pagar (com nota e previsão); `custoNoFim` = o maior entre orçado e comprometido em cada etapa (obra concluída: o que gastou e ainda deve, em `resultadoPrevisto`); `passouDoOrcado` é a regra única do vermelho (a partir de 100,05%). Aqui "pago" segue a **data do pagamento**; a Análise por período segue a competência, e a tela explica a diferença.
+- `src/features/painel/`: `queries.ts` (`lerPosicoes` serve ao Painel geral e ao da obra), `calculos.ts` (resultado previsto, curva, caixa de 120 dias), `analises.ts` (frases de atenção com destino). `src/features/contas/`: `intervaloDoPrazo`, faixas e `baixas.ts` (o que cada baixa sem pagamento significa).
+- Obra pedida na URL que o usuário não enxerga = "Obra não encontrada", igual a uma que não existe.
+- O que não dá para avaliar não vira número nem alerta: sem orçamento (`custo: null`), sem medição ou sem nenhuma receita lançada (`caixa: null`), a tela diz o que falta em vez de mostrar zero, acusar estouro ou inventar lucro. Nos totais de várias obras, comparar com o orçado só por `somarComOrcado` e somar resultados só por `somarResultados`: a obra incompleta fica de fora e a tela conta quantas são.
+- Componentes das telas em `src/components/painel/` (`Bloco`, `Numeros`, `Colunas`, filtros) e `src/components/barra-da-tela.tsx`. Cor tem significado fixo: `--pago`, `--a-pagar`, `--previsao`, `--a-comprometer`, `--entra`, `--entra-previsao` e `--alerta` (`globals.css`, claro e escuro). Laranja só para alerta. Os PDFs usam a mesma paleta (`COR` em `pdf-componentes.tsx`).
+
+**Análise por período (Fase 6; tela `/dashboard/periodo`)**
 - `src/features/dashboards/`: `filtros.ts` (Zod da URL; valor inválido é descartado; padrão = 12 meses até o mês de hoje, máximo 60), `periodo.ts` (meses/datas como texto, "hoje" em Brasília), `calculos.ts` e `faixas.ts` (puros e testados: razões em bps, top+"Demais", faixas de vencimento), `queries.ts` (`carregarDashboard`: tudo numa só transação `withScope`, consultas sequenciais).
 - Definições (também em `calculos.ts`): só `classe = operacional` entra em custo/receita/margem; incorrido = custo pago; comprometido = pago + a pagar; orçado = orçamento `vigente`; desvio = comprometido − orçado. Período (`de`–`ate`, por competência) vale para KPIs, evolução e distribuições; orçado × comprometido, grupos e avanço são acumulados até o fim de `ate`; vencimentos ignoram o período. Isso é dito na tela: manter coerente ao mudar.
 - Isolamento: além do RLS, toda consulta repete `visivelPorObra`/`visivelObra` e aplica empresa/obra da URL (que o usuário não enxerga = nenhuma linha). `queries.int.test.ts` confere números calculados à mão e o isolamento de cada perfil. Agregações novas precisam do mesmo teste.
@@ -103,8 +112,8 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - `compararAvanco` usa como linha de base a MENOR versão planejada (planilha = 0, Sienge = 1).
 
 **Exportação (Fase 7)**
-- `src/features/exportacoes/`: `painel-xlsx.ts` e `lancamentos-xlsx.ts` (ExcelJS), `painel-pdf.tsx` (`@react-pdf/renderer`) e `meta.ts` (título, filtros por nome, nome do arquivo). Os arquivos usam os MESMOS dados da tela (`carregarDashboard`, `listarLancamentosParaExportar`), nunca uma consulta própria.
-- Download por Route Handler (`/api/exportacoes/painel?formato=xlsx|pdf` e `/api/exportacoes/lancamentos?obra=...`); cada um confere a sessão e `can(ctx, "exportar", "relatorio")`. Limite de 50.000 lançamentos por arquivo (acima disso, 413 pedindo para refinar os filtros).
+- `src/features/exportacoes/`: `*-xlsx.ts` (ExcelJS), `*-pdf.tsx` (`@react-pdf/renderer`) e `meta.ts` (título, filtros por nome, nome do arquivo). Os arquivos usam os MESMOS dados da tela (`carregarDashboard`, `listarLancamentosParaExportar`, `montarRelatorioDeContas`, `orcamentoParaExportar`), nunca uma consulta própria.
+- Download por Route Handler (`/api/exportacoes/{painel,contas-a-pagar,contas-pagas}?formato=xlsx|pdf`, `/api/exportacoes/{orcamento,lancamentos}?obra=...`); cada um confere a sessão e `can(ctx, "exportar", "relatorio")`. Limites por arquivo: 50.000 lançamentos, 20.000 contas em Excel e 500 em PDF (acima disso o botão avisa e a rota responde 413 pedindo para refinar os filtros).
 - Toda exportação é auditada ANTES de entregar o arquivo (`registrarExportacao`): se o registro falhar, o arquivo não sai. Empresa e cliente só podem inserir em `auditoria` o evento `exportar` (política em `drizzle/0007_auditoria_exportacao.sql`).
 
 **Validação e erros**
@@ -117,7 +126,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Dividir valor em partes: sempre `ratear` (`src/lib/rateio.ts`, maior resto), para a soma bater no centavo.
 
 **Testes**
-- Unitários com Vitest (`*.test.ts` ao lado do código). E2E com Playwright em `e2e/`.
+- Unitários com Vitest (`*.test.ts` ao lado do código). E2E com Playwright em `e2e/`, sempre em modo dev: em produção o limite de tentativas de login (3 a cada 10 s) barra a suíte. Endereço e porta vêm de `e2e/ambiente.ts`, nunca escritos no teste.
 - Testes de isolamento entre empresas rodam contra Postgres real, não mock (`*.int.test.ts`, projeto `integration` do Vitest; usam ids com prefixo aleatório e limpam só o que criaram).
 
 ## Ambiente (Windows)
