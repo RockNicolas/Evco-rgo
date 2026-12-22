@@ -6,9 +6,9 @@ import { formatBRLCompact } from "@/lib/money";
 import type { FatiaRotulada } from "../calculos";
 import { tooltipBRL } from "./formatadores";
 
-const config = { valor: { label: "Custo comprometido", color: "var(--a-pagar)" } } satisfies ChartConfig;
+const config = { valor: { label: "Pago e a pagar", color: "var(--a-pagar)" } } satisfies ChartConfig;
 
-/** Ranking horizontal (categorias ou etapas) do custo comprometido no período: uma cor só, o tamanho é que compara. */
+/** Ranking horizontal (categorias ou etapas) do custo pago e a pagar do período: uma cor só, o tamanho é que compara. */
 export function RankingChart({ fatias, descricao }: { fatias: FatiaRotulada[]; descricao: string }) {
   if (fatias.length === 0) return <p className="text-sm text-muted-foreground">Sem custos no período.</p>;
   const altura = Math.max(160, fatias.length * 34 + 24);

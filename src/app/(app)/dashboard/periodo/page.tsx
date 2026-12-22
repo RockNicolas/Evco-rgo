@@ -64,20 +64,20 @@ export default async function AnalisePorPeriodoPage({ searchParams }: PageProps<
             <EvolucaoChart dados={d.evolucao} />
           </Secao>
 
-          <Secao titulo="Obras: orçado × comprometido × incorrido" descricao={`Acumulado até ${ate}, por competência: contas de meses seguintes ficam de fora, então o comprometido pode ser menor que o do Painel geral. Desvio positivo = acima do orçamento vigente. Clique no título da coluna para ordenar.`}>
+          <Secao titulo="Obras: orçado × pago e a pagar" descricao={`Acumulado até ${ate}, por competência. Ficam de fora as contas de meses seguintes e os pedidos e contratos, que ainda não têm competência: o comprometido com tudo está no Painel geral. Desvio positivo = acima do orçamento vigente. Clique no título da coluna para ordenar.`}>
             <ObrasComparativoTable obras={d.obras} />
           </Secao>
 
-          <Secao titulo="Custo por grupo" descricao={`Quanto do orçamento de cada grupo já está comprometido (materiais, máquinas e equipamentos, mão de obra direta e indireta...). Acumulado até ${ate}.`}>
+          <Secao titulo="Custo por grupo" descricao={`Quanto do orçamento de cada grupo já foi pago ou está a pagar (materiais, máquinas e equipamentos, mão de obra direta e indireta...). Acumulado até ${ate}.`}>
             <GruposChart grupos={d.grupos} />
           </Secao>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Secao titulo="Custo por categoria" descricao={`Custo comprometido por categoria, de ${periodo}.`}>
-              <RankingChart fatias={d.categorias} descricao="Custo comprometido por categoria" />
+            <Secao titulo="Custo por categoria" descricao={`Custo pago e a pagar por categoria, de ${periodo}.`}>
+              <RankingChart fatias={d.categorias} descricao="Custo pago e a pagar por categoria" />
             </Secao>
-            <Secao titulo="Custo por etapa" descricao={`Custo comprometido por etapa da obra, de ${periodo}. Lançamentos sem etapa ficam em “Sem etapa”.`}>
-              <RankingChart fatias={d.etapas} descricao="Custo comprometido por etapa" />
+            <Secao titulo="Custo por etapa" descricao={`Custo pago e a pagar por etapa da obra, de ${periodo}. Lançamentos sem etapa ficam em “Sem etapa”.`}>
+              <RankingChart fatias={d.etapas} descricao="Custo pago e a pagar por etapa" />
             </Secao>
           </div>
 
@@ -127,10 +127,10 @@ export default async function AnalisePorPeriodoPage({ searchParams }: PageProps<
             <summary className="cursor-pointer font-medium">Como os números são calculados</summary>
             <ul className="mt-3 grid gap-1.5 text-muted-foreground">
               <li><strong className="text-foreground">Incorrido</strong>: custo já pago (realizado).</li>
-              <li><strong className="text-foreground">Comprometido</strong>: custo pago + custo a pagar.</li>
+              <li><strong className="text-foreground">Pago e a pagar</strong>: custo já pago + custo em aberto. O comprometido do Painel geral soma ainda o que falta entregar ou medir dos pedidos e contratos.</li>
               <li><strong className="text-foreground">Orçado</strong>: orçamento vigente da obra (versões antigas não contam).</li>
-              <li><strong className="text-foreground">Desvio</strong>: comprometido − orçado; positivo = acima do orçamento.</li>
-              <li><strong className="text-foreground">Margem realizada</strong>: receita realizada − custo realizado. <strong className="text-foreground">Margem projetada</strong>: (receita realizada + a receber) − comprometido.</li>
+              <li><strong className="text-foreground">Desvio</strong>: pago e a pagar − orçado; positivo = acima do orçamento.</li>
+              <li><strong className="text-foreground">Margem realizada</strong>: receita realizada − custo realizado. <strong className="text-foreground">Margem projetada</strong>: (receita realizada + a receber) − pago e a pagar.</li>
               <li>Só lançamentos <em>operacionais</em> entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem.</li>
               <li>Período: resultado por data de competência, de {periodo}. Acumulados (obras, grupos, avanço): tudo até {ate}.</li>
             </ul>

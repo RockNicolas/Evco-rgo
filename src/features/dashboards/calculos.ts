@@ -1,12 +1,13 @@
 /**
  * Cálculos puros dos indicadores. Valores em centavos (inteiros), percentuais em pontos-base.
  *
- * Definições (valem em todo o sistema; só lançamentos de classe "operacional" entram):
+ * Definições da Análise por período (só lançamentos de classe "operacional" entram):
  * - Incorrido = custo realizado (pago).
- * - Comprometido = custo realizado + custo a realizar (pago + a pagar).
+ * - Pago e a pagar = custo realizado + custo a realizar. Não é o "comprometido" das outras telas (features/resultado):
+ *   aquele soma também o saldo de pedidos e contratos, que ainda não tem competência e por isso não cabe num período.
  * - Margem realizada = receita realizada − custo realizado.
- * - Margem projetada = (receita realizada + a receber) − custo comprometido.
- * - Desvio do orçamento = comprometido − orçado (positivo = acima do orçado).
+ * - Margem projetada = (receita realizada + a receber) − pago e a pagar.
+ * - Desvio do orçamento = pago e a pagar − orçado (positivo = acima do orçado).
  */
 
 /** Razão em pontos-base, arredondada. null quando a base é zero (ou negativa): não há percentual. */

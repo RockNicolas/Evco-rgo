@@ -151,15 +151,15 @@ describe("indicadores do período (empresa A, administrador filtrando)", () => {
   });
 });
 
-describe("acumulado até o fim do período (orçado × comprometido × incorrido)", () => {
-  it("por obra: orçamento vigente, comprometido, incorrido, desvio e margens", async () => {
+describe("acumulado até o fim do período (orçado × pago e a pagar × incorrido)", () => {
+  it("por obra: orçamento vigente, pago e a pagar, incorrido, desvio e margens", async () => {
     const d = await ver("admin", F({ empresa: fx.ids.empresaA }));
     const a1 = d.obras.find((o) => o.codigo === "A-1")!;
     expect(a1).toMatchObject({
       orcado: 800_000, // 500k + 300k; a versão aposentada (999.999) não conta
-      comprometido: 216_999, // inclui os 9.999 de dez/25 (acumulado) e exclui os 8.888 de abr/26
+      pagoEAPagar: 216_999, // inclui os 9.999 de dez/25 (acumulado) e exclui os 8.888 de abr/26
       incorrido: 159_999,
-      pctComprometidoBps: 2712,
+      usoDoOrcadoBps: 2712,
       desvio: -583_001, // abaixo do orçado
       receitaRealizada: 400_000,
       receitaTotal: 550_000,
@@ -167,20 +167,20 @@ describe("acumulado até o fim do período (orçado × comprometido × incorrido
       margemProjetada: 333_001,
     });
     const a2 = d.obras.find((o) => o.codigo === "A-2")!;
-    expect(a2).toMatchObject({ orcado: 200_000, comprometido: 60_000, incorrido: 60_000, pctComprometidoBps: 3000, receitaRealizada: 0, margemRealizadaBps: null });
+    expect(a2).toMatchObject({ orcado: 200_000, pagoEAPagar: 60_000, incorrido: 60_000, usoDoOrcadoBps: 3000, receitaRealizada: 0, margemRealizadaBps: null });
   });
 
   it("o fim do período move o acumulado", async () => {
     const d = await ver("admin", F({ empresa: fx.ids.empresaA, de: "2026-01", ate: "2026-01" }));
-    expect(d.obras.find((o) => o.codigo === "A-1")!.comprometido).toBe(109_999); // 100k + 9.999
+    expect(d.obras.find((o) => o.codigo === "A-1")!.pagoEAPagar).toBe(109_999); // 100k + 9.999
   });
 
-  it("por grupo de custo: % comprometido do orçado e peso de cada grupo no orçamento", async () => {
+  it("por grupo de custo: quanto do orçado foi usado e o peso de cada grupo no orçamento", async () => {
     const d = await ver("admin", F({ empresa: fx.ids.empresaA }));
     const por = Object.fromEntries(d.grupos.map((g) => [g.grupo, g]));
-    expect(por.material).toMatchObject({ orcado: 500_000, comprometido: 206_999, incorrido: 169_999, pctComprometidoBps: 4140, pctDoOrcadoBps: 5000 });
-    expect(por.mao_obra_direta).toMatchObject({ orcado: 300_000, comprometido: 70_000, incorrido: 50_000, pctDoOrcadoBps: 3000 });
-    expect(por.sem_categoria).toMatchObject({ orcado: 200_000, comprometido: 0, pctComprometidoBps: 0, pctDoOrcadoBps: 2000 });
+    expect(por.material).toMatchObject({ orcado: 500_000, pagoEAPagar: 206_999, incorrido: 169_999, usoDoOrcadoBps: 4140, pctDoOrcadoBps: 5000 });
+    expect(por.mao_obra_direta).toMatchObject({ orcado: 300_000, pagoEAPagar: 70_000, incorrido: 50_000, pctDoOrcadoBps: 3000 });
+    expect(por.sem_categoria).toMatchObject({ orcado: 200_000, pagoEAPagar: 0, usoDoOrcadoBps: 0, pctDoOrcadoBps: 2000 });
     expect(por.receita).toBeUndefined(); // receita não é grupo de custo
     expect(d.grupos.map((g) => g.grupo)).toEqual(["material", "mao_obra_direta", "sem_categoria"]);
   });

@@ -16,11 +16,12 @@ const pct = (bps: number | null) => (bps === null ? "-" : formatBps(bps));
 const sinal = (c: number) => (c > 0 ? "+" : "");
 
 const DEFINICOES = [
-  "Incorrido: custo já pago (realizado). Comprometido: custo pago + custo a pagar. Orçado: orçamento vigente da obra.",
-  "Desvio: comprometido - orçado; positivo = acima do orçamento.",
-  "Margem realizada: receita realizada - custo realizado. Margem projetada: (receita realizada + a receber) - comprometido.",
+  "Incorrido: custo já pago (realizado). Pago e a pagar: custo já pago + custo em aberto. Orçado: orçamento vigente da obra.",
+  "O comprometido do Painel geral soma ainda o que falta entregar ou medir dos pedidos e contratos, que não têm competência e por isso não entram aqui.",
+  "Desvio: pago e a pagar - orçado; positivo = acima do orçamento.",
+  "Margem realizada: receita realizada - custo realizado. Margem projetada: (receita realizada + a receber) - pago e a pagar.",
   "Só lançamentos operacionais entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem.",
-  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora, então o comprometido pode ser menor que o do Painel geral.",
+  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora.",
   "Vencimentos: o que está a pagar/receber a partir da data de geração, independente do período.",
 ];
 
@@ -51,7 +52,7 @@ function Fatias({ titulo, fatias }: { titulo: string; fatias: DashboardDados["ca
       <Tabela
         colunas={[
           { titulo: titulo.includes("categoria") ? "Categoria" : "Etapa", largura: 5 },
-          { titulo: "Custo comprometido", largura: 3, direita: true },
+          { titulo: "Pago e a pagar", largura: 3, direita: true },
           { titulo: "%", largura: 1.3, direita: true },
         ]}
         linhas={fatias.map((f) => [f.rotulo, brl(f.valor), total > 0 ? pct(Math.round((f.valor / total) * 10_000)) : "-"])}
@@ -72,8 +73,8 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
   if (paginasObras.length === 0) paginasObras.push([]);
 
   const totalObras = d.obras.reduce(
-    (a, o) => ({ orcado: a.orcado + o.orcado, comprometido: a.comprometido + o.comprometido, incorrido: a.incorrido + o.incorrido, receita: a.receita + o.receitaRealizada, margem: a.margem + o.margemRealizada }),
-    { orcado: 0, comprometido: 0, incorrido: 0, receita: 0, margem: 0 },
+    (a, o) => ({ orcado: a.orcado + o.orcado, pagoEAPagar: a.pagoEAPagar + o.pagoEAPagar, incorrido: a.incorrido + o.incorrido, receita: a.receita + o.receitaRealizada, margem: a.margem + o.margemRealizada }),
+    { orcado: 0, pagoEAPagar: 0, incorrido: 0, receita: 0, margem: 0 },
   );
 
   const documento = (
@@ -126,13 +127,13 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
       {paginasObras.map((lote, i) => (
         <Page key={i} size="A4" orientation="landscape" style={s.pagina}>
           <Cabecalho meta={meta} continuacao={paginasObras.length > 1 ? `Obras (${i + 1}/${paginasObras.length})` : "Obras"} />
-          <Text style={s.nota}>Orçado × comprometido × incorrido, acumulado até {rotuloMes(d.filtros.ate)}, por competência: contas de meses seguintes ficam de fora. Desvio positivo = acima do orçamento vigente.</Text>
+          <Text style={s.nota}>Orçado × pago e a pagar, acumulado até {rotuloMes(d.filtros.ate)}, por competência: contas de meses seguintes, pedidos e contratos ficam de fora. Desvio positivo = acima do orçamento vigente.</Text>
           <Tabela
             colunas={[
               { titulo: "Obra", largura: varias ? 4.4 : 6.4 },
               ...(varias ? [{ titulo: "Empresa", largura: 2.8 }] : []),
               { titulo: "Orçado", largura: 3.1, direita: true },
-              { titulo: "Comprometido", largura: 3.1, direita: true },
+              { titulo: "Pago e a pagar", largura: 3.1, direita: true },
               { titulo: "% orç.", largura: 1.4, direita: true },
               { titulo: "Incorrido", largura: 3.1, direita: true },
               { titulo: "Desvio", largura: 3.4, direita: true },
@@ -144,8 +145,8 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
               `${o.codigo} - ${o.nome}${o.status === "ativa" ? "" : ` (${OBRA_STATUS_LABEL[o.status]})`}`,
               ...(varias ? [o.empresaNome] : []),
               brl(o.orcado),
-              brl(o.comprometido),
-              pct(o.pctComprometidoBps),
+              brl(o.pagoEAPagar),
+              pct(o.usoDoOrcadoBps),
               brl(o.incorrido),
               o.orcado === 0 ? "sem orçamento" : `${sinal(o.desvio)}${brl(o.desvio)}${o.desvioBps === null ? "" : ` (${sinal(o.desvio)}${pct(o.desvioBps)})`}`,
               brl(o.receitaRealizada),
@@ -158,7 +159,7 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
                     "Total",
                     ...(varias ? [""] : []),
                     brl(totalObras.orcado),
-                    brl(totalObras.comprometido),
+                    brl(totalObras.pagoEAPagar),
                     "",
                     brl(totalObras.incorrido),
                     "",
@@ -178,17 +179,17 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
       <Page size="A4" orientation="landscape" style={s.pagina}>
         <Cabecalho meta={meta} continuacao="Custos" />
         <Text style={s.secao}>Custo por grupo</Text>
-        <Text style={s.nota}>Quanto do orçamento de cada grupo já está comprometido. Acumulado até {rotuloMes(d.filtros.ate)}.</Text>
+        <Text style={s.nota}>Quanto do orçamento de cada grupo já foi pago ou está a pagar. Acumulado até {rotuloMes(d.filtros.ate)}.</Text>
         <Tabela
           colunas={[
             { titulo: "Grupo", largura: 4 },
             { titulo: "Orçado", largura: 2.6, direita: true },
-            { titulo: "Comprometido", largura: 2.6, direita: true },
-            { titulo: "% comprometido", largura: 2, direita: true },
+            { titulo: "Pago e a pagar", largura: 2.6, direita: true },
+            { titulo: "% do orçado", largura: 2, direita: true },
             { titulo: "Incorrido (pago)", largura: 2.6, direita: true },
-            { titulo: "% do orçamento", largura: 2, direita: true },
+            { titulo: "Peso no orçamento", largura: 2, direita: true },
           ]}
-          linhas={d.grupos.map((g) => [rotuloGrupo(g.grupo), brl(g.orcado), brl(g.comprometido), pct(g.pctComprometidoBps), brl(g.incorrido), pct(g.pctDoOrcadoBps)])}
+          linhas={d.grupos.map((g) => [rotuloGrupo(g.grupo), brl(g.orcado), brl(g.pagoEAPagar), pct(g.usoDoOrcadoBps), brl(g.incorrido), pct(g.pctDoOrcadoBps)])}
           vazio="Sem orçamento nem custos nos filtros escolhidos."
         />
         <View style={[s.par, { marginTop: 4 }]}>

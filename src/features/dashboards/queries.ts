@@ -20,7 +20,7 @@ import { diasEntre, mesesEntre, primeiroDiaDoMes, ultimoDiaDoMes } from "./perio
  * Métricas (ver calculos.ts): só `classe = operacional` entra em custo, receita e margem; aportes,
  * adiantamentos e devoluções a sócios aparecem à parte ("fora da margem").
  *   - Resultado do período (KPIs, evolução, distribuição): competência de `de` a `ate`.
- *   - Acumulado (orçado × comprometido, grupos, avanço): competência até o fim de `ate`.
+ *   - Acumulado (orçado × pago e a pagar, grupos, avanço): competência até o fim de `ate`.
  *   - Vencimentos: o que está a realizar, a partir de hoje (independe do período).
  */
 
@@ -52,11 +52,11 @@ export type LinhaObra = {
   empresaNome: string;
   status: ObraStatus;
   orcado: number;
-  comprometido: number;
+  pagoEAPagar: number;
   incorrido: number;
-  /** Comprometido ÷ orçado, em bps (pode passar de 10000). null sem orçamento. */
-  pctComprometidoBps: number | null;
-  /** Comprometido − orçado: positivo = acima do orçado. */
+  /** Pago e a pagar ÷ orçado, em bps (pode passar de 10000). null sem orçamento. */
+  usoDoOrcadoBps: number | null;
+  /** Pago e a pagar − orçado: positivo = acima do orçado. */
   desvio: number;
   desvioBps: number | null;
   receitaRealizada: number;
@@ -68,7 +68,7 @@ export type LinhaObra = {
 };
 
 export type GrupoCusto = "sem_categoria" | CategoriaGrupo;
-export type LinhaGrupo = { grupo: GrupoCusto; orcado: number; comprometido: number; incorrido: number; pctComprometidoBps: number | null; pctDoOrcadoBps: number | null };
+export type LinhaGrupo = { grupo: GrupoCusto; orcado: number; pagoEAPagar: number; incorrido: number; usoDoOrcadoBps: number | null; pctDoOrcadoBps: number | null };
 
 export type AvancoObra = {
   obraId: string;
@@ -208,7 +208,7 @@ async function comparativoObras(tx: Tx, ctx: AppContext, f: FiltrosDashboard): P
   const realizado = await tx
     .select({
       obraId: lancamento.obraId,
-      comprometido: somaSe(CUSTO),
+      pagoEAPagar: somaSe(CUSTO),
       incorrido: somaSe(todas(CUSTO, REALIZADO)),
       receitaRealizada: somaSe(todas(RECEITA, REALIZADO)),
       receitaTotal: somaSe(RECEITA),
@@ -224,24 +224,24 @@ async function comparativoObras(tx: Tx, ctx: AppContext, f: FiltrosDashboard): P
   return obras.map((o) => {
     const r = realizadoPorObra.get(o.id);
     const orc = orcadoPorObra.get(o.id) ?? 0;
-    const comprometido = n(r?.comprometido);
+    const pagoEAPagar = n(r?.pagoEAPagar);
     const incorrido = n(r?.incorrido);
     const receitaRealizada = n(r?.receitaRealizada);
     const receitaTotal = n(r?.receitaTotal);
     return {
       ...o,
       orcado: orc,
-      comprometido,
+      pagoEAPagar,
       incorrido,
-      pctComprometidoBps: razaoBps(comprometido, orc),
-      desvio: comprometido - orc,
-      desvioBps: razaoBps(comprometido - orc, orc),
+      usoDoOrcadoBps: razaoBps(pagoEAPagar, orc),
+      desvio: pagoEAPagar - orc,
+      desvioBps: razaoBps(pagoEAPagar - orc, orc),
       receitaRealizada,
       receitaTotal,
       margemRealizada: receitaRealizada - incorrido,
       margemRealizadaBps: margemBps(receitaRealizada, incorrido),
-      margemProjetada: receitaTotal - comprometido,
-      margemProjetadaBps: margemBps(receitaTotal, comprometido),
+      margemProjetada: receitaTotal - pagoEAPagar,
+      margemProjetadaBps: margemBps(receitaTotal, pagoEAPagar),
     };
   });
 }
@@ -263,7 +263,7 @@ async function gruposDeCusto(tx: Tx, ctx: AppContext, f: FiltrosDashboard): Prom
     .groupBy(sql`coalesce(${categoria.grupo}::text, 'sem_categoria')`);
 
   const gasto = await tx
-    .select({ grupo: sql<string>`${categoria.grupo}::text`, comprometido: somaSe(CUSTO), incorrido: somaSe(todas(CUSTO, REALIZADO)) })
+    .select({ grupo: sql<string>`${categoria.grupo}::text`, pagoEAPagar: somaSe(CUSTO), incorrido: somaSe(todas(CUSTO, REALIZADO)) })
     .from(lancamento)
     .innerJoin(categoria, eq(categoria.id, lancamento.categoriaId))
     .where(lancamentosVisiveis(ctx, f, acumuladoAte(f)))
@@ -277,11 +277,11 @@ async function gruposDeCusto(tx: Tx, ctx: AppContext, f: FiltrosDashboard): Prom
   return ordem
     .map((grupo) => {
       const orc = orcadoPorGrupo.get(grupo) ?? 0;
-      const comprometido = n(gastoPorGrupo.get(grupo)?.comprometido);
+      const pagoEAPagar = n(gastoPorGrupo.get(grupo)?.pagoEAPagar);
       const incorrido = n(gastoPorGrupo.get(grupo)?.incorrido);
-      return { grupo, orcado: orc, comprometido, incorrido, pctComprometidoBps: razaoBps(comprometido, orc), pctDoOrcadoBps: razaoBps(orc, orcadoTotal) };
+      return { grupo, orcado: orc, pagoEAPagar, incorrido, usoDoOrcadoBps: razaoBps(pagoEAPagar, orc), pctDoOrcadoBps: razaoBps(orc, orcadoTotal) };
     })
-    .filter((g) => g.orcado !== 0 || g.comprometido !== 0 || g.incorrido !== 0);
+    .filter((g) => g.orcado !== 0 || g.pagoEAPagar !== 0 || g.incorrido !== 0);
 }
 
 async function distribuicao(tx: Tx, ctx: AppContext, f: FiltrosDashboard, por: "categoria" | "etapa"): Promise<FatiaRotulada[]> {

@@ -8,12 +8,12 @@ import { FMT, abaTabela, dataExcel, fracao, linhaDeTotais, reais } from "./xlsx-
 
 const DEFINICOES = [
   "Incorrido: custo já pago (realizado).",
-  "Comprometido: custo pago + custo a pagar.",
+  "Pago e a pagar: custo já pago + custo em aberto. O comprometido do Painel geral soma ainda o que falta entregar ou medir dos pedidos e contratos.",
   "Orçado: orçamento vigente da obra (versões antigas não contam).",
-  "Desvio: comprometido − orçado; positivo = acima do orçamento.",
-  "Margem realizada: receita realizada − custo realizado. Margem projetada: (receita realizada + a receber) − comprometido.",
+  "Desvio: pago e a pagar − orçado; positivo = acima do orçamento.",
+  "Margem realizada: receita realizada − custo realizado. Margem projetada: (receita realizada + a receber) − pago e a pagar.",
   "Só lançamentos operacionais entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem (aba própria).",
-  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora, então o comprometido pode ser menor que o do Painel geral.",
+  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora.",
   "Vencimentos: o que está a pagar/receber a partir da data de geração, independente do período.",
 ];
 
@@ -74,7 +74,7 @@ function resumo(wb: ExcelJS.Workbook, d: DashboardDados, meta: MetaRelatorio) {
     const linha = ws.addRow([t]);
     ws.mergeCells(linha.number, 1, linha.number, 3);
     linha.getCell(1).alignment = { wrapText: true, vertical: "top" };
-    linha.height = t.length > 110 ? 32 : 18;
+    linha.height = 4 + 14 * Math.ceil(t.length / 110);
   }
 }
 
@@ -109,7 +109,7 @@ function obras(wb: ExcelJS.Workbook, d: DashboardDados) {
     { titulo: "Empresa", chave: "empresa", largura: 28 },
     { titulo: "Situação", chave: "status", largura: 12 },
     { titulo: "Orçado", chave: "orcado", largura: 18, formato: FMT.dinheiro },
-    { titulo: "Comprometido", chave: "comprometido", largura: 18, formato: FMT.dinheiro },
+    { titulo: "Pago e a pagar", chave: "pagoEAPagar", largura: 18, formato: FMT.dinheiro },
     { titulo: "% do orçado", chave: "pct", largura: 12, formato: FMT.percentual },
     { titulo: "Incorrido (pago)", chave: "incorrido", largura: 18, formato: FMT.dinheiro },
     { titulo: "Desvio do orçado", chave: "desvio", largura: 18, formato: FMT.dinheiro },
@@ -128,8 +128,8 @@ function obras(wb: ExcelJS.Workbook, d: DashboardDados) {
       empresa: o.empresaNome,
       status: OBRA_STATUS_LABEL[o.status],
       orcado: reais(o.orcado),
-      comprometido: reais(o.comprometido),
-      pct: fracao(o.pctComprometidoBps),
+      pagoEAPagar: reais(o.pagoEAPagar),
+      pct: fracao(o.usoDoOrcadoBps),
       incorrido: reais(o.incorrido),
       desvio: reais(o.desvio),
       desvioPct: fracao(o.desvioBps),
@@ -145,7 +145,7 @@ function obras(wb: ExcelJS.Workbook, d: DashboardDados) {
     const soma = (f: (o: DashboardDados["obras"][number]) => number) => reais(d.obras.reduce((s, o) => s + f(o), 0));
     linhaDeTotais(ws, 2, d.obras.length + 1, [
       { chave: "orcado", total: soma((o) => o.orcado) },
-      { chave: "comprometido", total: soma((o) => o.comprometido) },
+      { chave: "pagoEAPagar", total: soma((o) => o.pagoEAPagar) },
       { chave: "incorrido", total: soma((o) => o.incorrido) },
       { chave: "desvio", total: soma((o) => o.desvio) },
       { chave: "receita", total: soma((o) => o.receitaRealizada) },
@@ -160,20 +160,20 @@ function grupos(wb: ExcelJS.Workbook, d: DashboardDados) {
   const ws = abaTabela(wb, "Grupos de custo", [
     { titulo: "Grupo", chave: "grupo", largura: 30 },
     { titulo: "Orçado", chave: "orcado", largura: 18, formato: FMT.dinheiro },
-    { titulo: "Comprometido", chave: "comprometido", largura: 18, formato: FMT.dinheiro },
-    { titulo: "% comprometido do orçado", chave: "pct", largura: 18, formato: FMT.percentual },
+    { titulo: "Pago e a pagar", chave: "pagoEAPagar", largura: 18, formato: FMT.dinheiro },
+    { titulo: "% do orçado do grupo", chave: "pct", largura: 18, formato: FMT.percentual },
     { titulo: "Incorrido (pago)", chave: "incorrido", largura: 18, formato: FMT.dinheiro },
     { titulo: "% do orçamento total", chave: "peso", largura: 16, formato: FMT.percentual },
   ]);
   for (const g of d.grupos) {
-    ws.addRow({ grupo: rotuloGrupo(g.grupo), orcado: reais(g.orcado), comprometido: reais(g.comprometido), pct: fracao(g.pctComprometidoBps), incorrido: reais(g.incorrido), peso: fracao(g.pctDoOrcadoBps) });
+    ws.addRow({ grupo: rotuloGrupo(g.grupo), orcado: reais(g.orcado), pagoEAPagar: reais(g.pagoEAPagar), pct: fracao(g.usoDoOrcadoBps), incorrido: reais(g.incorrido), peso: fracao(g.pctDoOrcadoBps) });
   }
 }
 
 function ranking(wb: ExcelJS.Workbook, nome: string, rotulo: string, fatias: DashboardDados["categorias"]) {
   const ws = abaTabela(wb, nome, [
     { titulo: rotulo, chave: "rotulo", largura: 40 },
-    { titulo: "Custo comprometido no período", chave: "valor", largura: 28, formato: FMT.dinheiro },
+    { titulo: "Pago e a pagar no período", chave: "valor", largura: 28, formato: FMT.dinheiro },
   ]);
   for (const f of fatias) ws.addRow({ rotulo: f.rotulo, valor: reais(f.valor) });
 }

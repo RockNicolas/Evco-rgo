@@ -23,7 +23,7 @@ export type FiltrosDashboard = {
   grupo?: CategoriaGrupo;
   /** Janela do resultado do período e da evolução mensal. */
   de: Mes;
-  /** Fim do período; também é a data-limite dos acumulados (orçado × comprometido, avanço). */
+  /** Fim do período; também é a data-limite dos acumulados (orçado × pago e a pagar, avanço). */
   ate: Mes;
 };
 

@@ -24,16 +24,16 @@ test.describe("análise por período", () => {
     await expect(cartao(page, "Margem realizada")).toContainText("projetada: R$ 6.800,00 (61,82%)");
     await expect(cartao(page, "Obras")).toContainText("1 ativa(s)");
 
-    // Orçado × comprometido × incorrido da obra.
+    // Orçado × pago e a pagar × incorrido da obra.
     const linha = page.getByRole("row", { name: new RegExp(painel.obra.codigo) });
     await expect(linha).toBeVisible();
     await expect(linha).toContainText("R$ 10.000,00"); // orçado
-    await expect(linha).toContainText("R$ 4.200,00"); // comprometido = 2.500 + 1.000 + 700
+    await expect(linha).toContainText("R$ 4.200,00"); // pago e a pagar = 2.500 + 1.000 + 700
     await expect(linha).toContainText("42,00%");
     await expect(linha).toContainText("-R$ 5.800,00 (-58,00%)"); // abaixo do orçado: sem destaque de alerta
     await expect(linha).toContainText("68,75%"); // margem realizada
 
-    // Grupos: materiais com 35% do orçado comprometido (3.500 de 10.000).
+    // Grupos: materiais com 35% do orçado já pago ou a pagar (3.500 de 10.000).
     await expect(page.getByText("35,00%", { exact: true }).first()).toBeVisible();
 
     // Vencimentos: 1.700 a pagar (1.000 efetivo + 700 de previsão) e 3.000 a receber.
@@ -66,7 +66,7 @@ test.describe("análise por período", () => {
     // Em 2020 não há lançamentos: resultado zerado...
     await expect(cartao(page, "Receita realizada")).toContainText("R$ 0,00");
     await expect(cartao(page, "Margem realizada")).toContainText("Sem receita no período");
-    // ...mas a obra e o orçamento continuam na tabela (comprometido acumulado até mar/2020 = 0).
+    // ...mas a obra e o orçamento continuam na tabela (pago e a pagar acumulado até mar/2020 = 0).
     const linha = page.getByRole("row", { name: new RegExp(painel.obra.codigo) });
     await expect(linha).toContainText("R$ 10.000,00");
     await expect(linha).toContainText("0,00%");

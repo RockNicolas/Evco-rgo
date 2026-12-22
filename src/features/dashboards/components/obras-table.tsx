@@ -13,7 +13,7 @@ const SEM = Number.NEGATIVE_INFINITY; // sem percentual: vai para o fim ao orden
 const Valor = ({ centavos, className }: { centavos: number; className?: string }) => <span className={cn("whitespace-nowrap tabular-nums", className)}>{formatBRL(centavos)}</span>;
 const Pct = ({ bps }: { bps: number | null }) => <span className="whitespace-nowrap tabular-nums">{bps === null ? "—" : formatBps(bps)}</span>;
 
-/** Ranking e comparativo de obras: orçado × comprometido × incorrido, desvio e margens. */
+/** Ranking e comparativo de obras: orçado × pago e a pagar × incorrido, desvio e margens. */
 export function ObrasComparativoTable({ obras }: { obras: LinhaObra[] }) {
   const varias = new Set(obras.map((o) => o.empresaId)).size > 1;
 
@@ -30,8 +30,8 @@ export function ObrasComparativoTable({ obras }: { obras: LinhaObra[] }) {
     },
     ...(varias ? [{ id: "empresa", header: "Empresa", accessorFn: (o: LinhaObra) => o.empresaNome } as ColumnDef<LinhaObra>] : []),
     { id: "orcado", header: "Orçado", accessorFn: (o) => o.orcado, cell: ({ row }) => <Valor centavos={row.original.orcado} /> },
-    { id: "comprometido", header: "Comprometido", accessorFn: (o) => o.comprometido, cell: ({ row }) => <Valor centavos={row.original.comprometido} /> },
-    { id: "pct", header: "% orçado", accessorFn: (o) => o.pctComprometidoBps ?? SEM, cell: ({ row }) => <Pct bps={row.original.pctComprometidoBps} /> },
+    { id: "pagoEAPagar", header: "Pago e a pagar", accessorFn: (o) => o.pagoEAPagar, cell: ({ row }) => <Valor centavos={row.original.pagoEAPagar} /> },
+    { id: "pct", header: "% orçado", accessorFn: (o) => o.usoDoOrcadoBps ?? SEM, cell: ({ row }) => <Pct bps={row.original.usoDoOrcadoBps} /> },
     { id: "incorrido", header: "Incorrido", accessorFn: (o) => o.incorrido, cell: ({ row }) => <Valor centavos={row.original.incorrido} /> },
     {
       id: "desvio",

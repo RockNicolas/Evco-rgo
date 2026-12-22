@@ -4,7 +4,7 @@ import type { DashboardDados, LinhaObra } from "@/features/dashboards/queries";
 /** Uma obra com números redondos e conhecidos (para conferir arquivos exportados). */
 export function obraExemplo(i: number, extra: Partial<LinhaObra> = {}): LinhaObra {
   const orcado = 1_000_000 * (i + 1);
-  const comprometido = 400_000 * (i + 1);
+  const pagoEAPagar = 400_000 * (i + 1);
   const incorrido = 300_000 * (i + 1);
   const receitaRealizada = 500_000 * (i + 1);
   return {
@@ -15,16 +15,16 @@ export function obraExemplo(i: number, extra: Partial<LinhaObra> = {}): LinhaObr
     empresaNome: i % 2 === 0 ? "Construtora Alfa" : "Construtora Beta",
     status: "ativa",
     orcado,
-    comprometido,
+    pagoEAPagar,
     incorrido,
-    pctComprometidoBps: 4000,
-    desvio: comprometido - orcado,
+    usoDoOrcadoBps: 4000,
+    desvio: pagoEAPagar - orcado,
     desvioBps: -6000,
     receitaRealizada,
     receitaTotal: receitaRealizada + 100_000,
     margemRealizada: receitaRealizada - incorrido,
     margemRealizadaBps: Math.round(((receitaRealizada - incorrido) / receitaRealizada) * 10_000),
-    margemProjetada: receitaRealizada + 100_000 - comprometido,
+    margemProjetada: receitaRealizada + 100_000 - pagoEAPagar,
     margemProjetadaBps: 3333,
     ...extra,
   };
@@ -51,8 +51,8 @@ export function dashboardExemplo(obras = 3, meses = 3): DashboardDados {
     evolucao: mesesLista.map((mes, i) => ({ mes, receita: 100_000 * (i + 1), custo: 60_000 * (i + 1), aPagar: 10_000 * i, aReceber: 5_000 * i, margem: 40_000 * (i + 1) })),
     obras: Array.from({ length: obras }, (_, i) => obraExemplo(i)),
     grupos: [
-      { grupo: "material", orcado: 1_000_000, comprometido: 350_000, incorrido: 250_000, pctComprometidoBps: 3500, pctDoOrcadoBps: 8000 },
-      { grupo: "sem_categoria", orcado: 250_000, comprometido: 0, incorrido: 0, pctComprometidoBps: 0, pctDoOrcadoBps: 2000 },
+      { grupo: "material", orcado: 1_000_000, pagoEAPagar: 350_000, incorrido: 250_000, usoDoOrcadoBps: 3500, pctDoOrcadoBps: 8000 },
+      { grupo: "sem_categoria", orcado: 250_000, pagoEAPagar: 0, incorrido: 0, usoDoOrcadoBps: 0, pctDoOrcadoBps: 2000 },
     ],
     categorias: [
       { rotulo: "Materiais de construção", valor: 350_000 },
