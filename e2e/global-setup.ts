@@ -5,7 +5,8 @@ import { getDb, getPool } from "../src/server/db/client";
 import { runMigrations } from "../src/server/db/migrate";
 import { CATEGORIAS_PADRAO } from "../src/features/categorias/service";
 import { hojeEmSaoPaulo, mesDe, somarDias } from "../src/features/dashboards/periodo";
-import { auditoria, categoria, etapa, importacao, integracao, lancamento, member, obra, obraAcesso, orcamento, organization, sincronizacao, user } from "../src/server/db/schema";
+import { marcarLeitura, recalcularCompromissos } from "../src/features/suprimentos/recalcular";
+import { auditoria, categoria, compromisso, compromissoApropriacao, etapa, importacao, integracao, lancamento, medicao, member, obra, obraAcesso, orcamento, orcamentoItem, organization, sincronizacao, solicitacaoCompra, user } from "../src/server/db/schema";
 import { CREDENCIAIS_FAKE, empreendimento, iniciarFakeSienge } from "../src/test/fake-sienge";
 import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
@@ -13,8 +14,8 @@ import { E2E } from "./users";
 /** Remove o que execuções anteriores do e2e criaram pela interface (nomes com prefixo E2E). */
 async function limparResiduos() {
   const db = getDb();
-  const fixas = [E2E.empresa.id, E2E.outraEmpresa.id, E2E.painel.id];
-  const codigosFixos = [E2E.obras.a1.codigo, E2E.obras.a2.codigo, E2E.obras.b1.codigo, E2E.painel.obra.codigo];
+  const fixas = [E2E.empresa.id, E2E.outraEmpresa.id, E2E.painel.id, E2E.compras.id];
+  const codigosFixos = [E2E.obras.a1.codigo, E2E.obras.a2.codigo, E2E.obras.b1.codigo, E2E.painel.obra.codigo, E2E.compras.obra.codigo];
 
   // Integrações (com vínculos e execuções, por cascata) antes de lançamentos e obras que as referenciam.
   await db.delete(lancamento).where(inArray(lancamento.empresaId, fixas));
@@ -89,6 +90,54 @@ async function semearPainel(obraId: string) {
 }
 
 /**
+ * Compras da empresa "E2E Compras", em reais. Orçado: 10.000, tudo no item Concreto usinado.
+ * - PC 10: 3.000, entregue e pago 2.000; os 1.000 que faltam já estão no título de previsão 500, do próprio pedido.
+ * - PC 11: 700 ainda sem autorização, não soma.
+ * - PC 12: 1.300 de um fornecedor com uma previsão avulsa de 300: fica a conferir, e só 1.000 somam.
+ * - CT 5: 4.000 a medir, sem nada no contas a pagar.
+ * Comprometido = 2.000 pagos + 1.300 de previsão + 5.000 de pedidos e contratos = 8.300, 83% do orçado.
+ */
+async function semearCompras(obraId: string) {
+  const db = getDb();
+  const empresaId = E2E.compras.id;
+  const hoje = hojeEmSaoPaulo();
+  const base = { empresaId, obraId };
+  const [material] = await db.select({ id: categoria.id }).from(categoria).where(and(eq(categoria.empresaId, empresaId), eq(categoria.nome, "Materiais de construção")));
+  const [i] = await db.insert(integracao).values({ empresaId, erp: "sienge", nome: "E2E Sienge Compras", endereco: "e2e-compras" }).returning({ id: integracao.id });
+  const integracaoId = i!.id;
+
+  await db.delete(orcamentoItem).where(eq(orcamentoItem.obraId, obraId));
+  await db.delete(etapa).where(eq(etapa.obraId, obraId));
+  await db.insert(etapa).values({ ...base, codigo: "01", nome: "Estrutura" });
+  await db.insert(orcamentoItem).values({ ...base, versao: 1, origem: "erp", unidadeCodigo: "1", unidadeNome: "Torre", codigo: "01.001", itemOrigem: "11", descricao: "Concreto usinado", valorOrcadoCentavos: 10_000_00, idOrigem: `${integracaoId}:item:1:v1:1:11` });
+
+  const conta = { ...base, integracaoId, origem: "erp", tipo: "custo", categoriaId: material!.id, dataCompetencia: `${mesDe(hoje)}-01`, parcela: "1" } as const;
+  await db.insert(lancamento).values([
+    { ...conta, idOrigem: "e2e:400", titulo: "400", valorCentavos: 2000_00, contraparte: "Concreteira E2E", credorOrigem: "7", moduloOrigem: "AC" },
+    { ...conta, idOrigem: "e2e:500", titulo: "500", valorCentavos: 1000_00, situacao: "a_realizar", isPrevisao: true, dataVencimento: somarDias(hoje, 20), contraparte: "Concreteira E2E", credorOrigem: "7", moduloOrigem: "AC" },
+    { ...conta, idOrigem: "e2e:501", titulo: "501", valorCentavos: 300_00, situacao: "a_realizar", isPrevisao: true, dataVencimento: somarDias(hoje, 25), contraparte: "Vidros E2E", credorOrigem: "8", moduloOrigem: "CP" },
+  ]);
+
+  const compras = [
+    { tipo: "pedido", numero: "PC 10", valor: 3000, falta: 1000, fornecedor: "Concreteira E2E", fornecedorOrigem: "7", descricao: "Concreto fck 30", situacao: "autorizado", tituloPrevisao: "500", iniciado: true },
+    { tipo: "pedido", numero: "PC 11", valor: 700, falta: 700, fornecedor: "Pisos E2E", fornecedorOrigem: "9", descricao: "Porcelanato", situacao: "a_autorizar" },
+    { tipo: "pedido", numero: "PC 12", valor: 1300, falta: 1300, fornecedor: "Vidros E2E", fornecedorOrigem: "8", descricao: "Vidro temperado", situacao: "autorizado" },
+    { tipo: "contrato", numero: "CT 5", valor: 6000, falta: 4000, fornecedor: "Empreiteira E2E", fornecedorOrigem: "10", descricao: "Mão de obra da estrutura", situacao: "autorizado", iniciado: true },
+  ] as const;
+  for (const { valor, falta, ...c } of compras) {
+    const [criado] = await db.insert(compromisso).values({ ...base, integracaoId, obraOrigem: "1", idOrigem: c.numero, valorCentavos: valor * 100, saldoCentavos: falta * 100, detalhado: true, data: somarDias(hoje, -30), ...c }).returning({ id: compromisso.id });
+    await db.insert(compromissoApropriacao).values({ ...base, compromissoId: criado!.id, unidadeCodigo: "1", itemCodigo: "11", saldoCentavos: falta * 100 });
+    if (c.tipo === "contrato") await db.insert(medicao).values({ ...base, compromissoId: criado!.id, numero: 1, data: somarDias(hoje, -5), valorCentavos: 2000_00, situacao: "autorizado", finalizada: true, titulos: ["399"] });
+  }
+  await db.insert(solicitacaoCompra).values({ ...base, integracaoId, obraOrigem: "1", idOrigem: "900/1", numero: "900", item: 1, descricao: "Tinta acrílica", quantidade: 40, unidadeMedida: "lata", estimadoCentavos: 2000_00, situacao: "autorizado" });
+  // A mesma conta que a sincronização faz ao terminar de ler.
+  await db.transaction(async (tx) => {
+    await recalcularCompromissos(tx, [obraId]);
+    await marcarLeitura(tx, [obraId]);
+  });
+}
+
+/**
  * Prepara o banco para o e2e: migrations + usuários, empresas e obras fixas. Idempotente, então
  * pode rodar repetidas vezes no banco develop sem acumular lixo.
  */
@@ -98,7 +147,7 @@ export default async function globalSetup() {
   await runMigrations(url);
 
   const db = getDb();
-  for (const e of [E2E.empresa, E2E.outraEmpresa, E2E.painel]) {
+  for (const e of [E2E.empresa, E2E.outraEmpresa, E2E.painel, E2E.compras]) {
     await db
       .insert(organization)
       .values({ id: e.id, name: e.nome, slug: e.slug, createdAt: new Date() })
@@ -108,7 +157,7 @@ export default async function globalSetup() {
   await limparResiduos();
 
   // A empresa fixa precisa de categorias para os testes de lançamento.
-  for (const empresaId of [E2E.empresa.id, E2E.painel.id]) {
+  for (const empresaId of [E2E.empresa.id, E2E.painel.id, E2E.compras.id]) {
     await db
       .insert(categoria)
       .values(CATEGORIAS_PADRAO.map((c) => ({ empresaId, ...c })))
@@ -121,6 +170,7 @@ export default async function globalSetup() {
     [E2E.empresa.id, E2E.obras.a2],
     [E2E.outraEmpresa.id, E2E.obras.b1],
     [E2E.painel.id, E2E.painel.obra],
+    [E2E.compras.id, E2E.compras.obra],
   ] as const) {
     await db.insert(obra).values({ empresaId, codigo: o.codigo, nome: o.nome, status: "ativa" }).onConflictDoNothing();
     const [linha] = await db
@@ -131,6 +181,7 @@ export default async function globalSetup() {
   }
 
   await semearPainel(obraIds[E2E.painel.obra.codigo]!);
+  await semearCompras(obraIds[E2E.compras.obra.codigo]!);
 
   for (const u of [E2E.admin, E2E.empresaUser, E2E.clienteUser, E2E.semVinculo]) {
     const { id } = await upsertUsuarioCredencial({
@@ -202,7 +253,7 @@ export default async function globalSetup() {
   // Aquece as rotas (compilação do dev server) para os testes não pagarem esse custo em paralelo.
   // O cookie é falso: só faz a requisição passar do proxy e chegar à página, que recusa a sessão.
   await fetch(`${ENDERECO}/login`).catch(() => undefined);
-  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/admin/integracoes", "/api/auth/get-session", "/api/health"];
+  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/admin/integracoes", "/api/auth/get-session", "/api/health"];
   for (const rota of telas) {
     await fetch(ENDERECO + rota, { redirect: "manual", headers: { cookie: "better-auth.session_token=aquecimento" } }).catch(() => undefined);
   }

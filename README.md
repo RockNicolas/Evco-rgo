@@ -38,13 +38,13 @@ Perfis: **Administrador** (tudo), **Empresa** (leitura das próprias obras) e **
 ### Dados de demonstração (opcional)
 
 ```bash
-pnpm db:seed             # 3 empresas, 8 obras, ~1.580 lançamentos, orçamento e avanço físico
+pnpm db:seed             # 3 empresas, 8 obras, ~1.580 lançamentos, orçamento, avanço físico, pedidos e contratos
 pnpm db:seed --limpar    # remove os dados de demonstração
 ```
 
 Logins (senha de todos: `Demo@12345`): `admin@rgo.demo` (administrador), `aurora@rgo.demo` e
 `horizonte@rgo.demo` (empresa) e `cliente@rgo.demo` (só 3 obras liberadas).
-A obra **AUR-001** imita uma obra lida do Sienge (unidades, itens e apropriação); as outras têm só etapas.
+A obra **AUR-001** imita uma obra lida do Sienge (unidades, itens, apropriação, pedidos, contratos e medições); as outras têm só etapas.
 O seed **recusa rodar em banco que tenha empresas reais** — use só no `develop`.
 
 Conferência: abra `http://localhost:3000/api/health` — deve responder `{"status":"ok","db":"up"}`.
@@ -94,22 +94,29 @@ Todos os perfis só leem, e cada um vê apenas as próprias obras. Os filtros fi
 - **Painel da obra**: o resultado de uma obra em quatro perguntas. Quanto custa (direto, indireto e despesas), em que ponto está
   (previsto × executado × pago), quanto já foi assumido em cada etapa e se o dinheiro dá para os próximos 120 dias.
 - **Orçamento**: da etapa ao item, por unidade construtiva, com o percentual de cada um e os documentos que formaram o valor.
+- **Suprimentos**: solicitações, pedidos de compra e contratos em aberto. Quanto falta entregar ou medir, em que item do orçamento, e quanto
+  disso entra no comprometido.
 - **Contas a pagar**: o que vence e quando, separando o que já tem nota do que ainda é previsão.
 - **Contas pagas**: o que saiu do caixa em cada mês e, à parte, as baixas que não foram pagamento.
 - **Análise por período** (botão no Painel geral): receita, custo e margem mês a mês, por competência, por grupo, categoria e etapa.
 
 Como os números são calculados:
 
-- **Comprometido** = pago + a pagar (com nota e previsão). O saldo de pedidos, contratos e medições **ainda não entra**: a leitura deles é a
-  próxima etapa, e as telas avisam.
+- **Comprometido** = pago + a pagar (com nota e previsão) + o que falta entregar dos pedidos e medir dos contratos. Solicitação não soma, nem
+  compra ainda sem autorização. A obra que não traz pedidos nem contratos (planilha) mostra só o pago e o a pagar, e a tela avisa.
+- **A mesma compra não soma duas vezes.** Um pedido ou contrato pode já ter deixado no contas a pagar um título de previsão ou um
+  adiantamento. Esse valor sai do saldo do pedido ou contrato, porque já soma por lá. A tela Suprimentos mostra a conta, linha a linha.
+- **Quando não dá para saber, a tela avisa.** Se houver uma previsão do mesmo fornecedor que o Sienge não liga a nenhum pedido ou contrato, o
+  EVCO desconta o valor e pede para conferir. Se forem compras diferentes, mude a regra na integração e as duas passam a somar.
 - **Pago** segue a data do pagamento e só conta a baixa que tirou dinheiro do caixa. Devolução a sócios e afins aparecem à parte, fora do custo.
 - **Custo no fim** = em cada etapa, o maior entre o orçado e o comprometido. O gasto sem etapa só aumenta o total quando não cabe no que falta comprometer.
-  A obra concluída custou o que gastou e ainda deve; a que está em andamento sem orçamento fica sem previsão.
+  A obra concluída custou o que está comprometido; a que está em andamento sem orçamento fica sem previsão.
 - **Resultado previsto** = receita da obra − custo no fim. A receita é a contratada (cadastro da obra) ou, sem ela, a recebida mais a receber.
 - Nos **totais de várias obras**, o percentual do orçado conta só as que têm orçamento, e o resultado só as que têm orçamento (ou já terminaram) e receita.
   A tela diz quantas ficaram de fora.
 - **Direto, indireto ou despesa** vem da etapa; o gasto sem etapa usa o tipo da categoria. Os dois são ajustados nos cadastros.
-- A **Análise por período** olha a competência: contas de meses seguintes ficam de fora, então o comprometido dela pode ser menor que o do Painel geral.
+- A **Análise por período** olha a competência e mostra o **pago e a pagar**, não o comprometido: pedidos e contratos ainda não têm mês, e as
+  contas de meses seguintes ficam de fora.
 
 ## Exportação (Excel e PDF)
 
@@ -143,12 +150,15 @@ O que entra:
 - **Apropriação**: unidade construtiva, item do orçamento e percentual de cada custo. O que foi lançado direto no financeiro, sem item, é
   contado e avisado.
 - **Orçamento** (resumo por etapa e grupo, e item por item com quantidade, valor e % medido) e **avanço físico**, uma vez por dia por obra.
+- **Pedidos de compra, contratos, medições, aditivos e solicitações** em aberto, uma vez por dia por obra e de novo quando chega nota de compra
+  ou de medição. O que foi entregue, medido por inteiro ou cancelado sai da lista. Contrato em que a empresa é a contratada é receita e fica de fora.
 
 **Reexecutar não duplica** e o que sumiu do ERP é removido, depois de conferir o título pelo número e com trava contra exclusão em massa.
 
 **Cota de consultas:** além do limite por minuto (200 REST, 20 BULK), o pacote do Sienge tem um limite **por dia**. Informe o seu em
-"Limite de consultas BULK por dia" e, se ele for pequeno, aumente "Meses por consulta". Ao atingir o limite a sincronização para sem erro e a
-próxima continua de onde parou. O diário de cada execução mostra quantas consultas ela gastou.
+"Limite de consultas BULK por dia" e, se ele for pequeno, aumente "Meses por consulta". Pedidos e contratos usam a outra cota, "Limite de
+consultas REST por dia": a primeira leitura gasta uma consulta por pedido e mais duas por item dele; as seguintes, só o que mudou. Ao atingir
+um limite a sincronização para sem erro e a próxima continua de onde parou. O diário de cada execução mostra quantas consultas ela gastou.
 
 **Antes de confiar nos números, valide com a sua conta Sienge** (o mapeamento segue a documentação oficial, mas ainda não foi
 conferido com dados reais): se as parcelas já quitadas chegam na consulta por competência; a escala dos percentuais (0–100 ou 0–1) e se o
@@ -156,9 +166,16 @@ valor da baixa é líquido ou bruto (ambos ajustáveis na integração); os nome
 em Caixa e Bancos; o significado de `forecastDocument` para "título de previsão"; e os nomes dos eventos de webhook. Compare um mês fechado com
 o relatório do Sienge.
 
+Em **pedidos e contratos**, confira antes de tudo se a sua empresa gera **título de previsão** a partir deles: a tela Suprimentos mostra o que
+foi descontado por esse motivo e o que ficou em dúvida. Confira também se o usuário da API tem acesso a pedidos, contratos, medições e
+solicitações; se o valor do contrato no Sienge já inclui os aditivos (o diário avisa quando a soma dos itens não bate com ele); e se o
+adiantamento aparece como baixa "Adiantamento" ou num plano financeiro com esse nome. No faturamento direto, o material já entregue só sai do
+saldo do contrato quando é descontado na medição: até lá, pode somar nos dois.
+
 **Webhook (opcional):** a tela da integração mostra a URL e gera um segredo (exibido uma única vez; guardamos só o hash). O ERP deve
 chamar `POST /api/webhooks/sienge/<id>` com `Authorization: Bearer <segredo>`. O corpo é ignorado: o aviso só dispara uma sincronização
-incremental (no máximo uma por minuto por integração). A URL precisa ser pública: em desenvolvimento use um túnel.
+incremental (no máximo uma por minuto por integração), que só relê pedidos e contratos no mesmo dia se chegou nota de compra ou de medição. A
+URL precisa ser pública: em desenvolvimento use um túnel.
 
 ## Scripts
 

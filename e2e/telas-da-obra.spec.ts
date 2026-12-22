@@ -2,10 +2,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { entrar } from "./helpers";
 import { E2E } from "./users";
 
-const { painel } = E2E;
+const { painel, compras } = E2E;
 
 /** Um número da faixa do alto da tela, pelo rótulo. */
-const numero = (page: Page, rotulo: string) => page.locator("dl > div", { has: page.locator("dt", { hasText: new RegExp(`^${rotulo}$`) }) });
+const numero = (page: Page, rotulo: string) => page.locator("dl[aria-label] > div", { has: page.locator("dt", { hasText: new RegExp(`^${rotulo}$`) }) });
 const bloco = (page: Page, titulo: string) => page.locator("section", { has: page.getByRole("heading", { name: titulo }) });
 
 /** Baixa o arquivo do link com a sessão da página e confere que veio mesmo uma planilha ou um PDF. */
@@ -48,6 +48,49 @@ test.describe("do painel geral ao documento", () => {
     await baixar(page, "Excel");
   });
 
+  test("suprimentos: o que falta dos pedidos e contratos entra no comprometido uma vez só, igual em todas as telas", async ({ page }) => {
+    await entrar(page, E2E.admin.email);
+    await page.goto(`/dashboard?empresa=${compras.id}`);
+    await expect(numero(page, "Comprometido")).toContainText("83% do orçado"); // 2.000 pagos + 1.300 de previsão + 5.000 em compras
+    await bloco(page, "Resultado por obra").getByRole("link", { name: compras.obra.nome }).click();
+    await expect(bloco(page, "Quanto já foi assumido?")).toContainText("83%");
+    await expect(bloco(page, "Quanto já foi assumido?")).toContainText("Em pedidos e contratos: R$ 5 mil");
+
+    await page.locator("[data-slot=sidebar]").getByRole("link", { name: "Suprimentos" }).click();
+    await expect(page.getByRole("heading", { name: "Suprimentos", exact: true })).toBeVisible();
+    await expect(numero(page, "Pedidos a entregar")).toContainText("R$ 3 mil");
+    await expect(numero(page, "Contratos a medir")).toContainText("R$ 4 mil");
+    await expect(numero(page, "Entra no comprometido")).toContainText("R$ 5 mil");
+    await expect(bloco(page, "Quanto disso entra no comprometido").locator("dl > div")).toHaveText([
+      "Falta entregar ou medirR$ 7.000,00",
+      "Já previsto no contas a pagarR$ 300,00 sem certeza de que é a mesma compra-R$ 1.300,00",
+      "Ainda sem autorização-R$ 700,00",
+      "Entra no comprometidoR$ 5.000,00",
+    ]);
+    await expect(page.getByRole("list", { name: "A conferir" })).toContainText("R$ 300,00 podem já estar no contas a pagar");
+    await expect(page.getByRole("row", { name: /^PC 11/ })).toContainText("A autorizar, ainda não soma");
+
+    // O pedido que já está previsto no contas a pagar não soma de novo.
+    await page.getByRole("link", { name: "PC 10" }).click();
+    await expect(page.getByRole("link", { name: "PC 10" })).toHaveAttribute("aria-expanded", "true");
+    const pedidos = bloco(page, "Pedidos de compra");
+    await expect(pedidos.locator("dl > div", { hasText: "título 500" })).toContainText("-R$ 1.000,00");
+    await expect(pedidos.locator("dl > div", { hasText: "Entra no comprometido" })).toContainText("R$ 0,00");
+
+    // Do contrato ao item do orçamento, e de volta.
+    await page.getByRole("link", { name: "CT 5" }).click();
+    const contratos = bloco(page, "Contratos");
+    await expect(contratos.locator("dl > div", { hasText: "Entra no comprometido" })).toContainText("R$ 4.000,00");
+    await expect(contratos.getByRole("cell", { name: "Título 399", exact: true })).toBeVisible();
+    await contratos.getByRole("link", { name: "Concreto usinado" }).click();
+    await expect(page.getByRole("heading", { name: "Orçamento", exact: true })).toBeVisible();
+    await expect(page.getByRole("row", { name: /^Total da obra/ })).toContainText("83%");
+    await baixar(page, "Excel");
+    await page.getByRole("link", { name: /CT 5/ }).click();
+    await expect(page).toHaveURL(/\/suprimentos\?obra=[0-9a-f-]{36}&aberto=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("link", { name: "CT 5" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   test("contas a pagar: separa nota de previsão, filtra e exporta o que está na tela", async ({ page }) => {
     await entrar(page, E2E.admin.email);
     await page.goto(`/contas-a-pagar?empresa=${painel.id}`);
@@ -86,7 +129,7 @@ test.describe("do painel geral ao documento", () => {
     await entrar(page, E2E.clienteUser.email);
     await bloco(page, "Resultado por obra").getByRole("link", { name: E2E.obras.a1.nome }).click();
     await expect(page.getByRole("heading", { name: "Painel da obra" })).toBeVisible();
-    for (const [link, rota] of [["Contas a pagar", "contas-a-pagar"], ["Contas pagas", "contas-pagas"], ["Orçamento", "orcamento"]] as const) {
+    for (const [link, rota] of [["Suprimentos", "suprimentos"], ["Contas a pagar", "contas-a-pagar"], ["Contas pagas", "contas-pagas"], ["Orçamento", "orcamento"]] as const) {
       await page.locator("[data-slot=sidebar]").getByRole("link", { name: link }).click();
       await expect(page).toHaveURL(new RegExp(`/${rota}\\?obra=[0-9a-f-]{36}$`));
       await expect(page.getByRole("heading", { name: link, exact: true })).toBeVisible();
@@ -95,7 +138,7 @@ test.describe("do painel geral ao documento", () => {
 });
 
 test.describe("quem pode ver o quê", () => {
-  const TELAS = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/contas-a-pagar", "/contas-pagas"];
+  const TELAS = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas"];
   const ARQUIVOS = ["/api/exportacoes/painel?formato=pdf", "/api/exportacoes/orcamento", "/api/exportacoes/contas-a-pagar?formato=pdf", "/api/exportacoes/contas-pagas?formato=xlsx"];
 
   test("sem login, nenhuma tela abre e nenhum relatório sai", async ({ page, request }) => {
@@ -117,7 +160,7 @@ test.describe("quem pode ver o quê", () => {
     for (const quem of [E2E.empresaUser, E2E.clienteUser]) {
       await page.context().clearCookies();
       await entrar(page, quem.email);
-      for (const rota of ["/painel-da-obra", "/orcamento"]) {
+      for (const rota of ["/painel-da-obra", "/orcamento", "/suprimentos"]) {
         await page.goto(`${rota}?obra=${alheia}`);
         await expect(page.getByText("Obra não encontrada"), rota).toBeVisible();
       }
@@ -131,7 +174,7 @@ test.describe("quem pode ver o quê", () => {
   test("parâmetros inválidos na URL não quebram as telas", async ({ page }) => {
     await entrar(page, E2E.admin.email);
     for (const rota of TELAS) {
-      const r = await page.goto(`${rota}?obra=nao-e-uuid&empresa=&unidade=&etapa=x&aberta=y&item=z&prazo=nunca&mes=2026-99&pagina=-1&situacao=lixo&obra=repetida`);
+      const r = await page.goto(`${rota}?obra=nao-e-uuid&empresa=&unidade=&etapa=x&aberta=y&item=z&prazo=nunca&mes=2026-99&pagina=-1&situacao=lixo&aberto=z&pedidos=0&contratos=-1&solicitacoes=x&obra=repetida`);
       expect(r?.status(), rota).toBe(200);
       await expect(page.getByRole("heading", { level: 1 }), rota).toBeVisible();
     }
