@@ -1,0 +1,79 @@
+import type { CustoNatureza } from "@/lib/domain";
+import { CUSTO_NATUREZAS } from "@/lib/domain";
+
+/** Somas de um pedaço do custo, em centavos. */
+export type Soma = {
+  orcado: number;
+  pago: number;
+  /** Em aberto: com nota e previsão. */
+  aPagar: number;
+  /** Parte de `aPagar` que ainda não tem nota. */
+  previsao: number;
+};
+
+export const SOMA_ZERO: Soma = { orcado: 0, pago: 0, aPagar: 0, previsao: 0 };
+
+/** Pago + a pagar. O saldo de pedidos e contratos entra aqui quando Suprimentos for lido. */
+export const comprometido = (s: Pick<Soma, "pago" | "aPagar">): number => s.pago + s.aPagar;
+
+/** Quanto do orçado ainda não foi assumido (negativo = passou do orçado). */
+export const saldo = (s: Soma): number => s.orcado - comprometido(s);
+
+export const somar = (partes: readonly Soma[]): Soma =>
+  partes.reduce<Soma>((t, p) => ({ orcado: t.orcado + p.orcado, pago: t.pago + p.pago, aPagar: t.aPagar + p.aPagar, previsao: t.previsao + p.previsao }), SOMA_ZERO);
+
+export type LinhaEtapa = Soma & {
+  /** null = custo ou orçamento que não está em nenhuma etapa. */
+  etapaId: string | null;
+  codigo: string | null;
+  nome: string;
+  natureza: CustoNatureza;
+};
+
+/**
+ * Custo previsto no fim da obra: em cada etapa vale o maior entre o orçado e o comprometido. O custo sem
+ * etapa pertence a alguma delas, só não se sabe a qual: ele consome primeiro o que ainda não foi
+ * comprometido e só o que passar disso aumenta a previsão.
+ */
+export function custoNoFim(etapas: readonly LinhaEtapa[]): number {
+  let previsto = 0;
+  let livre = 0;
+  let semEtapa = 0;
+  for (const e of etapas) {
+    if (e.etapaId === null) {
+      previsto += e.orcado;
+      livre += e.orcado;
+      semEtapa += comprometido(e);
+      continue;
+    }
+    previsto += Math.max(e.orcado, comprometido(e));
+    livre += Math.max(0, saldo(e));
+  }
+  return previsto + Math.max(0, semEtapa - livre);
+}
+
+const natural = new Intl.Collator("pt-BR", { numeric: true });
+
+/** Ordem de leitura: pela posição na EDT; o que não tem posição vai para o fim, por nome. */
+export function porCodigo(a: { codigo: string | null; nome: string }, b: { codigo: string | null; nome: string }): number {
+  if ((a.codigo === null) !== (b.codigo === null)) return a.codigo === null ? 1 : -1;
+  return natural.compare(a.codigo ?? "", b.codigo ?? "") || natural.compare(a.nome, b.nome);
+}
+
+export type GrupoNatureza = { natureza: CustoNatureza; soma: Soma; etapas: LinhaEtapa[] };
+
+/** Custo direto, indireto e despesas, nessa ordem, com as etapas de cada um. Vazios somem. */
+export function porNatureza(etapas: readonly LinhaEtapa[]): GrupoNatureza[] {
+  return CUSTO_NATUREZAS.map((natureza) => {
+    const dela = etapas.filter((e) => e.natureza === natureza).sort(porCodigo);
+    return { natureza, soma: somar(dela), etapas: dela };
+  }).filter((g) => g.etapas.length > 0);
+}
+
+/** Etapas que passaram do orçado, da maior para a menor. Custo sem etapa não conta: não tem orçado para comparar. */
+export function acimaDoOrcado(etapas: readonly LinhaEtapa[]): (LinhaEtapa & { excesso: number })[] {
+  return etapas
+    .filter((e) => e.etapaId !== null && e.orcado > 0 && saldo(e) < 0)
+    .map((e) => ({ ...e, excesso: -saldo(e) }))
+    .sort((a, b) => b.excesso - a.excesso);
+}
