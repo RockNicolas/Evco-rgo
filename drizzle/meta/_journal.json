@@ -85,6 +85,20 @@
       "when": 1797899353787,
       "tag": "0011_rls_baixas_natureza",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797943341428,
+      "tag": "0012_suprimentos",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797943342215,
+      "tag": "0013_rls_suprimentos",
+      "breakpoints": true
     }
   ]
 }

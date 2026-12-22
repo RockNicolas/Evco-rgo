@@ -9,12 +9,16 @@ import {
   avancoFisico,
   baixaSemPagamento,
   categoria,
+  compromisso,
+  compromissoApropriacao,
   etapa,
   integracao,
   lancamento,
   lancamentoApropriacao,
+  medicao,
   orcamento,
   orcamentoItem,
+  solicitacaoCompra,
 } from "./schema";
 import { withScope } from "./scope";
 
@@ -176,6 +180,78 @@ describe("RLS: apropriação, itens do orçamento e baixas sem pagamento (ligado
     await getDb().insert(lancamentoApropriacao).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], lancamentoId: novo!.id, itemCodigo: "x", valorCentavos: 10 });
     await getDb().delete(lancamento).where(eq(lancamento.id, novo!.id));
     expect(await getDb().select().from(lancamentoApropriacao).where(eq(lancamentoApropriacao.lancamentoId, novo!.id))).toEqual([]);
+  });
+});
+
+describe("RLS: pedidos, contratos, medições e solicitações (ligados a obra)", () => {
+  const OBRAS = ["A-1", "A-2", "B-1"] as const;
+  const empresaDa = (codigo: (typeof OBRAS)[number]) => (codigo === "B-1" ? fx.ids.empresaB : fx.ids.empresaA);
+  const integracaoDa: Record<string, string> = {};
+  const compromissoDa: Record<string, string> = {};
+  const novo = (c: (typeof OBRAS)[number], extra: Partial<typeof compromisso.$inferInsert> = {}) => ({
+    empresaId: empresaDa(c), obraId: fx.obraId[c], integracaoId: integracaoDa[empresaDa(c)]!, obraOrigem: c, tipo: "contrato" as const, idOrigem: `con:${c}`, numero: `item ${c}`, situacao: "autorizado" as const, valorCentavos: 100, saldoCentavos: 100, ...extra,
+  });
+
+  beforeAll(async () => {
+    const criadas = await getDb()
+      .insert(integracao)
+      .values([fx.ids.empresaA, fx.ids.empresaB].map((empresaId) => ({ empresaId, erp: "sienge" as const, nome: `ERP ${empresaId}`, endereco: fx.tag })))
+      .returning({ id: integracao.id, empresaId: integracao.empresaId });
+    for (const i of criadas) integracaoDa[i.empresaId] = i.id;
+    for (const c of OBRAS) {
+      const [k] = await getDb().insert(compromisso).values(novo(c)).returning({ id: compromisso.id });
+      compromissoDa[c] = k!.id;
+      const base = { empresaId: empresaDa(c), obraId: fx.obraId[c] };
+      await getDb().insert(compromissoApropriacao).values({ ...base, compromissoId: k!.id, itemCodigo: `item ${c}`, saldoCentavos: 100 });
+      await getDb().insert(medicao).values({ ...base, compromissoId: k!.id, numero: 1, valorCentavos: 10, situacao: "autorizado", titulos: [`item ${c}`] });
+      await getDb().insert(solicitacaoCompra).values({ ...base, integracaoId: integracaoDa[empresaDa(c)]!, obraOrigem: c, idOrigem: `sol:${c}`, numero: "1", item: 1, descricao: `item ${c}`, situacao: "autorizado" });
+    }
+  });
+  afterAll(async () => {
+    await getDb().delete(integracao).where(inArray(integracao.empresaId, [fx.ids.empresaA, fx.ids.empresaB])); // tudo cai junto
+  });
+
+  const visiveis = (ctx: AppContext) =>
+    withScope(ctx, async (tx) => {
+      // Sem filtro por empresa de propósito (só o da fixture): quem isola aqui é o banco.
+      const c = await tx.select({ n: compromisso.numero }).from(compromisso).where(inArray(compromisso.obraId, fx.todasObras));
+      const a = await tx.select({ n: compromissoApropriacao.itemCodigo }).from(compromissoApropriacao).where(inArray(compromissoApropriacao.obraId, fx.todasObras));
+      const m = await tx.select({ n: medicao.titulos }).from(medicao).where(inArray(medicao.obraId, fx.todasObras));
+      const s = await tx.select({ n: solicitacaoCompra.descricao }).from(solicitacaoCompra).where(inArray(solicitacaoCompra.obraId, fx.todasObras));
+      return { compromissos: c.map((r) => r.n).sort(), fatias: a.map((r) => r.n).sort(), medicoes: m.flatMap((r) => r.n ?? []).sort(), solicitacoes: s.map((r) => r.n).sort() };
+    });
+
+  it.each([
+    ["admin", ["item A-1", "item A-2", "item B-1"]],
+    ["empresaA", ["item A-1", "item A-2"]],
+    ["clienteA", ["item A-1"]],
+    ["empresaB", ["item B-1"]],
+    ["semVinculo", []],
+  ] as const)("%s vê só o que lhe cabe", async (quem, esperado) => {
+    expect(await visiveis(fx.ctx[quem])).toEqual({ compromissos: esperado, fatias: esperado, medicoes: esperado, solicitacoes: esperado });
+  });
+
+  it("empresa e cliente não escrevem em nenhuma delas", async () => {
+    for (const quem of ["empresaA", "clienteA"] as const) {
+      const base = { empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"] };
+      await falhaCom(withScope(fx.ctx[quem], (tx) => tx.insert(compromisso).values(novo("A-1", { idOrigem: "x" }))), /row-level security/);
+      await falhaCom(withScope(fx.ctx[quem], (tx) => tx.insert(compromissoApropriacao).values({ ...base, compromissoId: compromissoDa["A-1"]!, itemCodigo: "x", saldoCentavos: 1 })), /row-level security/);
+      await falhaCom(withScope(fx.ctx[quem], (tx) => tx.insert(medicao).values({ ...base, compromissoId: compromissoDa["A-1"]!, numero: 9, valorCentavos: 1, situacao: "autorizado" })), /row-level security/);
+      expect(await withScope(fx.ctx[quem], (tx) => tx.delete(solicitacaoCompra).where(eq(solicitacaoCompra.obraId, fx.obraId["A-1"])).returning({ id: solicitacaoCompra.id }))).toEqual([]);
+      expect(await withScope(fx.ctx[quem], (tx) => tx.update(compromisso).set({ contaCentavos: 1 }).where(eq(compromisso.id, compromissoDa["A-1"]!)).returning({ id: compromisso.id }))).toEqual([]);
+    }
+  });
+
+  it("compromisso é da obra, da empresa e da integração da mesma empresa; fatia e medição, da obra do compromisso", async () => {
+    await falhaCom(getDb().insert(compromisso).values(novo("A-1", { idOrigem: "x", obraId: fx.obraId["B-1"] })), /compromisso_obra_empresa_fk/);
+    await falhaCom(getDb().insert(compromisso).values(novo("A-1", { idOrigem: "x", integracaoId: integracaoDa[fx.ids.empresaB]! })), /compromisso_integracao_fk/);
+    const outraObra = { empresaId: fx.ids.empresaA, obraId: fx.obraId["A-2"], compromissoId: compromissoDa["A-1"]! };
+    await falhaCom(getDb().insert(compromissoApropriacao).values({ ...outraObra, itemCodigo: "x", saldoCentavos: 1 }), /compromisso_apropriacao_fk/);
+    await falhaCom(getDb().insert(medicao).values({ ...outraObra, numero: 9, valorCentavos: 1, situacao: "autorizado" }), /medicao_compromisso_fk/);
+    await falhaCom(
+      getDb().insert(solicitacaoCompra).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["B-1"], integracaoId: integracaoDa[fx.ids.empresaA]!, obraOrigem: "x", idOrigem: "x", numero: "1", item: 1, descricao: "x", situacao: "autorizado" }),
+      /solicitacao_obra_empresa_fk/,
+    );
   });
 });
 

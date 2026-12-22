@@ -23,8 +23,8 @@ export function paraCentavos(valor: number | null | undefined): number {
   return Math.round(valor * 100);
 }
 
-const texto = (v: string | null | undefined) => (v && v.trim() !== "" ? v.trim() : null);
-const dataISO = (v: string | null | undefined) => (v ? v.slice(0, 10) : null);
+export const texto = (v: string | null | undefined) => (v && v.trim() !== "" ? v.trim() : null);
+export const dataISO = (v: string | null | undefined) => (v ? v.slice(0, 10) : null);
 
 type Apropriacao = {
   costCenterId?: number | null;
@@ -68,10 +68,10 @@ function partesPorObra(valorCentavos: number, alocacoes: Alocacao[]): BaixaFora[
 
 type ApropriacaoSienge = NonNullable<ParcelaPagar["buildingsCosts"]>[number];
 
-const codigoTexto = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v).trim());
+export const codigoTexto = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v).trim());
 
 /** O Sienge numera as unidades construtivas dentro de cada obra: o código da obra vai junto. */
-const codigoDaUnidade = (obra: number, unidade: string | number | null | undefined) => (codigoTexto(unidade) === "" ? "" : `${obra}/${codigoTexto(unidade)}`);
+export const codigoDaUnidade = (obra: string | number, unidade: string | number | null | undefined) => (codigoTexto(unidade) === "" ? "" : `${obra}/${codigoTexto(unidade)}`);
 
 /** Rateio da parcela no orçamento, somando fatias repetidas da mesma obra, unidade e item. */
 function apropriacoesDe(fatias: ApropriacaoSienge[] | null | undefined): ApropriacaoErp[] {
@@ -153,6 +153,8 @@ type EntradaParcela = {
   tipo: "custo" | "receita";
   documento: DocumentoErp;
   contraparte: string | null;
+  credorOrigem: string | null;
+  moduloOrigem: string | null;
   numeroDocumento: string | null;
   competencia: string | null;
   vencimento: string | null;
@@ -170,6 +172,7 @@ function montarLancamentos(e: EntradaParcela): ParcelaErp {
   const base = {
     documento: e.documento,
     contraparte: e.contraparte,
+    credorOrigem: e.credorOrigem,
     numeroDocumento: e.numeroDocumento,
     baixasFora: e.baixas.fora.map((b) => ({ ...b, partes: partesPorObra(b.valorCentavos, e.alocacoes) })),
     baixasSemTipo: e.baixas.semTipo,
@@ -213,6 +216,8 @@ function montarLancamentos(e: EntradaParcela): ParcelaErp {
         dataVencimento: e.vencimento,
         dataLiquidacao: fluxo.liquidacao,
         contraparte: e.contraparte,
+        credorOrigem: e.credorOrigem,
+        moduloOrigem: e.moduloOrigem,
         documento: e.numeroDocumento,
         descricao: `${rotulo}: ${fluxo.rotulo}`,
         tipoBaixa: fluxo.tipoBaixa,
@@ -252,6 +257,8 @@ export function parcelaPagarParaLancamentos(p: ParcelaPagar, opcoes: OpcoesMapea
     tipo: "custo",
     documento: { titulo: String(p.billId), parcela: String(p.installmentId) },
     contraparte: texto(p.creditorName),
+    credorOrigem: codigoTexto(p.creditorId) || null,
+    moduloOrigem: texto(p.originId)?.toUpperCase() ?? null,
     numeroDocumento: documentoDe(p.documentIdentificationId, p.documentNumber),
     competencia: dataISO(p.billDate) ?? dataISO(p.issueDate) ?? dataISO(p.dueDate),
     vencimento: dataISO(p.dueDate),
@@ -269,6 +276,9 @@ export function parcelaReceberParaLancamentos(p: ParcelaReceber, opcoes: OpcoesM
     tipo: "receita",
     documento: { titulo: String(p.billId), parcela: String(p.installmentId) },
     contraparte: texto(p.clientName),
+    // Fornecedor e módulo só interessam no custo, para casar com pedidos e contratos.
+    credorOrigem: null,
+    moduloOrigem: null,
     numeroDocumento: documentoDe(p.documentIdentificationId, p.documentNumber),
     competencia: dataISO(p.billDate) ?? dataISO(p.issueDate) ?? dataISO(p.dueDate),
     vencimento: dataISO(p.dueDate),

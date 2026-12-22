@@ -2,10 +2,13 @@ import {
   ErroConfiguracaoErp,
   ErpNaoImplementado,
   type ErpAdapter,
+  type DetalheCompromissoErp,
+  type LoteCompromissos,
   type LoteLancamentos,
   type ObraErp,
   type PlanejamentoErp,
   type ResultadoConexao,
+  type SolicitacaoErp,
 } from "../erp/tipos";
 
 export type ConfigUauAdapter = {
@@ -51,6 +54,22 @@ export class UauAdapter implements ErpAdapter {
 
   async lerPlanejamento(): Promise<PlanejamentoErp> {
     throw new ErpNaoImplementado(ROTULO, "ler orçamento e avanço");
+  }
+
+  async listarCompromissos(): Promise<LoteCompromissos> {
+    throw new ErpNaoImplementado(ROTULO, "ler pedidos e contratos");
+  }
+
+  async detalharCompromisso(): Promise<DetalheCompromissoErp> {
+    throw new ErpNaoImplementado(ROTULO, "ler pedidos e contratos");
+  }
+
+  async lerTitulosDaMedicao(): Promise<string[]> {
+    throw new ErpNaoImplementado(ROTULO, "ler medições");
+  }
+
+  async lerSolicitacoes(): Promise<SolicitacaoErp[]> {
+    throw new ErpNaoImplementado(ROTULO, "ler solicitações de compra");
   }
 }
 

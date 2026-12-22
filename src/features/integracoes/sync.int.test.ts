@@ -498,6 +498,7 @@ describe("cota diária de consultas", () => {
   beforeEach(() => {
     endereco = `${fake.url}${"/".repeat(++n)}`;
   });
+  const bulk = () => fake.log.filter((l) => l.caminho.startsWith("/bulk-data"));
   const configurar = (extra: Record<string, unknown>) =>
     getDb().update(integracao).set({ endereco, config: { indexadorCorrecaoId: 1, mesesReprocessar: 3, mesesFuturos: 6, mesesPorConsulta: 12, sincronizarAvanco: false, ...extra } }).where(eq(integracao.id, integracaoId));
   const cenario = () => {
@@ -509,8 +510,9 @@ describe("cota diária de consultas", () => {
     cenario();
     await configurar({ sincronizarOrcamento: false });
     const { linha } = await rodar();
-    expect(linha).toMatchObject({ chamadasBulk: 6, chamadasRest: 0 }); // 3 datas × (pagar + receber)
-    expect(logTexto(linha)).toMatch(/6 consulta\(s\) BULK/);
+    // BULK: 3 datas × (pagar + receber). REST, por obra: 2 de pedidos, 1 de contratos e 2 de solicitações.
+    expect(linha).toMatchObject({ chamadasBulk: 6, chamadasRest: 10 });
+    expect(logTexto(linha)).toMatch(/6 consulta\(s\) BULK e 10 REST/);
   });
 
   it("ao atingir o limite, para sem perder o que leu; a próxima continua de onde parou", async () => {
@@ -534,7 +536,7 @@ describe("cota diária de consultas", () => {
     const ultima = await rodar();
     expect(ultima.linha).toMatchObject({ status: "concluida", chamadasBulk: 2 });
     expect(logTexto(ultima.linha)).toMatch(/Continuando a sincronização anterior.*4 consulta/);
-    expect(fake.log.map((l) => `${l.caminho.split("/").pop()} ${l.query.get("selectionType")}`)).toEqual(["income D", "income P"]);
+    expect(bulk().map((l) => `${l.caminho.split("/").pop()} ${l.query.get("selectionType")}`)).toEqual(["income D", "income P"]);
 
     // Terminou: a seguinte lê tudo de novo.
     expect((await rodar()).linha).toMatchObject({ chamadasBulk: 6 });
@@ -745,7 +747,7 @@ describe("orçamento e avanço físico", () => {
     fake.dados.itensOrcamento = itens().map((i) => ({ ...i, ...((i as { wbsCode?: string }).wbsCode === "01.002" ? { percentComplete: 100 } : {}) }));
     fake.log.length = 0;
     await rodar();
-    expect(fake.log.filter((l) => l.caminho.endsWith("items")).map((l) => `${l.query.get("buildingId")} ${l.query.get("dataDate")}`)).toEqual(["101 2026-03-15", "102 2026-03-15"]);
+    expect(fake.log.filter((l) => l.caminho.endsWith("building-cost-estimation-items")).map((l) => `${l.query.get("buildingId")} ${l.query.get("dataDate")}`)).toEqual(["101 2026-03-15", "102 2026-03-15"]);
     expect((await avancoDe(fx.obraId["A-1"])).at(-1)).toEqual(["realizado", 0, "2026-03-01", 1500, 8500]);
   });
 

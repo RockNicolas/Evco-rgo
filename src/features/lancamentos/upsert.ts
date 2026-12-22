@@ -35,6 +35,9 @@ export type LancamentoUpsert = {
   tipoBaixa?: string | null;
   /** Padrão: true (dinheiro entrou ou saiu). */
   movimentaCaixa?: boolean;
+  /** Só do ERP: código do credor e módulo que gerou o título. */
+  credorOrigem?: string | null;
+  moduloOrigem?: string | null;
   idOrigem: string;
 };
 
@@ -67,7 +70,7 @@ export async function upsertLancamentos(tx: Executor, destino: DestinoUpsert, it
           ${l.situacao}::lancamento_situacao, ${l.classe}::lancamento_classe, ${l.isPrevisao}::boolean, ${l.valorCentavos}::bigint,
           ${l.dataCompetencia}::date, ${l.dataVencimento}::date, ${l.dataLiquidacao}::date, ${l.contraparte}::text,
           ${l.documento}::text, ${l.descricao}::text, ${l.titulo ?? null}::text, ${l.parcela ?? null}::text, ${l.tipoBaixa ?? null}::text,
-          ${l.movimentaCaixa ?? true}::boolean, ${destino.origem}::origem, ${destino.integracaoId}::uuid,
+          ${l.movimentaCaixa ?? true}::boolean, ${l.credorOrigem ?? null}::text, ${l.moduloOrigem ?? null}::text, ${destino.origem}::origem, ${destino.integracaoId}::uuid,
           ${destino.importacaoId}::uuid, ${l.idOrigem}::text)`,
       ),
       sql`, `,
@@ -76,7 +79,7 @@ export async function upsertLancamentos(tx: Executor, destino: DestinoUpsert, it
       insert into lancamento
         (empresa_id, obra_id, etapa_id, categoria_id, tipo, situacao, classe, is_previsao, valor_centavos,
          data_competencia, data_vencimento, data_liquidacao, contraparte, documento, descricao,
-         titulo, parcela, tipo_baixa, movimenta_caixa, origem, integracao_id, importacao_id, id_origem)
+         titulo, parcela, tipo_baixa, movimenta_caixa, credor_origem, modulo_origem, origem, integracao_id, importacao_id, id_origem)
       values ${valores}
       on conflict (empresa_id, origem, (coalesce(integracao_id, '00000000-0000-0000-0000-000000000000'::uuid)), id_origem)
         where id_origem is not null
@@ -87,17 +90,19 @@ export async function upsertLancamentos(tx: Executor, destino: DestinoUpsert, it
         data_vencimento = excluded.data_vencimento, data_liquidacao = excluded.data_liquidacao,
         contraparte = excluded.contraparte, documento = excluded.documento, descricao = excluded.descricao,
         titulo = excluded.titulo, parcela = excluded.parcela, tipo_baixa = excluded.tipo_baixa,
-        movimenta_caixa = excluded.movimenta_caixa,
+        movimenta_caixa = excluded.movimenta_caixa, credor_origem = excluded.credor_origem, modulo_origem = excluded.modulo_origem,
         importacao_id = excluded.importacao_id, updated_at = now()
       where (lancamento.obra_id, lancamento.etapa_id, lancamento.categoria_id, lancamento.tipo, lancamento.situacao,
              lancamento.classe, lancamento.is_previsao, lancamento.valor_centavos, lancamento.data_competencia,
              lancamento.data_vencimento, lancamento.data_liquidacao, lancamento.contraparte, lancamento.documento,
-             lancamento.descricao, lancamento.titulo, lancamento.parcela, lancamento.tipo_baixa, lancamento.movimenta_caixa)
+             lancamento.descricao, lancamento.titulo, lancamento.parcela, lancamento.tipo_baixa, lancamento.movimenta_caixa,
+             lancamento.credor_origem, lancamento.modulo_origem)
         is distinct from
             (excluded.obra_id, excluded.etapa_id, excluded.categoria_id, excluded.tipo, excluded.situacao,
              excluded.classe, excluded.is_previsao, excluded.valor_centavos, excluded.data_competencia,
              excluded.data_vencimento, excluded.data_liquidacao, excluded.contraparte, excluded.documento,
-             excluded.descricao, excluded.titulo, excluded.parcela, excluded.tipo_baixa, excluded.movimenta_caixa)
+             excluded.descricao, excluded.titulo, excluded.parcela, excluded.tipo_baixa, excluded.movimenta_caixa,
+             excluded.credor_origem, excluded.modulo_origem)
       returning (xmax = 0) as inserido`);
 
     const retornadas = r.rows as { inserido: boolean }[];

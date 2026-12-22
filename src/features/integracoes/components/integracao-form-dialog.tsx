@@ -48,17 +48,21 @@ export function IntegracaoFormDialog({
       mesesFuturos: integracao?.config.mesesFuturos ?? 6,
       mesesPorConsulta: integracao?.config.mesesPorConsulta ?? 6,
       limiteBulkDia: integracao?.config.limiteBulkDia ?? null,
+      limiteRestDia: integracao?.config.limiteRestDia ?? null,
       valorPagamento: integracao?.config.valorPagamento ?? "liquido",
       tiposBaixaPagos: integracao?.config.tiposBaixaPagos.join(", ") ?? "",
       escalaPercentual: integracao?.config.escalaPercentual ?? "0-100",
       sincronizarOrcamento: integracao?.config.sincronizarOrcamento ?? true,
       sincronizarAvanco: integracao?.config.sincronizarAvanco ?? true,
+      sincronizarSuprimentos: integracao?.config.sincronizarSuprimentos ?? true,
+      previsoesSemVinculo: integracao?.config.previsoesSemVinculo ?? "descobrir",
     },
   });
   const { register, control, formState } = form;
   const erros = formState.errors;
   const erp = useWatch({ control, name: "erp" });
   const sienge = erp === "sienge";
+  const suprimentos = useWatch({ control, name: "sincronizarSuprimentos" });
 
   return (
     <FormDialog
@@ -177,14 +181,19 @@ export function IntegracaoFormDialog({
           </Field>
         </div>
         {sienge && (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <>
             <Field label="Meses por consulta" htmlFor="integ-bloco" error={erros.mesesPorConsulta?.message} hint="Quanto maior, menos consultas gastas. Diminua se o Sienge demorar a responder.">
               <Input id="integ-bloco" type="number" inputMode="numeric" min={1} max={12} {...register("mesesPorConsulta", numero)} />
             </Field>
-            <Field label="Limite de consultas BULK por dia" htmlFor="integ-limite" error={erros.limiteBulkDia?.message} hint="Conforme o pacote contratado no Sienge. Em branco = sem limite.">
-              <Input id="integ-limite" type="number" inputMode="numeric" min={1} {...register("limiteBulkDia", numeroOpcional)} />
-            </Field>
-          </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Limite de consultas BULK por dia" htmlFor="integ-limite" error={erros.limiteBulkDia?.message} hint="Contas, orçamento e avanço. Conforme o pacote contratado no Sienge. Em branco = sem limite.">
+                <Input id="integ-limite" type="number" inputMode="numeric" min={1} {...register("limiteBulkDia", numeroOpcional)} />
+              </Field>
+              <Field label="Limite de consultas REST por dia" htmlFor="integ-limite-rest" error={erros.limiteRestDia?.message} hint="Pedidos, contratos e medições. Conforme o pacote contratado no Sienge. Em branco = sem limite.">
+                <Input id="integ-limite-rest" type="number" inputMode="numeric" min={1} {...register("limiteRestDia", numeroOpcional)} />
+              </Field>
+            </div>
+          </>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Valor do pagamento" htmlFor="integ-valor" hint="Líquido = o que saiu do caixa; bruto inclui descontos e acréscimos.">
@@ -239,7 +248,35 @@ export function IntegracaoFormDialog({
             Sincronizar avanço físico
             <Controller control={control} name="sincronizarAvanco" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar avanço físico" />} />
           </label>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            Sincronizar pedidos, contratos e medições
+            <Controller control={control} name="sincronizarSuprimentos" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar pedidos, contratos e medições" />} />
+          </label>
         </div>
+        {suprimentos && (
+          <Field
+            label="Previsão do mesmo fornecedor, sem ligação com a compra"
+            htmlFor="integ-previsoes"
+            hint="No contas a pagar pode haver uma previsão que o ERP não liga a nenhum pedido ou contrato. Se for a mesma compra, somar as duas contaria o valor em dobro."
+          >
+            <Controller
+              control={control}
+              name="previsoesSemVinculo"
+              render={({ field }) => (
+                <SelectField
+                  id="integ-previsoes"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={[
+                    { value: "descobrir", label: "Não sei: descontar do saldo e avisar" },
+                    { value: "descontar", label: "É a mesma compra: descontar do saldo" },
+                    { value: "somar", label: "É outra compra: somar as duas" },
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        )}
       </fieldset>
     </FormDialog>
   );

@@ -1,11 +1,12 @@
 import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
+import { esquecerDesvinculadas, marcarLeitura, recalcularCompromissos } from "@/features/suprimentos/recalcular";
 import { ActionError } from "@/lib/action-result";
 import type { Erp, IntegracaoStatus, SyncGatilho, SyncStatus } from "@/lib/domain";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
-import { integracao, integracaoObra, lancamento, obra, organization, sincronizacao } from "@/server/db/schema";
+import { compromisso, integracao, integracaoObra, lancamento, obra, organization, sincronizacao, solicitacaoCompra } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
 import { AGENDAMENTOS, type ConfigIntegracao, lerConfig } from "./config";
 import { criptografar, descriptografar, gerarSegredoWebhook, hashSegredo, segredoConfere } from "./crypto";
@@ -55,11 +56,14 @@ function montarConfig(entrada: AtualizarIntegracaoInput | CriarIntegracaoInput, 
     mesesFuturos: entrada.mesesFuturos,
     mesesPorConsulta: entrada.mesesPorConsulta,
     limiteBulkDia: entrada.limiteBulkDia,
+    limiteRestDia: entrada.limiteRestDia,
     valorPagamento: entrada.valorPagamento,
     tiposBaixaPagos: separarTiposBaixa(entrada.tiposBaixaPagos),
     escalaPercentual: entrada.escalaPercentual,
     sincronizarOrcamento: entrada.sincronizarOrcamento,
     sincronizarAvanco: entrada.sincronizarAvanco,
+    sincronizarSuprimentos: entrada.sincronizarSuprimentos,
+    previsoesSemVinculo: entrada.previsoesSemVinculo,
   });
 }
 
@@ -250,10 +254,22 @@ export async function atualizarIntegracao(ctx: AppContext, id: string, input: At
 
     // Mudou endereço/credenciais: volta a "pausada" até testar de novo.
     const status: IntegracaoStatus = mudouAcesso ? "pausada" : antes.status;
+    const configAntes = lerConfig(antes.config);
+    const config = montarConfig(input, configAntes);
     await tx
       .update(integracao)
-      .set({ nome: input.nome, endereco: input.endereco, credenciaisEnc, agendamentoCron: cron, config: montarConfig(input, lerConfig(antes.config)), status })
+      .set({ nome: input.nome, endereco: input.endereco, credenciaisEnc, agendamentoCron: cron, config, status })
       .where(eq(integracao.id, id));
+
+    // Pedidos e contratos: a regra vale na hora; desligar a leitura tira do comprometido o que ninguém mais atualiza.
+    if (configAntes.sincronizarSuprimentos && !config.sincronizarSuprimentos) {
+      await tx.delete(compromisso).where(eq(compromisso.integracaoId, id));
+      await tx.delete(solicitacaoCompra).where(eq(solicitacaoCompra.integracaoId, id));
+      await tx.update(integracaoObra).set({ suprimentosLidoEm: null }).where(eq(integracaoObra.integracaoId, id));
+      await marcarLeitura(tx, await obrasVinculadas(tx, id));
+    } else if (configAntes.previsoesSemVinculo !== config.previsoesSemVinculo) {
+      await recalcularCompromissos(tx, await obrasVinculadas(tx, id));
+    }
 
     await registrarAuditoria(tx, ctx, {
       acao: "editar",
@@ -262,11 +278,14 @@ export async function atualizarIntegracao(ctx: AppContext, id: string, input: At
       empresaId: antes.empresaId,
       resumo: `Integração editada: ${input.nome}${mudouAcesso ? " (credenciais/endereço alterados)" : ""}`,
       antes: { nome: antes.nome, endereco: antes.endereco, cron: antes.agendamentoCron, config: antes.config },
-      depois: { nome: input.nome, endereco: input.endereco, cron, config: montarConfig(input, lerConfig(antes.config)) },
+      depois: { nome: input.nome, endereco: input.endereco, cron, config },
     });
     return { cron, status };
   });
 }
+
+const obrasVinculadas = async (tx: Tx, integracaoId: string): Promise<string[]> =>
+  (await tx.selectDistinct({ id: integracaoObra.obraId }).from(integracaoObra).where(eq(integracaoObra.integracaoId, integracaoId))).map((o) => o.id);
 
 export async function excluirIntegracao(ctx: AppContext, id: string): Promise<void> {
   await withScope(ctx, async (tx) => {
@@ -276,7 +295,9 @@ export async function excluirIntegracao(ctx: AppContext, id: string): Promise<vo
     if ((usados?.n ?? 0) > 0) {
       throw new ActionError(`Esta integração gravou ${usados!.n} lançamento(s). Para preservar o histórico, pause-a (remova o agendamento) em vez de excluir.`);
     }
-    await tx.delete(integracao).where(eq(integracao.id, id)); // cascata: vínculos e execuções
+    const obras = await obrasVinculadas(tx, id);
+    await tx.delete(integracao).where(eq(integracao.id, id)); // cascata: vínculos, execuções, pedidos e contratos
+    await marcarLeitura(tx, obras);
     await registrarAuditoria(tx, ctx, {
       acao: "excluir",
       entidade: "integracao",
@@ -356,10 +377,20 @@ export async function salvarVinculos(ctx: AppContext, integracaoId: string, vinc
       const obras = await tx.select({ id: obra.id }).from(obra).where(and(eq(obra.empresaId, integ.empresaId), inArray(obra.id, vinculos.map((v) => v.obraId))));
       if (obras.length !== new Set(vinculos.map((v) => v.obraId)).size) throw new ActionError("Uma das obras não pertence à empresa da integração.");
     }
-    await tx.delete(integracaoObra).where(eq(integracaoObra.integracaoId, integracaoId));
+    // O vínculo que não mudou fica como está: ele guarda quando a obra foi lida pela última vez.
+    const antes = await obrasVinculadas(tx, integracaoId);
+    const novos = sql`jsonb_to_recordset(${JSON.stringify(vinculos.map((v) => ({ origem: v.idOrigem, obra: v.obraId })))}::jsonb) as n(origem text, obra uuid)`;
+    await tx.execute(sql`delete from integracao_obra v where v.integracao_id = ${integracaoId}::uuid and not exists (select 1 from ${novos} where n.origem = v.id_origem and n.obra = v.obra_id)`);
     if (vinculos.length > 0) {
-      await tx.insert(integracaoObra).values(vinculos.map((v) => ({ empresaId: integ.empresaId, integracaoId, obraId: v.obraId, idOrigem: v.idOrigem })));
+      await tx
+        .insert(integracaoObra)
+        .values(vinculos.map((v) => ({ empresaId: integ.empresaId, integracaoId, obraId: v.obraId, idOrigem: v.idOrigem })))
+        .onConflictDoNothing({ target: [integracaoObra.integracaoId, integracaoObra.idOrigem] });
     }
+    await esquecerDesvinculadas(tx, integracaoId);
+    const afetadas = [...antes, ...vinculos.map((v) => v.obraId)];
+    await marcarLeitura(tx, afetadas);
+    await recalcularCompromissos(tx, afetadas);
     await registrarAuditoria(tx, ctx, {
       acao: "editar",
       entidade: "integracao",

@@ -1,12 +1,13 @@
 import { and, desc, eq, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
+import { recalcularCompromissos } from "@/features/suprimentos/recalcular";
 import type { SyncStatus } from "@/lib/domain";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
 import { integracao, integracaoObra, obra, sincronizacao } from "@/server/db/schema";
-import { lerConfig } from "./config";
+import { type ConfigIntegracao, lerConfig } from "./config";
 import { descriptografar } from "./crypto";
-import { ContadorChamadas } from "./erp/contador";
+import { ContadorChamadas, type CotaDiaria } from "./erp/contador";
 import { type TipoJanela, consultasDaSincronizacao, hojeISO, janelaDaSincronizacao } from "./erp/periodos";
 import { type AmbienteAdapter, type FabricaAdapter, criarAdapter } from "./erp/registro";
 import { mensagemDeErro } from "./sienge/adapter";
@@ -14,6 +15,7 @@ import { type Contagem, type ContextoSync, type Db, Diario, ehLimiteDeUso } from
 import { ResumoLancamentos, sincronizarLancamentos } from "./sincronizacao/lancamentos";
 import { sincronizarPlanejamento } from "./sincronizacao/planejamento";
 import { SessaoCategorias, SessaoEtapas } from "./sincronizacao/sessoes";
+import { sincronizarSuprimentos } from "./sincronizacao/suprimentos";
 
 /** Coluna `sincronizacao.escopo`. */
 export type EscopoSync = {
@@ -89,7 +91,7 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
     if (concorrente) throw new Error("Já existe outra sincronização desta integração em andamento. Aguarde terminar.");
 
     const config = lerConfig(integ.config);
-    chamadas = new ContadorChamadas(config.limiteBulkDia, config.limiteBulkDia === null ? 0 : await bulkUsadasHoje(db, integ.erp, integ.endereco));
+    chamadas = new ContadorChamadas(await cotasDoDia(db, integ.erp, integ.endereco, config));
 
     const credenciais = JSON.parse(descriptografar(integ.credenciaisEnc ?? "", `integracao:${integ.id}`)) as { usuario: string; senha: string };
     const adapter = (amb.fabrica ?? criarAdapter)(
@@ -125,31 +127,46 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
     };
     await c.salvar();
 
-    // 4) Contas a pagar e a receber; depois orçamento e avanço.
+    // 4) Contas a pagar e a receber; depois orçamento e avanço; por fim pedidos e contratos, que dependem das duas
+    //    leituras: das notas, para saber o que reler, e do orçamento, para casar os itens.
     const consultas = consultasDaSincronizacao(tipoJanela, config, hoje);
     const feitas = await consultasFeitasAntes(db, integ.id, sincronizacaoId, tipoJanela);
     if (feitas.size > 0) diario.add("info", `Continuando a sincronização anterior, interrompida pelo limite de consultas: ${feitas.size} consulta(s) já feita(s).`);
     const resumo = new ResumoLancamentos();
-    let limite: string | null = null;
-    try {
+    const limites = new Set<string>();
+    /** Uma parte da leitura. Devolve false se a cota do ERP acabou no meio dela. */
+    const parte = async (ler: () => Promise<void>): Promise<boolean> => {
+      try {
+        await ler();
+        return true;
+      } catch (erro) {
+        if (!ehLimiteDeUso(erro)) throw erro;
+        limites.add(mensagemDeErro(erro));
+        return false;
+      }
+    };
+    const terminouLancamentos = await parte(async () => {
       for (const tipo of ["custo", "receita"] as const) await sincronizarLancamentos(c, tipo, consultas, feitas, resumo);
+    });
+    if (terminouLancamentos) {
       // Se os lançamentos terminaram, na próxima eles são lidos de novo desde o início.
       feitas.clear();
       await db.update(obra).set({ erpLidoEm: new Date() }).where(inArray(obra.id, [...new Set(vinculos.map((v) => v.obraId))]));
-      await sincronizarPlanejamento(c, { historica: tipoJanela === "historica", sempre: tipoJanela === "historica" || reserva.gatilho === "manual" });
-    } catch (erro) {
-      if (!ehLimiteDeUso(erro)) throw erro;
-      limite = mensagemDeErro(erro);
+      const sempre = tipoJanela === "historica" || reserva.gatilho === "manual";
+      await parte(() => sincronizarPlanejamento(c, { historica: tipoJanela === "historica", sempre }));
+      // São cotas diferentes no ERP: a do orçamento pode ter acabado e a dos pedidos não.
+      await parte(() => sincronizarSuprimentos(c, { sempre }));
     }
     resumo.relatar(c);
-    if (limite) {
+    await refazerContaDasCompras(db, integ.id);
+    if (limites.size > 0) {
       if (feitas.size > 0) Object.assign(escopo, { interrompida: true, feitas: [...feitas] });
-      diario.add("aviso", `${limite} O que já foi lido está gravado; o restante continua na próxima sincronização.`);
+      diario.add("aviso", `${[...limites].join(" ")} O que já foi lido está gravado; o restante continua na próxima sincronização.`);
       cont.erros++;
     }
 
     const status: SyncStatus = cont.erros > 0 ? "concluida_com_erros" : "concluida";
-    diario.add("info", `${limite ? "Interrompida" : "Concluída"}: ${cont.lidos} lido(s), ${cont.gravados} gravado(s), ${cont.ignorados} sem mudança/ignorado(s), ${cont.erros} problema(s); ${chamadas.bulk} consulta(s) BULK e ${chamadas.rest} REST.`);
+    diario.add("info", `${limites.size > 0 ? "Interrompida" : "Concluída"}: ${cont.lidos} lido(s), ${cont.gravados} gravado(s), ${cont.ignorados} sem mudança/ignorado(s), ${cont.erros} problema(s); ${chamadas.bulk} consulta(s) BULK e ${chamadas.rest} REST.`);
     await db.transaction(async (tx) => {
       await tx.update(sincronizacao).set({ status, finalizadaEm: new Date(), ...andamento() }).where(eq(sincronizacao.id, sincronizacaoId));
       await tx.update(integracao).set({ ultimaSyncEm: new Date(), status: "ativa", ultimoErro: null }).where(eq(integracao.id, integ.id));
@@ -171,21 +188,32 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
       .update(sincronizacao)
       .set({ status: "falhou", finalizadaEm: new Date(), ...andamento() })
       .where(eq(sincronizacao.id, sincronizacaoId));
-    if (integ) await db.update(integracao).set({ status: "erro", ultimoErro: mensagem.slice(0, 500) }).where(eq(integracao.id, integ.id));
+    if (integ) {
+      await db.update(integracao).set({ status: "erro", ultimoErro: mensagem.slice(0, 500) }).where(eq(integracao.id, integ.id));
+      await refazerContaDasCompras(db, integ.id); // o que foi gravado antes da falha fica
+    }
     return { executada: true, status: "falhou", ...cont };
   }
 }
 
-/** Consultas BULK de hoje (Brasília) em todas as integrações do mesmo endereço: a cota é do cliente no ERP. */
-async function bulkUsadasHoje(db: Db, erp: string, endereco: string): Promise<number> {
+/** Mesmo sem ler pedidos e contratos: as previsões e notas que chegaram mudam quanto deles entra no comprometido. */
+async function refazerContaDasCompras(db: Db, integracaoId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const obras = await tx.selectDistinct({ id: integracaoObra.obraId }).from(integracaoObra).where(eq(integracaoObra.integracaoId, integracaoId));
+    await recalcularCompromissos(tx, obras.map((o) => o.id));
+  });
+}
+
+/** Tetos do dia e o que já foi gasto hoje (Brasília) em todas as integrações do mesmo endereço: a cota é do cliente no ERP. */
+async function cotasDoDia(db: Db, erp: string, endereco: string, config: ConfigIntegracao): Promise<Record<"rest" | "bulk", CotaDiaria>> {
   const [r] = (
     await db.execute(sql`
-      select coalesce(sum(s.chamadas_bulk), 0)::int as n
+      select coalesce(sum(s.chamadas_bulk), 0)::int as bulk, coalesce(sum(s.chamadas_rest), 0)::int as rest
       from sincronizacao s join integracao i on i.id = s.integracao_id
       where i.erp = ${erp}::erp and lower(i.endereco) = lower(${endereco})
         and s.iniciada_em >= date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'`)
-  ).rows as { n: number }[];
-  return r?.n ?? 0;
+  ).rows as { bulk: number; rest: number }[];
+  return { bulk: { limite: config.limiteBulkDia, usadasHoje: r?.bulk ?? 0 }, rest: { limite: config.limiteRestDia, usadasHoje: r?.rest ?? 0 } };
 }
 
 /** Se a última execução do mesmo tipo parou pela cota, as consultas que ela já tinha feito. */

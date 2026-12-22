@@ -61,6 +61,8 @@ export const integracaoObra = pgTable(
     idOrigem: text("id_origem").notNull(),
     /** Última leitura de orçamento e avanço desta obra: basta uma por dia (custa uma consulta BULK). */
     planejamentoLidoEm: timestamp("planejamento_lido_em", { withTimezone: true }),
+    /** Última leitura de pedidos, contratos e medições desta obra. */
+    suprimentosLidoEm: timestamp("suprimentos_lido_em", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

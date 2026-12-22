@@ -24,6 +24,7 @@ export async function gravarBaixasFora(tx: Tx, c: ContextoSync, tipo: Lancamento
             data_baixa: b.data,
             valor_centavos: parte.valorCentavos,
             contraparte: p.contraparte,
+            credor_origem: p.credorOrigem,
             documento: p.numeroDocumento,
             id_origem: `${prefixo}:${titulo}/${parcela}:${b.chave}:${parte.obraOrigemId}`,
           },
@@ -43,13 +44,13 @@ export async function gravarBaixasFora(tx: Tx, c: ContextoSync, tipo: Lancamento
 
   await tx.execute(sql`
     insert into baixa_sem_pagamento
-      (empresa_id, obra_id, integracao_id, tipo, titulo, parcela, tipo_baixa, data_baixa, valor_centavos, contraparte, documento, id_origem)
-    select ${c.empresaId}, n.obra_id, ${c.integracaoId}::uuid, ${tipo}::lancamento_tipo, n.titulo, n.parcela, n.tipo_baixa, n.data_baixa, n.valor_centavos, n.contraparte, n.documento, n.id_origem
+      (empresa_id, obra_id, integracao_id, tipo, titulo, parcela, tipo_baixa, data_baixa, valor_centavos, contraparte, credor_origem, documento, id_origem)
+    select ${c.empresaId}, n.obra_id, ${c.integracaoId}::uuid, ${tipo}::lancamento_tipo, n.titulo, n.parcela, n.tipo_baixa, n.data_baixa, n.valor_centavos, n.contraparte, n.credor_origem, n.documento, n.id_origem
     from jsonb_to_recordset(${JSON.stringify(linhas)}::jsonb) as n(obra_id uuid, titulo text, parcela text, tipo_baixa text, data_baixa date,
-      valor_centavos bigint, contraparte text, documento text, id_origem text)
+      valor_centavos bigint, contraparte text, credor_origem text, documento text, id_origem text)
     on conflict (integracao_id, id_origem) do update set
       obra_id = excluded.obra_id, tipo_baixa = excluded.tipo_baixa, data_baixa = excluded.data_baixa, valor_centavos = excluded.valor_centavos,
-      contraparte = excluded.contraparte, documento = excluded.documento, updated_at = now()
-    where (baixa_sem_pagamento.obra_id, baixa_sem_pagamento.tipo_baixa, baixa_sem_pagamento.data_baixa, baixa_sem_pagamento.valor_centavos, baixa_sem_pagamento.contraparte, baixa_sem_pagamento.documento)
-      is distinct from (excluded.obra_id, excluded.tipo_baixa, excluded.data_baixa, excluded.valor_centavos, excluded.contraparte, excluded.documento)`);
+      contraparte = excluded.contraparte, credor_origem = excluded.credor_origem, documento = excluded.documento, updated_at = now()
+    where (baixa_sem_pagamento.obra_id, baixa_sem_pagamento.tipo_baixa, baixa_sem_pagamento.data_baixa, baixa_sem_pagamento.valor_centavos, baixa_sem_pagamento.contraparte, baixa_sem_pagamento.credor_origem, baixa_sem_pagamento.documento)
+      is distinct from (excluded.obra_id, excluded.tipo_baixa, excluded.data_baixa, excluded.valor_centavos, excluded.contraparte, excluded.credor_origem, excluded.documento)`);
 }

@@ -2,6 +2,7 @@ import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { visivelPorObra } from "@/features/auth/scope-filters";
+import { recalcularCompromissos } from "@/features/suprimentos/recalcular";
 import { ActionError } from "@/lib/action-result";
 import type { LancamentoClasse, LancamentoSituacao, LancamentoTipo, Origem } from "@/lib/domain";
 import { categoria, etapa, lancamento, obra } from "@/server/db/schema";
@@ -188,6 +189,7 @@ export async function criarLancamento(ctx: AppContext, input: LancamentoInput): 
 
     const dados = { empresaId: o.empresaId, obraId: input.obraId, ...dadosDe(input), origem: "manual" as const };
     const [criado] = await tx.insert(lancamento).values(dados).returning({ id: lancamento.id });
+    await recalcularCompromissos(tx, [input.obraId]);
     await registrarAuditoria(tx, ctx, {
       acao: "criar",
       entidade: "lancamento",
@@ -209,6 +211,7 @@ export async function atualizarLancamento(ctx: AppContext, id: string, input: La
     }
     const dados = dadosDe(input);
     await tx.update(lancamento).set(dados).where(eq(lancamento.id, id));
+    await recalcularCompromissos(tx, [antes.obraId]);
     await registrarAuditoria(tx, ctx, {
       acao: "editar",
       entidade: "lancamento",
@@ -236,6 +239,7 @@ export async function excluirLancamento(ctx: AppContext, id: string): Promise<vo
       throw new ActionError("Lançamentos de planilha ou do ERP não podem ser excluídos aqui.");
     }
     await tx.delete(lancamento).where(eq(lancamento.id, id));
+    await recalcularCompromissos(tx, [antes.obraId]);
     await registrarAuditoria(tx, ctx, {
       acao: "excluir",
       entidade: "lancamento",

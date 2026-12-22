@@ -2,6 +2,8 @@ import { pgEnum } from "drizzle-orm/pg-core";
 import {
   AVANCO_TIPOS,
   CATEGORIA_GRUPOS,
+  COMPRA_SITUACOES,
+  COMPROMISSO_TIPOS,
   CUSTO_NATUREZAS,
   ERPS,
   IMPORTACAO_STATUS,
@@ -23,6 +25,8 @@ export const lancamentoSituacao = pgEnum("lancamento_situacao", LANCAMENTO_SITUA
 export const lancamentoClasse = pgEnum("lancamento_classe", LANCAMENTO_CLASSES);
 export const origem = pgEnum("origem", ORIGENS);
 export const avancoTipo = pgEnum("avanco_tipo", AVANCO_TIPOS);
+export const compromissoTipo = pgEnum("compromisso_tipo", COMPROMISSO_TIPOS);
+export const compraSituacao = pgEnum("compra_situacao", COMPRA_SITUACOES);
 export const erp = pgEnum("erp", ERPS);
 export const integracaoStatus = pgEnum("integracao_status", INTEGRACAO_STATUS);
 export const syncGatilho = pgEnum("sync_gatilho", SYNC_GATILHOS);

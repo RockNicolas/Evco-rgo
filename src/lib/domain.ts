@@ -82,6 +82,24 @@ export const AVANCO_TIPO_LABEL: Record<AvancoTipo, string> = {
   realizado: "Realizado",
 };
 
+/** Compra assumida com um fornecedor, que pode ainda não ter nota nem título. */
+export const COMPROMISSO_TIPOS = ["pedido", "contrato"] as const;
+export type CompromissoTipo = (typeof COMPROMISSO_TIPOS)[number];
+export const COMPROMISSO_TIPO_LABEL: Record<CompromissoTipo, string> = {
+  pedido: "Pedido",
+  contrato: "Contrato",
+};
+
+/** Em que ponto da aprovação está um pedido, contrato ou solicitação de compra. */
+export const COMPRA_SITUACOES = ["autorizado", "a_autorizar", "reprovado", "em_inclusao"] as const;
+export type CompraSituacao = (typeof COMPRA_SITUACOES)[number];
+export const COMPRA_SITUACAO_LABEL: Record<CompraSituacao, string> = {
+  autorizado: "Autorizado",
+  a_autorizar: "A autorizar",
+  reprovado: "Reprovado",
+  em_inclusao: "Em inclusão",
+};
+
 export const ERPS = ["sienge", "uau", "lumia"] as const;
 export type Erp = (typeof ERPS)[number];
 export const ERP_LABEL: Record<Erp, string> = { sienge: "Sienge", uau: "UAU (Senior)", lumia: "Lumia" };

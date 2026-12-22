@@ -23,7 +23,8 @@ import { categoria, etapa } from "./planejamento";
 /**
  * Fato financeiro: custo ou receita de uma obra.
  * - situacao: realizado = pago/recebido (incorrido); a_realizar = em aberto.
- *   Comprometido = realizado + a_realizar (custos).
+ *   Pago e a pagar = realizado + a_realizar (custos). O comprometido soma ainda o saldo de pedidos e contratos
+ *   (ver compromisso e features/resultado).
  * - classe: só "operacional" entra na margem; aporte/adiantamento/devolução são movimentos de caixa.
  * - Idempotência: (empresa, origem, integração, id_origem) é único; reimportar/ressincronizar
  *   atualiza a linha existente.
@@ -59,6 +60,10 @@ export const lancamento = pgTable(
     tipoBaixa: text("tipo_baixa"),
     /** false = quitado sem entrar nem sair dinheiro (ex.: abatimento de adiantamento). */
     movimentaCaixa: boolean("movimenta_caixa").notNull().default(true),
+    /** Código do credor no ERP: o mesmo do fornecedor dos pedidos e contratos. */
+    credorOrigem: text("credor_origem"),
+    /** Módulo do ERP que gerou o título (no Sienge: AC = compras, ME = medições, CP = financeiro...). */
+    moduloOrigem: text("modulo_origem"),
     origem: origem("origem").notNull().default("manual"),
     integracaoId: uuid("integracao_id"),
     importacaoId: uuid("importacao_id"),
@@ -168,6 +173,8 @@ export const baixaSemPagamento = pgTable(
     dataBaixa: date("data_baixa", { mode: "string" }),
     valorCentavos: bigint("valor_centavos", { mode: "number" }).notNull(),
     contraparte: text("contraparte"),
+    /** Código do credor no ERP. */
+    credorOrigem: text("credor_origem"),
     documento: text("documento"),
     idOrigem: text("id_origem").notNull(),
     ...timestamps,

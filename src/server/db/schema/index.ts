@@ -6,4 +6,5 @@ export * from "./planejamento";
 export * from "./integracao";
 export * from "./importacao";
 export * from "./lancamento";
+export * from "./suprimentos";
 export * from "./auditoria";

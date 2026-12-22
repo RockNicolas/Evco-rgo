@@ -10,7 +10,7 @@ import type { AvancoErp, PlanejamentoErp } from "../erp/tipos";
 import { mensagemDeErro } from "../sienge/adapter";
 import { type ContextoSync, ehLimiteDeUso, listaTexto } from "./contexto";
 
-const diaEmBrasilia = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+export const diaEmBrasilia = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
 
 /**
  * Orçamento (resumo e itens) e avanço físico, uma obra do EVCO por vez, começando pela que está há mais

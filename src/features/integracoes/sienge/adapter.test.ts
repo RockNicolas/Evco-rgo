@@ -2,11 +2,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CREDENCIAIS_FAKE,
   type FakeSienge,
+  contratoFake,
   empreendimento,
   iniciarFakeSienge,
   itemOrcamentoFake,
+  medicaoFake,
   parcelaPagarFake,
   parcelaReceberFake,
+  pedidoFake,
+  solicitacaoFake,
 } from "@/test/fake-sienge";
 import { ContadorChamadas, ErroLimiteDiario } from "../erp/contador";
 import { LimitadorTaxa } from "../erp/rate-limit";
@@ -190,7 +194,7 @@ describe("lerLancamentos", () => {
   });
 
   it("limite diário atingido: a consulta nem é enviada", async () => {
-    const a = adapter({ contador: new ContadorChamadas(5, 5) });
+    const a = adapter({ contador: new ContadorChamadas({ bulk: { limite: 5, usadasHoje: 5 } }) });
     await expect(a.lerLancamentos("custo", competencia())).rejects.toBeInstanceOf(ErroLimiteDiario);
     expect(fake.log).toHaveLength(0);
   });
@@ -261,5 +265,64 @@ describe("orçamento e avanço", () => {
   it("obra sem orçamento: tudo vazio e não gasta consultas com os outros meses", async () => {
     expect(await adapter().lerPlanejamento("999", ["2026-08", "2026-09"])).toEqual({ orcamento: [], itens: [], avanco: [] });
     expect(fake.log).toHaveLength(1);
+  });
+});
+
+describe("pedidos, contratos e medições", () => {
+  const caminhos = () => fake.log.map((l) => l.caminho.slice("/v1".length));
+
+  it("lista os abertos da obra: pedidos por entregar e contratos, com medições e aditivos", async () => {
+    fake.dados.pedidos = [pedidoFake(1), pedidoFake(2, { falta: 50 }), pedidoFake(3, { status: "FULLY_DELIVERED" }), pedidoFake(4, { buildingId: 202 })];
+    fake.dados.contratos = [contratoFake("14", { medido: 20, _medicoes: [medicaoFake(1, 1000), medicaoFake(2, 700, { buildingId: 202 })], _aditivos: [{ buildingId: 101, totalLaborValue: 100 }] }), contratoFake("15", { buildings: [{ buildingId: 202 }] })];
+    const { compromissos, descartados } = await adapter().listarCompromissos("101");
+    expect(descartados).toEqual([]);
+    expect(compromissos.map((c) => c.idOrigem)).toEqual(["ped:1", "ped:2", "con:CT/14:101"]);
+    expect(compromissos[2]).toMatchObject({ aditivos: 1, medicoes: [{ numero: 1, valorCentavos: 100_000 }] });
+    expect(caminhos()).toEqual(["/purchase-orders", "/purchase-orders", "/supply-contracts/all", "/supply-contracts/measurements/all", "/supply-contracts/addenda"]);
+    expect(fake.log.every((l) => l.query.get("buildingId") === "101")).toBe(true);
+  });
+
+  it("obra sem contrato não gasta consulta com medições nem aditivos", async () => {
+    await adapter().listarCompromissos("101");
+    expect(caminhos()).toEqual(["/purchase-orders", "/purchase-orders", "/supply-contracts/all"]);
+  });
+
+  it("percorre todas as páginas e um registro ilegível vira aviso", async () => {
+    fake.dados.pedidos = [...Array.from({ length: 230 }, (_, i) => pedidoFake(i + 1)), { id: "x" as unknown as number, buildingId: 101, status: "PENDING" }];
+    const lote = await adapter().listarCompromissos("101");
+    expect(lote.compromissos).toHaveLength(230);
+    expect(lote.descartados).toEqual([expect.stringMatching(/Pedido de compra: registro descartado.*id/)]);
+  });
+
+  it("detalhe do pedido: itens e, de cada um, entregas e apropriação", async () => {
+    fake.dados.pedidos = [pedidoFake(7, { falta: 25 })];
+    const [pedido] = (await adapter().listarCompromissos("101")).compromissos;
+    fake.log.length = 0;
+    expect(await adapter().detalharCompromisso(pedido!)).toMatchObject({ saldoCentavos: 25_000, prazo: "2026-04-10", descricao: "Cimento CP II", fatias: [{ unidadeCodigo: "101/1", itemCodigo: "01.001", saldoCentavos: 25_000 }], avisos: [] });
+    expect(caminhos()).toEqual(["/purchase-orders/7/items", "/purchase-orders/7/items/1/delivery-schedules", "/purchase-orders/7/items/1/buildings-appropriations"]);
+  });
+
+  it("detalhe do contrato: só as unidades desta obra e as medições que ainda não viraram título", async () => {
+    const outra = { buildingId: 202, id: 9, name: "Outra obra", itens: [] };
+    const base = contratoFake("12/2025", { medido: 20, buildings: [{ buildingId: 101 }, { buildingId: 202 }], _medicoes: [medicaoFake(1, 700), medicaoFake(2, 300, { finalized: false, valueToRelease: 300, _itens: [{ buildingUnitId: 1, measuredLaborValue: 300, buildingAppropriations: [{ buildingUnitId: 1, sheetItemId: 900, percentage: 100 }] }] })] });
+    fake.dados.contratos = [{ ...base, _unidades: [...base._unidades!, outra] }];
+    const [contrato] = (await adapter().listarCompromissos("101")).compromissos;
+    fake.log.length = 0;
+    const d = await adapter().detalharCompromisso(contrato!);
+    expect(d).toMatchObject({ saldoConhecido: true, saldoCentavos: 430_000, aLiberarCentavos: 30_000, fatias: [{ unidadeCodigo: "101/1", unidadeNome: "Torre A", itemCodigo: "02.001", saldoCentavos: 430_000 }] });
+    expect(fake.log.map((l) => [l.caminho.slice("/v1/supply-contracts".length), l.query.get("contractNumber"), l.query.get("buildingUnitId") ?? l.query.get("measurementNumber")])).toEqual([["/buildings", "12/2025", null], ["/items", "12/2025", "1"], ["/measurements/items", "12/2025", "2"]]);
+  });
+
+  it("títulos da medição: os da liberação; sem liberação, nenhum", async () => {
+    fake.dados.contratos = [contratoFake("14", { _medicoes: [medicaoFake(1, 700, { _titulos: [41400, 41401] }), medicaoFake(2, 300)] })];
+    const [contrato] = (await adapter().listarCompromissos("101")).compromissos;
+    expect(await adapter().lerTitulosDaMedicao(contrato!, 1)).toEqual(["41400", "41401"]);
+    expect(await adapter().lerTitulosDaMedicao(contrato!, 2)).toEqual([]);
+    expect(await adapter().lerTitulosDaMedicao(contrato!, 3)).toEqual([]);
+  });
+
+  it("solicitações: só as que ainda não viraram pedido", async () => {
+    fake.dados.solicitacoes = [solicitacaoFake(451), solicitacaoFake(452, { purchaseRequestStatus: "PARTIALLY_ATTENDED" }), solicitacaoFake(453, { purchaseRequestStatus: "ATTENDED" })];
+    expect((await adapter().lerSolicitacoes("101")).map((s) => s.numero)).toEqual(["451", "452"]);
   });
 });

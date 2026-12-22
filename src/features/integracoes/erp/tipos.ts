@@ -1,4 +1,4 @@
-import type { CategoriaGrupo, Erp, LancamentoSituacao, LancamentoTipo } from "@/lib/domain";
+import type { CategoriaGrupo, CompraSituacao, CompromissoTipo, Erp, LancamentoSituacao, LancamentoTipo } from "@/lib/domain";
 
 /**
  * Contrato comum dos adaptadores de ERP. Cada adaptador converte o que o ERP devolve para estes
@@ -49,6 +49,10 @@ export type LancamentoErp = DocumentoErp & {
   dataVencimento: string | null;
   dataLiquidacao: string | null;
   contraparte: string | null;
+  /** Código do credor no ERP: o mesmo do fornecedor dos pedidos e contratos. */
+  credorOrigem: string | null;
+  /** Módulo do ERP que gerou o título (no Sienge: AC = compras, ME = medições...). */
+  moduloOrigem: string | null;
   documento: string | null;
   descricao: string | null;
   /** Nome do tipo da baixa (Pagamento, Adiantamento...); nulo no saldo em aberto. */
@@ -129,6 +133,89 @@ export type PlanejamentoErp = {
   avanco: AvancoErp[];
 };
 
+/** Medição de um contrato, com o que ela ainda deve ao contas a pagar. */
+export type MedicaoErp = {
+  numero: number;
+  data: string | null;
+  vencimento: string | null;
+  valorCentavos: number;
+  /** Medido que ainda não virou título. */
+  aLiberarCentavos: number;
+  situacao: CompraSituacao;
+  /** A liberação terminou: os títulos já estão no contas a pagar. */
+  finalizada: boolean;
+};
+
+/** Pedido ou contrato em aberto, só com o que a lista do ERP traz (sem itens nem entregas). */
+export type CompromissoErp = {
+  tipo: CompromissoTipo;
+  /** Único dentro da integração. Um contrato que atende várias obras é um compromisso em cada uma. */
+  idOrigem: string;
+  obraOrigemId: string;
+  numero: string;
+  fornecedorOrigem: string | null;
+  fornecedor: string | null;
+  descricao: string | null;
+  data: string | null;
+  prazo: string | null;
+  situacao: CompraSituacao;
+  atrasado: boolean;
+  /** Valor no ERP. No contrato, a soma de TODAS as obras dele. */
+  totalCentavos: number;
+  /** Quantas obras o contrato atende (pedido: sempre 1). */
+  obrasAtendidas: number;
+  /** false = já houve entrega ou medição: sem o detalhe não dá para saber quanto falta. */
+  intacto: boolean;
+  /** false = só resta o que já foi medido (contrato medido por inteiro, encerrado ou rescindido). */
+  aberto: boolean;
+  /** Título de previsão que o ERP gerou para o pedido. */
+  tituloPrevisao: string | null;
+  /** Contrato: ele mesmo, ex.: "CT/123A". Pedido com faturamento direto: o contrato de onde o valor é descontado. */
+  contrato: string | null;
+  aditivos: number;
+  aditivosCentavos: number;
+  medicoes: MedicaoErp[];
+  /** Muda quando a lista mostra algo que altera o saldo; igual = não precisa reler o detalhe. */
+  assinatura: string;
+};
+
+/** Parte do saldo de um compromisso numa unidade construtiva e num item do orçamento. */
+export type FatiaCompromisso = { unidadeCodigo: string; unidadeNome: string | null; itemCodigo: string; saldoCentavos: number };
+
+export type DetalheCompromissoErp = {
+  /** false = o ERP não informa o que falta: o compromisso aparece, mas não soma. */
+  saldoConhecido: boolean;
+  /** Valor nesta obra. */
+  valorCentavos: number;
+  /** Falta entregar ou medir, mais o que foi medido e não virou título. */
+  saldoCentavos: number;
+  aLiberarCentavos: number;
+  descricao: string | null;
+  prazo: string | null;
+  /** Somam o saldo. */
+  fatias: FatiaCompromisso[];
+  avisos: string[];
+};
+
+export type LoteCompromissos = {
+  compromissos: CompromissoErp[];
+  /** Um aviso por pedido, contrato ou medição que não deu para ler. */
+  descartados: string[];
+};
+
+/** Item de uma solicitação de compra em aberto. Só para mostrar: ainda não é compromisso. */
+export type SolicitacaoErp = {
+  idOrigem: string;
+  obraOrigemId: string;
+  numero: string;
+  item: number;
+  descricao: string;
+  quantidade: number | null;
+  unidadeMedida: string | null;
+  estimadoCentavos: number | null;
+  situacao: CompraSituacao;
+};
+
 /** Período inclusivo, em datas ISO. */
 export type Janela = { inicio: string; fim: string };
 
@@ -141,6 +228,7 @@ export type ConsultaLancamentos = { criterio: CriterioPeriodo; periodo: Janela }
 export type ParcelaErp = {
   documento: DocumentoErp;
   contraparte: string | null;
+  credorOrigem: string | null;
   numeroDocumento: string | null;
   itens: LancamentoErp[];
   /** Problemas de dados desta parcela, para o diário. */
@@ -173,6 +261,14 @@ export interface ErpAdapter {
    * Tudo junto porque, no Sienge, uma consulta só traz as duas coisas.
    */
   lerPlanejamento(obraOrigemId: string, meses: string[]): Promise<PlanejamentoErp>;
+  /** Pedidos de compra e contratos em aberto de uma obra, com as medições e os aditivos dos contratos. */
+  listarCompromissos(obraOrigemId: string): Promise<LoteCompromissos>;
+  /** O que falta entregar ou medir, por unidade construtiva e item do orçamento. */
+  detalharCompromisso(compromisso: CompromissoErp): Promise<DetalheCompromissoErp>;
+  /** Títulos a pagar gerados pela liberação de uma medição. */
+  lerTitulosDaMedicao(contrato: CompromissoErp, medicao: number): Promise<string[]>;
+  /** Itens de solicitações de compra ainda sem pedido. */
+  lerSolicitacoes(obraOrigemId: string): Promise<SolicitacaoErp[]>;
   /** Registra no ERP o endereço que receberá os eventos (webhook). Opcional. */
   registrarWebhook?(entrada: { url: string; token: string; eventos: string[] }): Promise<{ id: string }>;
 }

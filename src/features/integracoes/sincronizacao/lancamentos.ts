@@ -12,7 +12,7 @@ import { type ContextoSync, type Tx, ehLimiteDeUso, listaTexto, listaUuid } from
 /** Remoção em massa na varredura é tratada como falha parcial do ERP, não como verdade. */
 const VARREDURA_MIN = 20;
 const VARREDURA_FRACAO = 0.5;
-const passouDoLimite = (remover: number, total: number) => remover > Math.max(VARREDURA_MIN, total * VARREDURA_FRACAO);
+export const passouDoLimite = (remover: number, total: number) => remover > Math.max(VARREDURA_MIN, total * VARREDURA_FRACAO);
 
 /** Conferência pelo número do título: títulos por consulta e consultas por execução (poupa a cota). */
 const TITULOS_POR_CONSULTA = 50;
@@ -203,6 +203,8 @@ class Leitura {
       parcela: i.parcela,
       tipoBaixa: i.tipoBaixa,
       movimentaCaixa: i.movimentaCaixa,
+      credorOrigem: i.credorOrigem,
+      moduloOrigem: i.moduloOrigem,
       idOrigem: i.idOrigem,
     };
     // A parcela pode estar no orçamento de várias obras: aqui entram só as fatias desta.

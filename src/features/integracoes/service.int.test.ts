@@ -65,11 +65,14 @@ const entrada = (extra: Partial<CriarIntegracaoInput> = {}): CriarIntegracaoInpu
   mesesFuturos: 6,
   mesesPorConsulta: 6,
   limiteBulkDia: null,
+  limiteRestDia: null,
   valorPagamento: "liquido",
   tiposBaixaPagos: "",
   escalaPercentual: "0-100",
   sincronizarOrcamento: true,
   sincronizarAvanco: true,
+  sincronizarSuprimentos: true,
+  previsoesSemVinculo: "descobrir",
   ...extra,
 });
 

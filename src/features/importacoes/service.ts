@@ -6,6 +6,7 @@ import { ActionError } from "@/lib/action-result";
 import { upsertAvanco } from "@/features/avanco/upsert";
 import { CONTAGEM_ZERO, type ContagemConjunto, somarContagens, upsertLancamentos } from "@/features/lancamentos/upsert";
 import { upsertOrcamento } from "@/features/orcamento/upsert";
+import { recalcularCompromissos } from "@/features/suprimentos/recalcular";
 import type { ImportacaoStatus } from "@/lib/domain";
 import { categoria, etapa, importacao, importacaoErro, obra, organization } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
@@ -264,11 +265,14 @@ export async function criarPrevia(
 
 
 async function gravarLancamentos(tx: Tx, empresaId: string, importacaoId: string, itens: LancamentoImportar[]): Promise<ContagemConjunto> {
-  return upsertLancamentos(
+  const contagem = await upsertLancamentos(
     tx,
     { empresaId, origem: "planilha", integracaoId: null, importacaoId },
     itens.map((l) => ({ ...l, classe: l.classe })),
   );
+  // Uma previsão da planilha pode ser de um pedido ou contrato já lido do ERP.
+  await recalcularCompromissos(tx, itens.map((l) => l.obraId));
+  return contagem;
 }
 
 async function gravarOrcamento(tx: Tx, empresaId: string, itens: OrcamentoImportar[]): Promise<ContagemConjunto> {

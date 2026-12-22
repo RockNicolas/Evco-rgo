@@ -23,12 +23,15 @@ const base = z.object({
   mesesPorConsulta: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(12, "Máximo 12"),
   /** Vazio (nulo) = sem limite. */
   limiteBulkDia: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(100_000, "Máximo 100.000").nullable(),
+  limiteRestDia: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(1_000_000, "Máximo 1.000.000").nullable(),
   valorPagamento: z.enum(["liquido", "bruto"]),
   /** Um por linha ou separados por vírgula. */
   tiposBaixaPagos: z.string().trim().max(1000, "Máximo de 1.000 caracteres"),
   escalaPercentual: z.enum(["0-100", "0-1"]),
   sincronizarOrcamento: z.boolean(),
   sincronizarAvanco: z.boolean(),
+  sincronizarSuprimentos: z.boolean(),
+  previsoesSemVinculo: z.enum(["descobrir", "descontar", "somar"]),
 });
 
 /** Regras que dependem do ERP escolhido. */

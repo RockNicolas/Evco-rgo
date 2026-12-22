@@ -13,6 +13,24 @@ export type DadosFakeSienge = {
   itensOrcamento: Record<string, unknown>[];
   /** true = na leitura por pagamento, devolve só as baixas do período (a documentação não esclarece). */
   baixasSoDoPeriodo?: boolean;
+  /** Suprimentos (opcionais: a maioria dos testes não usa). Itens, entregas e apropriações vão dentro de cada pedido. */
+  pedidos?: PedidoFake[];
+  contratos?: ContratoFake[];
+  solicitacoes?: Record<string, unknown>[];
+  /** true = o usuário da API não tem acesso aos recursos de suprimentos (403). */
+  semAcessoASuprimentos?: boolean;
+};
+
+type Registro = Record<string, unknown>;
+/** O pedido como a lista devolve e, à parte, o que as consultas de detalhe devolvem. */
+export type PedidoFake = Registro & { id: number; _itens?: { item: Registro; entregas?: Registro[]; apropriacoes?: Registro[] }[] };
+export type ContratoFake = Registro & {
+  documentId: string;
+  contractNumber: string;
+  /** Unidades construtivas de cada obra, com os itens. */
+  _unidades?: { buildingId: number; id: number; name: string; itens: Registro[] }[];
+  _medicoes?: (Registro & { buildingId: number; measurementNumber: number; _itens?: Registro[]; _titulos?: number[] })[];
+  _aditivos?: (Registro & { buildingId: number })[];
 };
 
 export type FakeSienge = {
@@ -117,6 +135,12 @@ export async function iniciarFakeSienge(subdominio = "demo"): Promise<FakeSienge
       return json(res, 200, { data: itens });
     }
 
+    if (req.method === "GET" && /^\/v1\/(purchase-orders|supply-contracts|purchase-requests)\//.test(`${caminho}/`)) {
+      if (dados.semAcessoASuprimentos) return json(res, 403, { status: 403, developerMessage: "Permission denied" });
+      const resposta = suprimentos(dados, caminho.slice("/v1".length), url.searchParams);
+      return json(res, resposta.status, resposta.corpo);
+    }
+
     if (caminho === "/v1/hooks") {
       if (req.method === "GET") return json(res, 200, { resultSetMetadata: { count: estado.hooks.length, offset: 0, limit: 100 }, results: estado.hooks });
       if (req.method === "POST") {
@@ -138,6 +162,73 @@ export async function iniciarFakeSienge(subdominio = "demo"): Promise<FakeSienge
   estado.url = `http://127.0.0.1:${port}/${subdominio}`;
   estado.fechar = () => new Promise((resolve) => servidor.close(() => resolve()));
   return estado;
+}
+
+/** Tira o que só existe no servidor falso ("_itens", "_medicoes"...). */
+const publico = (r: Registro) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith("_")));
+
+function suprimentos(dados: DadosFakeSienge, caminho: string, q: URLSearchParams): { status: number; corpo: unknown } {
+  const falta = (...nomes: string[]) => nomes.find((n) => !q.get(n));
+  const erro = (status: number, developerMessage: string) => ({ status, corpo: { status, developerMessage } });
+  const pagina = (lista: Registro[]) => {
+    const limit = Math.min(200, Number(q.get("limit") ?? 100));
+    const offset = Number(q.get("offset") ?? 0);
+    return { status: 200, corpo: { resultSetMetadata: { count: lista.length, offset, limit }, results: lista.slice(offset, offset + limit).map(publico) } };
+  };
+  const obra = q.get("buildingId");
+  const daObra = (r: Registro) => !obra || String(r.buildingId) === obra;
+
+  if (caminho === "/purchase-orders") return pagina((dados.pedidos ?? []).filter((p) => daObra(p) && (!q.get("status") || p.status === q.get("status"))));
+  const doPedido = /^\/purchase-orders\/(\d+)\/items(?:\/(\d+)\/(delivery-schedules|buildings-appropriations))?$/.exec(caminho);
+  if (doPedido) {
+    const pedido = (dados.pedidos ?? []).find((p) => String(p.id) === doPedido[1]);
+    if (!pedido) return erro(404, "Pedido não encontrado");
+    const itens = pedido._itens ?? [];
+    if (!doPedido[2]) return pagina(itens.map((i) => i.item));
+    const item = itens.find((i) => String(i.item.itemNumber) === doPedido[2]);
+    return pagina((doPedido[3] === "delivery-schedules" ? item?.entregas : item?.apropriacoes) ?? []);
+  }
+
+  if (caminho.startsWith("/supply-contracts/")) {
+    const contratos = dados.contratos ?? [];
+    const noContrato = (k: ContratoFake) => (!q.get("documentId") || k.documentId === q.get("documentId")) && (!q.get("contractNumber") || k.contractNumber === q.get("contractNumber"));
+    const chave = (k: ContratoFake) => ({ documentId: k.documentId, contractNumber: k.contractNumber });
+    const medicoes = contratos.filter(noContrato).flatMap((k) => (k._medicoes ?? []).filter(daObra).map((m) => ({ ...chave(k), ...m })));
+    const daMedicao = () => medicoes.find((m) => String(m.measurementNumber) === q.get("measurementNumber"));
+    switch (caminho.slice("/supply-contracts".length)) {
+      case "/all": {
+        const ausente = falta("contractStartDate", "contractEndDate");
+        if (ausente) return erro(400, `parâmetro obrigatório ausente: ${ausente}`);
+        return pagina(contratos.filter((k) => !obra || ((k.buildings as { buildingId: number }[] | undefined) ?? []).some((b) => String(b.buildingId) === obra)));
+      }
+      case "/buildings": {
+        const ausente = falta("documentId", "contractNumber");
+        if (ausente) return erro(400, `parâmetro obrigatório ausente: ${ausente}`);
+        const unidades = contratos.filter(noContrato).flatMap((k) => k._unidades ?? []);
+        return pagina([...new Set(unidades.map((u) => u.buildingId))].map((buildingId) => ({ buildingId, constructUnits: unidades.filter((u) => u.buildingId === buildingId).map((u) => ({ id: u.id, name: u.name })) })));
+      }
+      case "/items": {
+        const ausente = falta("documentId", "contractNumber", "buildingId", "buildingUnitId");
+        if (ausente) return erro(400, `parâmetro obrigatório ausente: ${ausente}`);
+        return pagina(contratos.filter(noContrato).flatMap((k) => (k._unidades ?? []).filter((u) => daObra(u) && String(u.id) === q.get("buildingUnitId")).flatMap((u) => u.itens)));
+      }
+      case "/addenda":
+        return pagina(contratos.filter(noContrato).flatMap((k) => (k._aditivos ?? []).filter(daObra).map((a) => ({ ...chave(k), ...a }))));
+      case "/measurements/all":
+        return pagina(medicoes);
+      case "/measurements/items":
+        return pagina(daMedicao()?._itens ?? []);
+      case "/measurements/clearing": {
+        const m = daMedicao();
+        if (!m) return erro(404, "Medição não encontrada");
+        // Como o Sienge real: medição sem liberação => 422.
+        return m._titulos ? { status: 200, corpo: { bills: m._titulos.map((billId) => ({ billId })) } } : erro(422, "Medição sem liberação");
+      }
+    }
+  }
+
+  if (caminho === "/purchase-requests/all/items") return pagina((dados.solicitacoes ?? []).filter((s) => daObra(s) && (!q.get("purchaseRequestStatus") || s.purchaseRequestStatus === q.get("purchaseRequestStatus"))));
+  return erro(404, "rota desconhecida");
 }
 
 function lerCorpo(req: IncomingMessage): Promise<string> {
@@ -197,3 +288,92 @@ export const parcelaReceberFake = (installmentId: number, extra: Record<string, 
 });
 
 export const itemOrcamentoFake = (extra: Record<string, unknown>) => ({ buildingId: 101, buildingName: "Obra Demo", versionNumber: 1, ...extra });
+
+/** Pedido de um item só, 100 unidades a R$ 10, tudo por entregar. `falta` = quantas unidades ainda não chegaram. */
+export const pedidoFake = (id: number, extra: Partial<PedidoFake> & { falta?: number; item?: string } = {}): PedidoFake => {
+  const { falta = 100, item = "01.001", ...resto } = extra;
+  return {
+    id,
+    formattedPurchaseOrderId: String(id),
+    status: falta === 100 ? "PENDING" : "PARTIALLY_DELIVERED",
+    authorized: true,
+    disapproved: false,
+    deliveryLate: false,
+    consistent: "CONSISTENT",
+    supplierId: 7,
+    buildingId: 101,
+    date: "2026-03-01",
+    totalAmount: 1000,
+    modifiedAt: "2026-03-01T10:00:00",
+    _itens: [
+      {
+        item: { itemNumber: 1, resourceDescription: "Cimento CP II", quantity: 100, unitPrice: 10, netPrice: 10 },
+        entregas: [{ sheduledDate: "2026-04-10", sheduledQuantity: 100, deliveredQuantity: 100 - falta, openQuantity: falta }],
+        apropriacoes: [{ buildingId: 101, buildingUnitId: 1, costEstimationItemReference: item, percentage: 100 }],
+      },
+    ],
+    ...resto,
+  };
+};
+
+/** Contrato de R$ 5.000 na obra 101: 100 m² a R$ 50, sem nada medido. */
+export const contratoFake = (numero: string, extra: Partial<ContratoFake> & { medido?: number; item?: string } = {}): ContratoFake => {
+  const { medido = 0, item = "02.001", ...resto } = extra;
+  return {
+    documentId: "CT",
+    contractNumber: numero,
+    supplierId: 8,
+    supplierName: "Empreiteira Exemplo",
+    status: medido === 0 ? "PENDING" : "PARTIALLY_MEASURED",
+    statusApproval: "APPROVED",
+    isAuthorized: true,
+    consistent: true,
+    contractDate: "2026-02-01",
+    endDate: "2026-12-31",
+    object: "Alvenaria",
+    contractType: "CONTRACTOR",
+    totalLaborValue: 5000,
+    totalMaterialValue: 0,
+    buildings: [{ buildingId: 101 }],
+    _unidades: [
+      {
+        buildingId: 101,
+        id: 1,
+        name: "Torre A",
+        itens: [{ resourceId: null, workItemId: 55, quantity: 100, laborPrice: 50, materialPrice: 0, buildingAppropriations: [{ buildingUnitId: 1, sheetItemId: 900, wbsCode: item, percentage: 100, quantity: 100, measuredQuantity: medido }] }],
+      },
+    ],
+    ...resto,
+  };
+};
+
+export const medicaoFake = (numero: number, valor: number, extra: Record<string, unknown> = {}) => ({
+  buildingId: 101,
+  measurementNumber: numero,
+  statusApproval: "APPROVED",
+  authorized: true,
+  consistent: true,
+  finalized: true,
+  measurementDate: "2026-03-10",
+  dueDate: "2026-03-30",
+  totalLaborValue: valor,
+  totalMaterialValue: 0,
+  netValue: valor,
+  valueToRelease: 0,
+  ...extra,
+});
+
+export const solicitacaoFake = (numero: number, extra: Record<string, unknown> = {}) => ({
+  purchaseRequestId: numero,
+  itemNumber: 1,
+  buildingId: 101,
+  purchaseRequestStatus: "PENDING",
+  productDescription: "Tinta acrílica",
+  detailDescription: null,
+  quantity: 20,
+  estimatedPrice: 90.5,
+  unitySymbol: "gl",
+  authorized: true,
+  disapproved: false,
+  ...extra,
+});

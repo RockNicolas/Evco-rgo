@@ -10,11 +10,18 @@ describe("ContadorChamadas", () => {
   });
 
   it("recusa a consulta que passaria do limite do dia, somando o que já foi gasto hoje", () => {
-    const c = new ContadorChamadas(10, 8);
+    const c = new ContadorChamadas({ bulk: { limite: 10, usadasHoje: 8 } });
     c.registrar("bulk");
     c.registrar("bulk");
     expect(() => c.registrar("bulk")).toThrow(ErroLimiteDiario);
     expect(c.bulk).toBe(2); // a recusada não foi enviada nem contada
     expect(() => c.registrar("rest")).not.toThrow(); // o limite é só do BULK
+  });
+
+  it("REST e BULK têm limites próprios, e a mensagem diz qual acabou", () => {
+    const c = new ContadorChamadas({ rest: { limite: 100, usadasHoje: 99 }, bulk: { limite: 5, usadasHoje: 0 } });
+    c.registrar("rest");
+    expect(() => c.registrar("rest")).toThrow(/consultas REST atingido: 100/);
+    expect(() => c.registrar("bulk")).not.toThrow();
   });
 });

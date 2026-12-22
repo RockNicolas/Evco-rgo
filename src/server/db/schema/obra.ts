@@ -36,6 +36,8 @@ export const obra = pgTable(
     receitaContratadaCentavos: bigint("receita_contratada_centavos", { mode: "number" }),
     /** Última vez que os lançamentos desta obra foram lidos do ERP por inteiro. */
     erpLidoEm: timestamp("erp_lido_em", { withTimezone: true }),
+    /** Última vez que os pedidos e contratos foram lidos por inteiro. Nulo = o comprometido ainda não os tem. */
+    suprimentosLidoEm: timestamp("suprimentos_lido_em", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

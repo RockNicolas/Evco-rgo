@@ -65,6 +65,15 @@ describe("parcelaPagarParaLancamentos", () => {
     expect(itens.reduce((s, i) => s + i.valorCentavos, 0)).toBe(590_000 + 400_000);
   });
 
+  it("leva o código do fornecedor e o módulo que gerou o título, para casar com pedidos e contratos", () => {
+    const { itens, credorOrigem } = parcelaPagarParaLancamentos(parcelaPagar({ creditorId: 7, originId: "ac" }));
+    expect(credorOrigem).toBe("7"); // as baixas sem pagamento usam o da parcela
+    expect(itens.every((i) => i.credorOrigem === "7" && i.moduloOrigem === "AC")).toBe(true);
+    // Leitura antiga ou ERP que não informa: fica sem, em vez de um código vazio que casaria com outro vazio.
+    expect(parcelaPagarParaLancamentos(parcelaPagar({ creditorId: " ", originId: "" })).itens[0]).toMatchObject({ credorOrigem: null, moduloOrigem: null });
+    expect(parcelaPagarParaLancamentos(parcelaPagar()).itens[0]).toMatchObject({ credorOrigem: null, moduloOrigem: null });
+  });
+
   it("usa o valor bruto quando configurado", () => {
     const { itens } = parcelaPagarParaLancamentos(parcelaPagar(), { valorPagamento: "bruto" });
     const realizado = itens.filter((i) => i.situacao === "realizado").reduce((s, i) => s + i.valorCentavos, 0);
