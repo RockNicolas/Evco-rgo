@@ -31,6 +31,33 @@ test.describe("autenticação", () => {
     await expect(page.getByText("Informe um e-mail válido")).toBeVisible();
   });
 
+  test("a senha pode ser conferida antes de entrar", async ({ page }) => {
+    await page.goto("/login");
+    const senha = page.getByLabel("Senha");
+    await senha.fill("Minha-Senha-1");
+    await expect(senha).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Mostrar senha" }).click();
+    await expect(senha).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: "Ocultar senha" }).click();
+    await expect(senha).toHaveAttribute("type", "password");
+    await expect(senha).toHaveValue("Minha-Senha-1");
+  });
+
+  test("sem internet, avisa e deixa tentar de novo, com a senha escondida", async ({ page }) => {
+    await page.route("**/api/auth/sign-in/email", (rota) => rota.abort("internetdisconnected"));
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill(E2E.admin.email);
+    await page.getByLabel("Senha").fill(E2E.senha);
+    await page.getByRole("button", { name: "Mostrar senha" }).click();
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Sem conexão com o EVCO" })).toBeVisible();
+    await expect(page.getByLabel("Senha")).toHaveAttribute("type", "password");
+
+    await page.unroute("**/api/auth/sign-in/email");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/dashboard/);
+  });
+
   test("administrador entra, vê o painel e sai", async ({ page }) => {
     await entrar(page, E2E.admin.email);
     await expect(page).toHaveURL(/\/dashboard/);
