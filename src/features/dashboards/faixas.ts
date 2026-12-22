@@ -15,6 +15,9 @@ export const FAIXAS_VENCIMENTO = [
 
 export type FaixaId = (typeof FAIXAS_VENCIMENTO)[number]["id"];
 
+/** Texto sob a coluna do gráfico por prazo: "Até 30", "31 a 45", "Mais de 120". O gráfico já diz que são dias. */
+export const rotuloDaColuna = (f: { faixa: FaixaId; rotulo: string }): string => (f.faixa === "ate30" ? "Até 30" : f.faixa === "mais120" ? "Mais de 120" : f.rotulo.replace(" dias", ""));
+
 /** Em qual faixa cai um vencimento a `dias` de hoje (negativo = já venceu; 0 = vence hoje). */
 export function faixaDe(dias: number): FaixaId {
   return FAIXAS_VENCIMENTO.find((f) => dias <= f.limite)?.id ?? "mais120";

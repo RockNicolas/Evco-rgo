@@ -29,6 +29,7 @@ import { hojeEmSaoPaulo } from "../src/features/dashboards/periodo";
 import { marcarLeitura, recalcularCompromissos } from "../src/features/suprimentos/recalcular";
 import { type LancamentoSeed, EMPRESAS, ETAPAS, OBRA_DO_ERP, SUBETAPAS, gerarObra, obrasEm, reais, somaMeses } from "./seed-data";
 import { gerarObraErp } from "./seed-erp";
+import { fecharMesesDemo } from "./seed-rgo";
 
 /**
  * Dados fictícios para ver o sistema funcionando.
@@ -253,6 +254,9 @@ async function criar() {
     liberadas.map(([codigo, empresaId]) => ({ usuarioId: usuarioId["cliente@rgo.demo"]!, obraId: obraIdPorCodigo.get(codigo)!, empresaId })),
   );
 
+  // 5) Meses fechados do RGO: o último que terminou fica aberto, para experimentar o botão Fechar mês
+  const fechados = await fecharMesesDemo([...obraIdPorCodigo.values()], "Administrador Demo", hoje);
+
   await db.insert(auditoria).values({
     acao: "criar",
     entidade: "seed",
@@ -260,7 +264,7 @@ async function criar() {
     usuarioNome: "Sistema",
   });
 
-  console.log(`\nPronto: ${EMPRESAS.length} empresas, ${obras.length} obras, ${totalLancamentos} lançamentos.`);
+  console.log(`\nPronto: ${EMPRESAS.length} empresas, ${obras.length} obras, ${totalLancamentos} lançamentos, ${fechados} meses fechados no RGO.`);
   console.log("\nLogins de demonstração (senha de todos: " + SENHA_DEMO + "):");
   console.log("  admin@rgo.demo       Administrador (vê tudo)");
   console.log("  aurora@rgo.demo      Empresa: Construtora Aurora");

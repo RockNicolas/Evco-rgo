@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { type Soma, comprometido, saldo } from "@/features/resultado/calculos";
+import { type LinhaEtapa, type Soma, comprometido, saldo } from "@/features/resultado/calculos";
 import { oQueEhComprometido } from "@/features/resultado/lido";
 import type { OrcamentoExportado } from "@/features/resultado/orcamento";
 import { CUSTO_NATUREZA_LABEL } from "@/lib/domain";
@@ -14,7 +14,7 @@ const VALORES: ColunaPlanilha[] = [
   { titulo: "Pedidos e contratos", chave: "pedidos", largura: 18, formato: FMT.dinheiro },
   { titulo: "Comprometido", chave: "comprometido", largura: 18, formato: FMT.dinheiro },
   { titulo: "Saldo", chave: "saldo", largura: 18, formato: FMT.dinheiro },
-  { titulo: "% comprometido", chave: "pct", largura: 14, formato: FMT.percentual },
+  { titulo: "% comprometido", chave: "pct", largura: 17, formato: FMT.percentual },
 ];
 
 /** Sem nenhum orçado, o saldo fica em branco: não há com o que comparar. */
@@ -36,6 +36,13 @@ function totais(ws: ExcelJS.Worksheet, linhas: number, total: Soma, chave: strin
   linhaDeTotais(ws, 2, linhas + 1, somas, { chave, texto: "Total" }).getCell("pct").value = v.pct;
 }
 
+/** A aba com o orçado, o pago e o assumido de cada etapa: a mesma no Orçamento e no RGO do mês. */
+export function abaPorEtapa(wb: ExcelJS.Workbook, etapas: readonly LinhaEtapa[], total: Soma) {
+  const ws = abaTabela(wb, "Por etapa", [{ titulo: "Custo", chave: "natureza", largura: 16 }, { titulo: "Código", chave: "codigo", largura: 12 }, { titulo: "Etapa", chave: "etapa", largura: 38 }, ...VALORES]);
+  for (const e of etapas) ws.addRow({ natureza: CUSTO_NATUREZA_LABEL[e.natureza], codigo: e.codigo, etapa: e.nome, ...valores(e, total) });
+  totais(ws, etapas.length, total, "etapa");
+}
+
 /** O orçamento da obra em duas tabelas: por etapa e por item, cada uma com o que foi pago e assumido. */
 export async function gerarOrcamentoXlsx(d: OrcamentoExportado, meta: MetaRelatorio): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
@@ -43,9 +50,7 @@ export async function gerarOrcamentoXlsx(d: OrcamentoExportado, meta: MetaRelato
   wb.created = meta.geradoEm;
   wb.title = meta.titulo;
 
-  const etapas = abaTabela(wb, "Por etapa", [{ titulo: "Custo", chave: "natureza", largura: 16 }, { titulo: "Código", chave: "codigo", largura: 12 }, { titulo: "Etapa", chave: "etapa", largura: 38 }, ...VALORES]);
-  for (const e of d.etapas) etapas.addRow({ natureza: CUSTO_NATUREZA_LABEL[e.natureza], codigo: e.codigo, etapa: e.nome, ...valores(e, d.total) });
-  totais(etapas, d.etapas.length, d.total, "etapa");
+  abaPorEtapa(wb, d.etapas, d.total);
 
   const nomeDaEtapa = new Map(d.etapas.map((e) => [e.etapaId, e]));
   const ordem = new Map(d.etapas.map((e, i) => [`${e.natureza}:${e.etapaId}`, i]));

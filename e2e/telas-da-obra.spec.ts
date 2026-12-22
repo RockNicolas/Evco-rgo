@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { entrar } from "./helpers";
+import { baixar, entrar } from "./helpers";
 import { E2E } from "./users";
 
 const { painel, compras } = E2E;
@@ -7,15 +7,6 @@ const { painel, compras } = E2E;
 /** Um número da faixa do alto da tela, pelo rótulo. */
 const numero = (page: Page, rotulo: string) => page.locator("dl[aria-label] > div", { has: page.locator("dt", { hasText: new RegExp(`^${rotulo}$`) }) });
 const bloco = (page: Page, titulo: string) => page.locator("section", { has: page.getByRole("heading", { name: titulo }) });
-
-/** Baixa o arquivo do link com a sessão da página e confere que veio mesmo uma planilha ou um PDF. */
-async function baixar(page: Page, formato: "Excel" | "PDF") {
-  const href = await page.getByRole("group", { name: "Exportar" }).getByRole("link", { name: formato }).getAttribute("href");
-  const r = await page.request.get(href!);
-  expect(r.status(), href!).toBe(200);
-  expect(r.headers()["content-type"]).toContain(formato === "PDF" ? "application/pdf" : "spreadsheetml");
-  expect((await r.body()).subarray(0, 4).toString("latin1")).toBe(formato === "PDF" ? "%PDF" : "PK\u0003\u0004");
-}
 
 test.describe("do painel geral ao documento", () => {
   test("os mesmos números em todas as telas: painel geral, painel da obra e orçamento", async ({ page }) => {
@@ -129,7 +120,7 @@ test.describe("do painel geral ao documento", () => {
     await entrar(page, E2E.clienteUser.email);
     await bloco(page, "Resultado por obra").getByRole("link", { name: E2E.obras.a1.nome }).click();
     await expect(page.getByRole("heading", { name: "Painel da obra" })).toBeVisible();
-    for (const [link, rota] of [["Suprimentos", "suprimentos"], ["Contas a pagar", "contas-a-pagar"], ["Contas pagas", "contas-pagas"], ["Orçamento", "orcamento"]] as const) {
+    for (const [link, rota] of [["RGO mensal", "rgo-mensal"], ["Suprimentos", "suprimentos"], ["Contas a pagar", "contas-a-pagar"], ["Contas pagas", "contas-pagas"], ["Orçamento", "orcamento"]] as const) {
       await page.locator("[data-slot=sidebar]").getByRole("link", { name: link }).click();
       await expect(page).toHaveURL(new RegExp(`/${rota}\\?obra=[0-9a-f-]{36}$`));
       await expect(page.getByRole("heading", { name: link, exact: true })).toBeVisible();
@@ -138,8 +129,8 @@ test.describe("do painel geral ao documento", () => {
 });
 
 test.describe("quem pode ver o quê", () => {
-  const TELAS = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas"];
-  const ARQUIVOS = ["/api/exportacoes/painel?formato=pdf", "/api/exportacoes/orcamento", "/api/exportacoes/contas-a-pagar?formato=pdf", "/api/exportacoes/contas-pagas?formato=xlsx"];
+  const TELAS = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/rgo-mensal", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas"];
+  const ARQUIVOS = ["/api/exportacoes/painel?formato=pdf", "/api/exportacoes/orcamento", "/api/exportacoes/rgo-mensal?formato=pdf", "/api/exportacoes/contas-a-pagar?formato=pdf", "/api/exportacoes/contas-pagas?formato=xlsx"];
 
   test("sem login, nenhuma tela abre e nenhum relatório sai", async ({ page, request }) => {
     for (const rota of TELAS) {
@@ -160,14 +151,16 @@ test.describe("quem pode ver o quê", () => {
     for (const quem of [E2E.empresaUser, E2E.clienteUser]) {
       await page.context().clearCookies();
       await entrar(page, quem.email);
-      for (const rota of ["/painel-da-obra", "/orcamento", "/suprimentos"]) {
+      for (const rota of ["/painel-da-obra", "/rgo-mensal", "/orcamento", "/suprimentos"]) {
         await page.goto(`${rota}?obra=${alheia}`);
         await expect(page.getByText("Obra não encontrada"), rota).toBeVisible();
       }
       await page.goto(`/contas-a-pagar?obra=${alheia}&prazo=todas`);
       await expect(page.getByText("Nenhuma conta em aberto com esses filtros.")).toBeVisible();
       await expect(page.getByText(E2E.obras.b1.nome)).toHaveCount(0);
-      expect((await page.request.get(`/api/exportacoes/orcamento?obra=${alheia}`)).status()).toBe(404);
+      for (const arquivo of ["orcamento?", "rgo-mensal?formato=pdf&mes=2026-01&"]) {
+        expect((await page.request.get(`/api/exportacoes/${arquivo}obra=${alheia}`)).status(), arquivo).toBe(404);
+      }
     }
   });
 

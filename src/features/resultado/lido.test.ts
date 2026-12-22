@@ -8,6 +8,8 @@ it("diz quando o ERP foi lido, no horário de Brasília", () => {
   expect(textoDaLeitura(new Date("2026-12-21T01:30:00Z"), agora)).toBe("Sienge lido ontem, 22h30");
   expect(textoDaLeitura(new Date("2026-12-01T13:05:00Z"), agora)).toBe("Sienge lido em 01/12/2026, 10h05");
   expect(textoDaLeitura(null, agora)).toBeNull();
+  // Num arquivo, "hoje" deixa de ser verdade no dia seguinte.
+  expect(textoDaLeitura(new Date(), null)).toMatch(/^Sienge lido em \d{2}\/\d{2}\/\d{4}, /);
 });
 
 it("explica o comprometido e avisa quando falta a parte dos pedidos e contratos", () => {

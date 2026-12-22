@@ -116,7 +116,8 @@ export function comBase(ctx: Escopo, r: Pick<Recorte, "empresaId" | "obraId">): 
       select l.empresa_id, l.obra_id, l.situacao, l.classe, l.is_previsao, l.movimenta_caixa,
         coalesce(l.integracao_id || ':' || l.titulo || '/' || l.parcela, l.id::text) as documento_chave,
         l.titulo, l.parcela, l.documento, l.contraparte, l.descricao,
-        l.data_vencimento as vencimento, coalesce(l.data_liquidacao, l.data_competencia) as pago_em,
+        l.data_vencimento as vencimento, coalesce(l.data_liquidacao, l.data_competencia) as pago_em, l.data_competencia as competencia,
+        l.modulo_origem as modulo, c.grupo,
         coalesce(a.unidade_codigo, '') as unidade_codigo, a.unidade_nome,
         case
           when a.item_codigo <> '' then 'i:' || a.unidade_codigo || ':' || coalesce(io.edt, ${edtSql(sql`a.item_codigo`)})
@@ -148,7 +149,7 @@ export function comBase(ctx: Escopo, r: Pick<Recorte, "empresaId" | "obraId">): 
       select distinct on (obra_id, unidade_codigo) obra_id, unidade_codigo, unidade_nome from itens where unidade_nome is not null order by obra_id, unidade_codigo
     ),
     compra as (
-      select k.id as compromisso_id, k.obra_id, k.tipo, k.numero, k.fornecedor, k.descricao, k.prazo,
+      select k.id as compromisso_id, k.obra_id, k.tipo, k.numero, k.fornecedor, k.descricao, k.data, k.prazo,
         a.unidade_codigo, coalesce(a.unidade_nome, un.unidade_nome) as unidade_nome,
         case when a.item_codigo <> '' then 'i:' || a.unidade_codigo || ':' || coalesce(io.edt, ${edtSql(sql`a.item_codigo`)}) else 'p:' || a.unidade_codigo end as linha,
         case when a.item_codigo <> '' then coalesce(io.codigo, ic.codigo, a.item_codigo) end as linha_codigo,

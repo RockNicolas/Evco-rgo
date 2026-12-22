@@ -12,6 +12,9 @@ export const FMT = {
 
 const COR_CABECALHO = "FF1F2937";
 
+/** Na impressora: A4 deitado, com todas as colunas na mesma página. */
+export const IMPRESSAO: Partial<ExcelJS.PageSetup> = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+
 export const reais = (centavos: number): number => centavos / 100;
 export const fracao = (bps: number | null): number | null => (bps === null ? null : bps / 10_000);
 
@@ -23,25 +26,29 @@ export function dataExcel(iso: string | null): Date | null {
 
 export type ColunaPlanilha = { titulo: string; chave: string; largura: number; formato?: string; alinhar?: "left" | "right" | "center" };
 
+/** Cabeçalho escuro com letras brancas, igual em todas as planilhas. */
+export function pintarCabecalho(linha: ExcelJS.Row) {
+  linha.height = 22;
+  linha.eachCell((cell) => {
+    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COR_CABECALHO } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  });
+}
+
 /**
  * Cria uma aba "tabela": cabeçalho escuro, linha congelada, filtro automático e larguras.
  * Retorna a aba para o chamador acrescentar linhas e totais.
  */
 export function abaTabela(wb: ExcelJS.Workbook, nome: string, colunas: ColunaPlanilha[]): ExcelJS.Worksheet {
-  const ws = wb.addWorksheet(nome, { views: [{ state: "frozen", ySplit: 1 }] });
+  const ws = wb.addWorksheet(nome, { views: [{ state: "frozen", ySplit: 1 }], pageSetup: IMPRESSAO });
   ws.columns = colunas.map((c) => ({
     header: c.titulo,
     key: c.chave,
     width: c.largura,
     style: { ...(c.formato ? { numFmt: c.formato } : {}), ...(c.alinhar ? { alignment: { horizontal: c.alinhar } } : {}) },
   }));
-  const cab = ws.getRow(1);
-  cab.height = 22;
-  cab.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: COR_CABECALHO } };
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-  });
+  pintarCabecalho(ws.getRow(1));
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: colunas.length } };
   return ws;
 }

@@ -116,7 +116,7 @@ export type SyncStatus = (typeof SYNC_STATUS)[number];
 export const IMPORTACAO_STATUS = ["previa", "processando", "concluida", "concluida_com_erros", "falhou"] as const;
 export type ImportacaoStatus = (typeof IMPORTACAO_STATUS)[number];
 
-export const AUDITORIA_ACOES = ["criar", "editar", "excluir", "importar", "sincronizar", "exportar"] as const;
+export const AUDITORIA_ACOES = ["criar", "editar", "excluir", "importar", "sincronizar", "exportar", "fechar", "reabrir"] as const;
 export type AuditoriaAcao = (typeof AUDITORIA_ACOES)[number];
 
 export const UFS = [

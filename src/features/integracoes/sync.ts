@@ -5,6 +5,7 @@ import type { SyncStatus } from "@/lib/domain";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
 import { integracao, integracaoObra, obra, sincronizacao } from "@/server/db/schema";
+import { EXECUCAO_PRESA_MINUTOS } from "./andamento";
 import { type ConfigIntegracao, lerConfig } from "./config";
 import { descriptografar } from "./crypto";
 import { ContadorChamadas, type CotaDiaria } from "./erp/contador";
@@ -33,9 +34,6 @@ export type AmbienteSync = {
 };
 
 export type ResultadoSync = { executada: false; motivo: string } | ({ executada: true; status: SyncStatus } & Contagem);
-
-/** Execução "presa" (processo caiu): depois disso outra tentativa pode reassumir. */
-const EXECUCAO_PRESA_MINUTOS = 30;
 
 /**
  * Executa UMA sincronização (linha já criada em `sincronizacao`, status "enfileirada").

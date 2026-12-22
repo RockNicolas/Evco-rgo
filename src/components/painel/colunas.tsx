@@ -21,14 +21,17 @@ export type Coluna = {
 
 const semMoeda = (centavos: number) => formatBRLCurto(centavos).replace(/R\$\s/, "");
 
-/** Colunas empilhadas com o total escrito em cima. Com `href`, cada coluna é um atalho para a lista dela. */
-export function Colunas({ colunas, rotulo, altura = 140 }: { colunas: Coluna[]; rotulo: string; altura?: number }) {
+/**
+ * Colunas empilhadas com o total escrito em cima. Com `href`, cada coluna é um atalho para a lista dela.
+ * `estreita` = em meia tela: as colunas se apertam e o texto delas quebra em duas linhas.
+ */
+export function Colunas({ colunas, rotulo, altura = 140, estreita }: { colunas: Coluna[]; rotulo: string; altura?: number; estreita?: boolean }) {
   const total = (c: Coluna) => c.partes.reduce((s, p) => s + p.valor, 0);
   const maior = Math.max(1, ...colunas.map((c) => c.partes.reduce((s, p) => s + Math.max(0, p.valor), 0)));
 
   return (
     <div className="-mx-4 overflow-x-auto px-4">
-      <ul aria-label={rotulo} className="flex min-w-fit items-end">
+      <ul aria-label={rotulo} className={cn("flex min-w-fit", estreita ? "items-start" : "items-end")}>
         {colunas.map((c) => {
           const nome = c.nome ?? c.rotulo;
           const visiveis = c.partes.filter((p) => p.valor !== 0);
@@ -45,14 +48,14 @@ export function Colunas({ colunas, rotulo, altura = 140 }: { colunas: Coluna[]; 
                   ))}
                 </span>
               </span>
-              <span aria-hidden className={cn("w-full border-t-2 border-foreground/70 pt-1.5 text-center text-xs whitespace-nowrap", c.ativa ? "font-semibold" : "text-muted-foreground")}>
+              <span aria-hidden className={cn("w-full border-t-2 border-foreground/70 pt-1.5 text-center text-xs", !estreita && "whitespace-nowrap", c.ativa ? "font-semibold" : "text-muted-foreground")}>
                 {c.rotulo}
               </span>
             </>
           );
           const classe = "flex w-full flex-col items-center rounded-t-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
           return (
-            <li key={c.chave} className="min-w-14 flex-1">
+            <li key={c.chave} className={cn("flex-1", estreita ? "min-w-10" : "min-w-14")}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   {c.href ? (

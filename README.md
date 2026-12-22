@@ -38,7 +38,7 @@ Perfis: **Administrador** (tudo), **Empresa** (leitura das próprias obras) e **
 ### Dados de demonstração (opcional)
 
 ```bash
-pnpm db:seed             # 3 empresas, 8 obras, ~1.580 lançamentos, orçamento, avanço físico, pedidos e contratos
+pnpm db:seed             # 3 empresas, 8 obras, ~1.580 lançamentos, orçamento, avanço físico, pedidos, contratos e meses fechados
 pnpm db:seed --limpar    # remove os dados de demonstração
 ```
 
@@ -88,11 +88,14 @@ O sistema mostra uma **prévia** e os **erros por linha** (aba, linha, coluna, v
 
 ## Telas
 
-Todos os perfis só leem, e cada um vê apenas as próprias obras. Os filtros ficam na URL, então o link é compartilhável.
+Todos os perfis só leem, e cada um vê apenas as próprias obras. A exceção é o RGO mensal, em que o administrador fecha o mês. Os filtros
+ficam na URL, então o link é compartilhável.
 
 - **Painel geral**: orçado, comprometido, pago e resultado previsto de cada obra e do conjunto, com as obras que precisam de atenção.
 - **Painel da obra**: o resultado de uma obra em quatro perguntas. Quanto custa (direto, indireto e despesas), em que ponto está
   (previsto × executado × pago), quanto já foi assumido em cada etapa e se o dinheiro dá para os próximos 120 dias.
+- **RGO mensal**: como a obra fechou cada mês, comparado com o anterior. Executado, orçado, comprometido, contas pagas e a pagar, recebido, saldo em
+  caixa, custo por tipo de insumo, etapas acima do orçado e o comentário da obra.
 - **Orçamento**: da etapa ao item, por unidade construtiva, com o percentual de cada um e os documentos que formaram o valor.
 - **Suprimentos**: solicitações, pedidos de compra e contratos em aberto. Quanto falta entregar ou medir, em que item do orçamento, e quanto
   disso entra no comprometido.
@@ -115,12 +118,16 @@ Como os números são calculados:
 - Nos **totais de várias obras**, o percentual do orçado conta só as que têm orçamento, e o resultado só as que têm orçamento (ou já terminaram) e receita.
   A tela diz quantas ficaram de fora.
 - **Direto, indireto ou despesa** vem da etapa; o gasto sem etapa usa o tipo da categoria. Os dois são ajustados nos cadastros.
+- **RGO mensal**: enquanto o mês está aberto, os números mudam conforme os dados chegam. No botão **Fechar mês**, o EVCO guarda os números daquele
+  dia, e o mês fechado não muda mais: a nota atrasada entra no mês seguinte. Os meses se fecham em ordem, depois que terminam, e só o último
+  fechado pode ser reaberto. O que mudou no mês só aparece por inteiro quando o anterior também foi fechado no EVCO.
 - A **Análise por período** olha a competência e mostra o **pago e a pagar**, não o comprometido: pedidos e contratos ainda não têm mês, e as
   contas de meses seguintes ficam de fora.
 
 ## Exportação (Excel e PDF)
 
 - **Contas a pagar** e **Contas pagas**: Excel (até 20.000 contas) e PDF (até 500).
+- **RGO mensal**: Excel e PDF de um mês, aberto ou fechado.
 - **Orçamento**: Excel com todas as etapas e todos os itens da obra.
 - **Análise por período**: Excel e PDF.
 - **Obras → uma obra → Lançamentos**: Excel (até 50.000 linhas).

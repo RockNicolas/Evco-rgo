@@ -9,6 +9,7 @@ import { FiltrosContas } from "@/features/contas/components/filtros-contas";
 import { TabelaContas, quantasContas } from "@/features/contas/components/tabela-contas";
 import { PRAZOS, PRAZO_PADRAO, PRAZO_ROTULO, filtrosAPagarSchema } from "@/features/contas/filtros";
 import { LIMITES_CONTAS, TAMANHO_PAGINA, carregarContasAPagar } from "@/features/contas/queries";
+import { rotuloDaColuna } from "@/features/dashboards/faixas";
 import { hojeEmSaoPaulo } from "@/features/dashboards/periodo";
 import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoes";
 import { formatBRL, formatBRLCurto } from "@/lib/money";
@@ -57,7 +58,7 @@ export default async function ContasAPagarPage({ searchParams }: PageProps<"/con
           rotulo="Contas em aberto por prazo"
           colunas={d.prazos.faixas.map((x) => ({
             chave: x.faixa,
-            rotulo: x.faixa === "ate30" ? "Até 30" : x.faixa === "mais120" ? "Mais de 120" : x.rotulo.replace(" dias", ""),
+            rotulo: rotuloDaColuna(x),
             nome: x.rotulo,
             alerta: x.faixa === "vencidas",
             partes: [

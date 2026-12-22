@@ -25,7 +25,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - **Só Next.js 16** (App Router + Server Actions). Nada de SPA Vite.
 - Perfis: **Administrador** (global; único que cria/edita/importa/sincroniza), **Empresa** (somente leitura, só as próprias obras), **Cliente contratado** (somente leitura, só obras vinculadas; pode ter vínculo com mais de uma empresa).
 - Empresa = `organization` do Better Auth (com campos extras).
-- Ordem do que falta: Planejamento, Caixa e Conferência → RGO mensal (fechamento congelado) → A realizar. O desenho das telas está em `docs/`.
+- Ordem do que falta: Planejamento, Caixa e Conferência → A realizar. O desenho das telas está em `docs/`.
 - Trabalho em fases; ao fim de cada uma: `pnpm check` (+ e2e quando houver UI), commit em `develop` e resumo. O usuário autorizou seguir para as fases seguintes sem aguardar aprovação a cada uma (só parar se houver bloqueio real); o merge `develop` → `main` continua dependendo dele.
 
 ## Git e ambientes
@@ -72,7 +72,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - Toda escrita chama `registrarAuditoria(tx, ctx, ...)` (campos sensíveis são omitidos). Auditoria é append-only.
 - Edição/exclusão de lançamento e orçamento só para `origem = manual`; os de planilha/ERP são mantidos pela importação/sincronização.
 - Listas grandes: paginação no servidor com filtros na URL (GET, validados por Zod, valores inválidos descartados). Listas pequenas: `DataTable` (TanStack Table v8) no navegador.
-- Dados de demonstração: `scripts/seed-data.ts` (puro e determinístico, testado) + `scripts/seed-erp.ts` (a obra AUR-001 imita uma lida do Sienge: unidades, itens, apropriação, baixas, pedidos, contratos e medições; o teste garante que pago + a pagar + pedidos e contratos fecha no contratado, sem sobra nem repetição) + `scripts/seed.ts`.
+- Dados de demonstração: `scripts/seed-data.ts` (puro e determinístico, testado) + `scripts/seed-erp.ts` (a obra AUR-001 imita uma lida do Sienge: unidades, itens, apropriação, baixas, pedidos, contratos e medições; o teste garante que pago + a pagar + pedidos e contratos fecha no contratado, sem sobra nem repetição) + `scripts/seed-rgo.ts` (fecha os meses passados e deixa aberto o último que terminou) + `scripts/seed.ts`.
 
 **Importação de planilhas (Fase 4)**
 - `src/features/importacoes/`: `modelo.ts` é a ÚNICA fonte das colunas (gera o modelo .xlsx/.csv, o leitor e as instruções). Pipeline: `ler-arquivo.ts` (xlsx via SheetJS 0.20 do CDN oficial — o pacote `xlsx` do npm está abandonado e vulnerável; exige assinatura ZIP; csv próprio em `csv.ts`) → `linhas.ts` (Zod por linha) → `montar-previa.ts` (puro: resolve obra/categoria/etapa e calcula a chave de idempotência) → `service.ts` (prévia guardada em `importacao.payload`; confirmação em UMA transação com `INSERT ... ON CONFLICT DO UPDATE ... WHERE ... IS DISTINCT FROM`, que devolve inseridos/atualizados/sem mudança).
@@ -113,6 +113,14 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - O que não dá para avaliar não vira número nem alerta: sem orçamento (`custo: null`), sem medição ou sem nenhuma receita lançada (`caixa: null`), a tela diz o que falta em vez de mostrar zero, acusar estouro ou inventar lucro. Nos totais de várias obras, comparar com o orçado só por `somarComOrcado` e somar resultados só por `somarResultados`: a obra incompleta fica de fora e a tela conta quantas são.
 - Componentes das telas em `src/components/painel/` (`Bloco`, `Numeros`, `Colunas`, filtros) e `src/components/barra-da-tela.tsx`. Cor tem significado fixo e sai de um mapa só (`FUNDO` e `Marca` em `bloco.tsx`): `--pago`, `--a-pagar`, `--previsao`, `--pedidos`, `--a-comprometer`, `--entra`, `--entra-previsao` e `--alerta` (`globals.css`, claro e escuro). Laranja só para alerta. Os PDFs usam a mesma paleta (`COR` em `pdf-componentes.tsx`).
 
+**RGO mensal (o fechamento do mês; tela `/rgo-mensal`)**
+- O mês está **aberto** ou **fechado**. Nunca escrever "congelado": quem lê entende que o mês fica escondido.
+- `src/features/rgo/`: `foto.ts` (Zod de tudo o que o mês mostra), `calculos.ts` (puro: da leitura à foto, da foto aos quadros), `meses.ts` (puro: a ordem dos meses), `queries.ts` (`carregarRgo`, a leitura única da tela, do Excel e do PDF), `service.ts` (fechar, reabrir e comentar) e `textos.ts` (frases e números iguais na tela e no PDF).
+- `rgo_mensal` tem uma linha por mês FECHADO, com a foto inteira em JSON. O `rgo_app` só pode alterar o comentário: mudar os números exige reabrir, que apaga a linha e deixa a foto na auditoria. Mudar o formato ou o sentido de um campo da foto pede uma `versao` nova, sem deixar de ler a antiga.
+- Os meses se fecham em ordem, sem pular e só depois que terminam, e só o último fechado reabre, porque cada RGO se compara com o anterior. O primeiro a fechar é o último mês que terminou: de antes disso o EVCO só sabe o que tem data.
+- Mês em andamento = os mesmos números do Painel da obra. Mês terminado e ainda aberto = o que tem data até o último dia dele: pago depois ainda estava a pagar; nota de compra ou medição de depois (`AC`, `ME`) ainda era pedido ou contrato; o resto que chegou depois fica fora e a tela diz quanto (`depois`). Previsão e orçado não têm essa data e valem como estão.
+- Mês anterior sem foto: comprometido, orçado, a pagar e pedidos ficam sem comparação, em vez de uma diferença inventada.
+
 **Análise por período (Fase 6; tela `/dashboard/periodo`)**
 - `src/features/dashboards/`: `filtros.ts` (Zod da URL; valor inválido é descartado; padrão = 12 meses até o mês de hoje, máximo 60), `periodo.ts` (meses/datas como texto, "hoje" em Brasília), `calculos.ts` e `faixas.ts` (puros e testados: razões em bps, top+"Demais", faixas de vencimento), `queries.ts` (`carregarDashboard`: tudo numa só transação `withScope`, consultas sequenciais).
 - Definições (também em `calculos.ts`): só `classe = operacional` entra em custo/receita/margem; incorrido = custo pago; **pago e a pagar** (nunca chamar de comprometido: pedidos e contratos não têm competência e não cabem num período); orçado = orçamento `vigente`; desvio = pago e a pagar − orçado. Período (`de`–`ate`, por competência) vale para KPIs, evolução e distribuições; orçado × pago e a pagar, grupos e avanço são acumulados até o fim de `ate`; vencimentos ignoram o período. Isso é dito na tela: manter coerente ao mudar.
@@ -121,9 +129,10 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 - `compararAvanco` usa como linha de base a MENOR versão planejada (planilha = 0, Sienge = 1).
 
 **Exportação (Fase 7)**
-- `src/features/exportacoes/`: `*-xlsx.ts` (ExcelJS), `*-pdf.tsx` (`@react-pdf/renderer`) e `meta.ts` (título, filtros por nome, nome do arquivo). Os arquivos usam os MESMOS dados da tela (`carregarDashboard`, `listarLancamentosParaExportar`, `montarRelatorioDeContas`, `orcamentoParaExportar`), nunca uma consulta própria.
-- Download por Route Handler (`/api/exportacoes/{painel,contas-a-pagar,contas-pagas}?formato=xlsx|pdf`, `/api/exportacoes/{orcamento,lancamentos}?obra=...`); cada um confere a sessão e `can(ctx, "exportar", "relatorio")`. Limites por arquivo: 50.000 lançamentos, 20.000 contas em Excel e 500 em PDF (acima disso o botão avisa e a rota responde 413 pedindo para refinar os filtros).
+- `src/features/exportacoes/`: `*-xlsx.ts` (ExcelJS), `*-pdf.tsx` (`@react-pdf/renderer`) e `meta.ts` (título, filtros por nome, nome do arquivo). Os arquivos usam os MESMOS dados da tela (`carregarDashboard`, `listarLancamentosParaExportar`, `montarRelatorioDeContas`, `orcamentoParaExportar`, `carregarRgo`), nunca uma consulta própria.
+- Download por Route Handler (`/api/exportacoes/{painel,contas-a-pagar,contas-pagas}?formato=xlsx|pdf`, `/api/exportacoes/{orcamento,lancamentos}?obra=...`, `/api/exportacoes/rgo-mensal?formato=xlsx|pdf&obra=...&mes=AAAA-MM`); cada um confere a sessão e `can(ctx, "exportar", "relatorio")`. Limites por arquivo: 50.000 lançamentos, 20.000 contas em Excel e 500 em PDF (acima disso o botão avisa e a rota responde 413 pedindo para refinar os filtros).
 - Toda exportação é auditada ANTES de entregar o arquivo (`registrarExportacao`): se o registro falhar, o arquivo não sai. Empresa e cliente só podem inserir em `auditoria` o evento `exportar` (política em `drizzle/0007_auditoria_exportacao.sql`).
+- PDF: texto escrito por pessoas passa por `texto()` (a Helvetica troca o símbolo que não conhece por outra letra), e `lineHeight` só vale junto do `fontSize` no mesmo estilo.
 
 **Validação e erros**
 - Toda entrada externa (formulário, planilha, webhook, ERP) passa por Zod antes de tocar o banco.

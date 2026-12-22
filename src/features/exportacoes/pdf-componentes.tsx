@@ -21,8 +21,10 @@ export const COR = {
   pago: "#0a3440",
   aPagar: "#0083a3",
   previsao: "#84bdcd",
+  pedidos: "#583797",
   entra: "#7d9b1e",
   entraPrevisao: "#c3d38c",
+  alerta: "#ad3b0f",
 };
 
 export const s = StyleSheet.create({
@@ -44,8 +46,18 @@ export const s = StyleSheet.create({
   coluna: { flexGrow: 1, flexBasis: 0 },
 });
 
-/** Intl usa espaço não separável em "R$ 1,00"; no PDF vira espaço comum. */
-export const texto = (t: string): string => t.replace(/ /g, " ");
+/** Símbolos que a fonte não tem e que fazem falta na frase. */
+const EQUIVALE: Record<string, string> = { "→": "->", "≥": ">=", "≤": "<=", "−": "-" };
+
+/**
+ * O texto como a Helvetica do PDF sabe escrever. O Intl usa espaço não separável em "R$ 1,00", e um símbolo fora da
+ * codificação sairia como outra letra: vira o equivalente ou some.
+ */
+export const texto = (t: string): string =>
+  t
+    .normalize("NFC")
+    .replace(/[\u00a0\u202f]/g, " ")
+    .replace(/[^\n -~¡-ÿ€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu, (c) => EQUIVALE[c] ?? "");
 
 /** Em todas as páginas: de que relatório é, quem gerou, quando e a numeração. */
 export function Rodape({ meta }: { meta: MetaRelatorio }) {
@@ -72,7 +84,7 @@ export function Tabela({
 }: {
   colunas: Col[];
   linhas: (string | ReactNode)[][];
-  total?: string[];
+  total?: (string | ReactNode)[];
   vazio?: string;
   /** Linhas mais baixas, para tabelas que precisam caber numa página com outros blocos. */
   compacta?: boolean;

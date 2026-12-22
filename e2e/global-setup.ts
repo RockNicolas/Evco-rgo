@@ -4,9 +4,9 @@ import { upsertUsuarioCredencial } from "../src/server/auth-users";
 import { getDb, getPool } from "../src/server/db/client";
 import { runMigrations } from "../src/server/db/migrate";
 import { CATEGORIAS_PADRAO } from "../src/features/categorias/service";
-import { hojeEmSaoPaulo, mesDe, somarDias } from "../src/features/dashboards/periodo";
+import { adicionarMeses, hojeEmSaoPaulo, mesDe, somarDias } from "../src/features/dashboards/periodo";
 import { marcarLeitura, recalcularCompromissos } from "../src/features/suprimentos/recalcular";
-import { auditoria, categoria, compromisso, compromissoApropriacao, etapa, importacao, integracao, lancamento, medicao, member, obra, obraAcesso, orcamento, orcamentoItem, organization, sincronizacao, solicitacaoCompra, user } from "../src/server/db/schema";
+import { auditoria, categoria, compromisso, compromissoApropriacao, etapa, importacao, integracao, lancamento, medicao, member, obra, obraAcesso, orcamento, orcamentoItem, organization, rgoMensal, sincronizacao, solicitacaoCompra, user } from "../src/server/db/schema";
 import { CREDENCIAIS_FAKE, empreendimento, iniciarFakeSienge } from "../src/test/fake-sienge";
 import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
@@ -14,8 +14,8 @@ import { E2E } from "./users";
 /** Remove o que execuções anteriores do e2e criaram pela interface (nomes com prefixo E2E). */
 async function limparResiduos() {
   const db = getDb();
-  const fixas = [E2E.empresa.id, E2E.outraEmpresa.id, E2E.painel.id, E2E.compras.id];
-  const codigosFixos = [E2E.obras.a1.codigo, E2E.obras.a2.codigo, E2E.obras.b1.codigo, E2E.painel.obra.codigo, E2E.compras.obra.codigo];
+  const fixas = [E2E.empresa.id, E2E.outraEmpresa.id, E2E.painel.id, E2E.compras.id, E2E.rgo.id];
+  const codigosFixos = [E2E.obras.a1.codigo, E2E.obras.a2.codigo, E2E.obras.b1.codigo, E2E.painel.obra.codigo, E2E.compras.obra.codigo, E2E.rgo.obra.codigo];
 
   // Integrações (com vínculos e execuções, por cascata) antes de lançamentos e obras que as referenciam.
   await db.delete(lancamento).where(inArray(lancamento.empresaId, fixas));
@@ -23,6 +23,9 @@ async function limparResiduos() {
   // Sem worker no e2e, o pedido de sincronização da execução anterior continua na fila e o seguinte seria recusado.
   const fila = await getPool().query("select to_regclass('pgboss.job') as tabela");
   if (fila.rows[0].tabela) await getPool().query("delete from pgboss.job where singleton_key = $1", [E2E.integracao.id]);
+
+  // Meses do RGO que a execução anterior deixou fechados.
+  await db.delete(rgoMensal).where(inArray(rgoMensal.empresaId, fixas));
 
   // Importações que testes anteriores criaram nas empresas fixas.
   await db.delete(importacao).where(inArray(importacao.empresaId, fixas));
@@ -138,6 +141,37 @@ async function semearCompras(obraId: string) {
 }
 
 /**
+ * Obra da empresa "E2E RGO", em reais. No fim do mês passado: orçado 100.000, pago 50.000 (20.000 deles já no mês
+ * retrasado) e a pagar 15.000, dos quais 5.000 de previsão. Comprometido = 65.000. Recebido 75.000 (50.000 no mês
+ * retrasado). A nota de 7.000 tem data deste mês e fica de fora do mês passado.
+ */
+async function semearRgo(obraId: string) {
+  const db = getDb();
+  const empresaId = E2E.rgo.id;
+  const hoje = hojeEmSaoPaulo();
+  const passado = adicionarMeses(mesDe(hoje), -1);
+  const retrasado = adicionarMeses(passado, -1);
+  const cats = await db.select({ id: categoria.id, nome: categoria.nome }).from(categoria).where(eq(categoria.empresaId, empresaId));
+  const cat = (nome: string) => cats.find((c) => c.nome === nome)!.id;
+
+  await db.delete(orcamento).where(eq(orcamento.empresaId, empresaId));
+  await db.delete(etapa).where(eq(etapa.empresaId, empresaId));
+  const [estrutura] = await db.insert(etapa).values({ empresaId, obraId, codigo: "01", nome: "Estrutura" }).returning({ id: etapa.id });
+  const custo = { empresaId, obraId, tipo: "custo", etapaId: estrutura!.id, categoriaId: cat("Materiais de construção") } as const;
+  const receita = { empresaId, obraId, tipo: "receita", categoriaId: cat("Medições e vendas") } as const;
+  await db.insert(orcamento).values({ empresaId, obraId, etapaId: estrutura!.id, categoriaId: custo.categoriaId, valorPrevistoCentavos: 100_000_00 });
+  await db.insert(lancamento).values([
+    { ...custo, valorCentavos: 20_000_00, dataCompetencia: `${retrasado}-10`, dataLiquidacao: `${retrasado}-12` },
+    { ...custo, valorCentavos: 30_000_00, dataCompetencia: `${passado}-05`, dataLiquidacao: `${passado}-08` },
+    { ...custo, valorCentavos: 10_000_00, situacao: "a_realizar", dataCompetencia: `${passado}-20`, dataVencimento: somarDias(hoje, 40) },
+    { ...custo, valorCentavos: 5_000_00, situacao: "a_realizar", isPrevisao: true, dataCompetencia: `${passado}-20`, dataVencimento: somarDias(hoje, 60) },
+    { ...custo, valorCentavos: 7_000_00, situacao: "a_realizar", dataCompetencia: hoje, dataVencimento: somarDias(hoje, 30) },
+    { ...receita, valorCentavos: 50_000_00, dataCompetencia: `${retrasado}-15`, dataLiquidacao: `${retrasado}-15` },
+    { ...receita, valorCentavos: 25_000_00, dataCompetencia: `${passado}-15`, dataLiquidacao: `${passado}-15` },
+  ]);
+}
+
+/**
  * Prepara o banco para o e2e: migrations + usuários, empresas e obras fixas. Idempotente, então
  * pode rodar repetidas vezes no banco develop sem acumular lixo.
  */
@@ -147,7 +181,7 @@ export default async function globalSetup() {
   await runMigrations(url);
 
   const db = getDb();
-  for (const e of [E2E.empresa, E2E.outraEmpresa, E2E.painel, E2E.compras]) {
+  for (const e of [E2E.empresa, E2E.outraEmpresa, E2E.painel, E2E.compras, E2E.rgo]) {
     await db
       .insert(organization)
       .values({ id: e.id, name: e.nome, slug: e.slug, createdAt: new Date() })
@@ -157,7 +191,7 @@ export default async function globalSetup() {
   await limparResiduos();
 
   // A empresa fixa precisa de categorias para os testes de lançamento.
-  for (const empresaId of [E2E.empresa.id, E2E.painel.id, E2E.compras.id]) {
+  for (const empresaId of [E2E.empresa.id, E2E.painel.id, E2E.compras.id, E2E.rgo.id]) {
     await db
       .insert(categoria)
       .values(CATEGORIAS_PADRAO.map((c) => ({ empresaId, ...c })))
@@ -171,6 +205,7 @@ export default async function globalSetup() {
     [E2E.outraEmpresa.id, E2E.obras.b1],
     [E2E.painel.id, E2E.painel.obra],
     [E2E.compras.id, E2E.compras.obra],
+    [E2E.rgo.id, E2E.rgo.obra],
   ] as const) {
     await db.insert(obra).values({ empresaId, codigo: o.codigo, nome: o.nome, status: "ativa" }).onConflictDoNothing();
     const [linha] = await db
@@ -182,8 +217,9 @@ export default async function globalSetup() {
 
   await semearPainel(obraIds[E2E.painel.obra.codigo]!);
   await semearCompras(obraIds[E2E.compras.obra.codigo]!);
+  await semearRgo(obraIds[E2E.rgo.obra.codigo]!);
 
-  for (const u of [E2E.admin, E2E.empresaUser, E2E.clienteUser, E2E.semVinculo]) {
+  for (const u of [E2E.admin, E2E.empresaUser, E2E.clienteUser, E2E.semVinculo, E2E.rgo.leitor]) {
     const { id } = await upsertUsuarioCredencial({
       email: u.email,
       name: u.nome,
@@ -191,11 +227,12 @@ export default async function globalSetup() {
       role: u === E2E.admin ? "admin" : "user",
     });
     if (u.membro) {
+      const doRgo = u === E2E.rgo.leitor;
       await db
         .insert(member)
         .values({
-          id: `e2e-m-${u.membro}`,
-          organizationId: E2E.empresa.id,
+          id: `e2e-m-${doRgo ? "rgo" : u.membro}`,
+          organizationId: doRgo ? E2E.rgo.id : E2E.empresa.id,
           userId: id,
           role: u.membro,
           createdAt: new Date(),
@@ -253,7 +290,7 @@ export default async function globalSetup() {
   // Aquece as rotas (compilação do dev server) para os testes não pagarem esse custo em paralelo.
   // O cookie é falso: só faz a requisição passar do proxy e chegar à página, que recusa a sessão.
   await fetch(`${ENDERECO}/login`).catch(() => undefined);
-  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/admin/integracoes", "/api/auth/get-session", "/api/health"];
+  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/rgo-mensal", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/admin/integracoes", "/api/auth/get-session", "/api/health"];
   for (const rota of telas) {
     await fetch(ENDERECO + rota, { redirect: "manual", headers: { cookie: "better-auth.session_token=aquecimento" } }).catch(() => undefined);
   }

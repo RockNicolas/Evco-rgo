@@ -7,4 +7,5 @@ export * from "./integracao";
 export * from "./importacao";
 export * from "./lancamento";
 export * from "./suprimentos";
+export * from "./rgo";
 export * from "./auditoria";

@@ -22,6 +22,7 @@ const UNIQUE: Record<string, string> = {
   integracao_empresa_nome_uidx: "Já existe uma integração com este nome nesta empresa.",
   lancamento_origem_uidx: "Este lançamento já existe (mesma origem e identificador).",
   orcamento_origem_uidx: "Este item de orçamento já existe (mesma origem e identificador).",
+  rgo_mensal_obra_mes_uidx: "Este mês já foi fechado.",
 };
 
 const CHECK: Record<string, string> = {
