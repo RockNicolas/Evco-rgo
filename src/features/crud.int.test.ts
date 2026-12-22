@@ -95,6 +95,7 @@ describe("Obras", () => {
     dataFimPrevista: "2027-01-01",
     cidade: "Campinas",
     uf: "SP",
+    receitaContratadaCentavos: null as number | null,
   });
 
   it("cria, edita e não permite mudar de empresa", async () => {
@@ -102,8 +103,8 @@ describe("Obras", () => {
     const criada = await buscarObra(admin(), id);
     expect(criada).toMatchObject({ codigo: "T-100", empresaId: fx.ids.empresaA, status: "ativa", uf: "SP" });
 
-    await atualizarObra(admin(), id, { ...dados("T-100"), nome: "Renomeada", status: "pausada" });
-    expect(await buscarObra(admin(), id)).toMatchObject({ nome: "Renomeada", status: "pausada" });
+    await atualizarObra(admin(), id, { ...dados("T-100"), nome: "Renomeada", status: "pausada", receitaContratadaCentavos: 24_000_000_00 });
+    expect(await buscarObra(admin(), id)).toMatchObject({ nome: "Renomeada", status: "pausada", receitaContratadaCentavos: 24_000_000_00 });
 
     const erro = await erroDe(atualizarObra(admin(), id, { ...dados("T-100"), empresaId: fx.ids.empresaB }));
     expect(erro).toBeInstanceOf(ActionError);
@@ -154,22 +155,23 @@ describe("Obras", () => {
 describe("Etapas", () => {
   it("cria hierarquia, ordena de forma natural e bloqueia ciclos", async () => {
     const obraId = fx.obraId["A-2"];
-    const base = { obraId, paiId: "" };
+    const base = { obraId, paiId: "", natureza: "direto" as const };
     const e10 = await criarEtapa(admin(), { ...base, codigo: "1.10", nome: "Dez" });
     const e2 = await criarEtapa(admin(), { ...base, codigo: "1.2", nome: "Dois" });
     const raiz = await criarEtapa(admin(), { ...base, codigo: "1", nome: "Raiz" });
-    await atualizarEtapa(admin(), e2.id, { obraId, codigo: "1.2", nome: "Dois", paiId: raiz.id });
-    await atualizarEtapa(admin(), e10.id, { obraId, codigo: "1.10", nome: "Dez", paiId: e2.id });
+    await atualizarEtapa(admin(), e2.id, { ...base, codigo: "1.2", nome: "Dois", paiId: raiz.id });
+    await atualizarEtapa(admin(), e10.id, { ...base, codigo: "1.10", nome: "Dez", paiId: e2.id, natureza: "indireto" });
 
     const lista = await listarEtapas(admin(), obraId);
     expect(lista.map((e) => e.codigo)).toEqual(["1", "1.2", "1.10"]);
     expect(lista.map((e) => e.nivel)).toEqual([0, 1, 2]);
+    expect(lista.map((e) => e.natureza)).toEqual(["direto", "direto", "indireto"]);
 
     // Raiz tentando virar filha da própria neta: ciclo.
-    const ciclo = await erroDe(atualizarEtapa(admin(), raiz.id, { obraId, codigo: "1", nome: "Raiz", paiId: e10.id }));
+    const ciclo = await erroDe(atualizarEtapa(admin(), raiz.id, { ...base, codigo: "1", nome: "Raiz", paiId: e10.id }));
     expect(ciclo).toBeInstanceOf(ActionError);
     // E de si mesma.
-    const propria = await erroDe(atualizarEtapa(admin(), raiz.id, { obraId, codigo: "1", nome: "Raiz", paiId: raiz.id }));
+    const propria = await erroDe(atualizarEtapa(admin(), raiz.id, { ...base, codigo: "1", nome: "Raiz", paiId: raiz.id }));
     expect(propria).toBeInstanceOf(ActionError);
 
     // Etapa com filha não pode ser excluída (mensagem amigável).

@@ -33,6 +33,15 @@ export const CATEGORIA_GRUPO_LABEL: Record<CategoriaGrupo, string> = {
   receita: "Receita",
 };
 
+/** Como a diretoria divide o custo da obra. Definido na etapa e na categoria (ver features/resultado). */
+export const CUSTO_NATUREZAS = ["direto", "indireto", "despesa"] as const;
+export type CustoNatureza = (typeof CUSTO_NATUREZAS)[number];
+export const CUSTO_NATUREZA_LABEL: Record<CustoNatureza, string> = {
+  direto: "Custo direto",
+  indireto: "Custo indireto",
+  despesa: "Despesas",
+};
+
 export const LANCAMENTO_TIPOS = ["custo", "receita"] as const;
 export type LancamentoTipo = (typeof LANCAMENTO_TIPOS)[number];
 export const LANCAMENTO_TIPO_LABEL: Record<LancamentoTipo, string> = {

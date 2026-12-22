@@ -6,6 +6,7 @@ import { formatBRL } from "@/lib/money";
 import { classificarClasse } from "../classificar";
 import { type BaixaFora, type ConsultaLancamentos, type CriterioPeriodo, type Janela, type LancamentoErp, type ParcelaErp, chaveDocumento } from "../erp/tipos";
 import { mensagemDeErro } from "../sienge/adapter";
+import { gravarBaixasFora } from "./baixas";
 import { type ContextoSync, type Tx, ehLimiteDeUso, listaTexto, listaUuid } from "./contexto";
 
 /** Remoção em massa na varredura é tratada como falha parcial do ERP, não como verdade. */
@@ -132,6 +133,7 @@ class Leitura {
       const contagem = linhas.length > 0 ? await upsertLancamentos(tx, destino, linhas.map((l) => l.lancamento)) : CONTAGEM_ZERO;
       const apropriacoes = await gravarApropriacoes(tx, destino, linhas.map((l) => ({ idOrigem: l.lancamento.idOrigem, fatias: l.fatias })));
       const varredura = await this.varrerParcelas(tx, [...parcelas.values()], linhas.map((l) => l.lancamento.idOrigem), consulta);
+      await gravarBaixasFora(tx, this.c, this.tipo, [...parcelas.values()], consulta);
       return { contagem, apropriacoes, ...varredura };
     });
 
@@ -155,7 +157,7 @@ class Leitura {
       const chave = chaveDocumento(p.documento);
       if (this.completas.has(chave)) continue;
       const repetida = parcelas.get(chave);
-      parcelas.set(chave, repetida ? { ...p, itens: [...repetida.itens, ...p.itens] } : p);
+      parcelas.set(chave, repetida ? { ...p, itens: [...repetida.itens, ...p.itens], baixasFora: [...repetida.baixasFora, ...p.baixasFora] } : p);
     }
     for (const [chave, p] of parcelas) {
       if (inteira) this.completas.add(chave);
@@ -277,6 +279,9 @@ class Leitura {
       delete from lancamento l using jsonb_to_recordset(${JSON.stringify(ausentes)}::jsonb) as d(titulo text, parcela text)
       where ${this.doErp} and ${noPeriodo} and l.titulo is not distinct from d.titulo and l.parcela is not distinct from d.parcela
       returning l.id`);
+    await db.execute(sql`
+      delete from baixa_sem_pagamento b using jsonb_to_recordset(${JSON.stringify(ausentes)}::jsonb) as d(titulo text, parcela text)
+      where b.integracao_id = ${this.c.integracaoId}::uuid and b.tipo = ${this.tipo}::lancamento_tipo and b.titulo = d.titulo and b.parcela = d.parcela`);
     diario.add("info", `${apagados.rows.length} lançamento(s) de ${ROTULO[this.tipo]} removido(s) por não existirem mais no ERP.`);
   }
 }

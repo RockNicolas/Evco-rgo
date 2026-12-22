@@ -3,7 +3,7 @@ import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { SyncStatus } from "@/lib/domain";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
-import { integracao, integracaoObra, sincronizacao } from "@/server/db/schema";
+import { integracao, integracaoObra, obra, sincronizacao } from "@/server/db/schema";
 import { lerConfig } from "./config";
 import { descriptografar } from "./crypto";
 import { ContadorChamadas } from "./erp/contador";
@@ -135,6 +135,7 @@ export async function executarSincronizacao(sincronizacaoId: string, amb: Ambien
       for (const tipo of ["custo", "receita"] as const) await sincronizarLancamentos(c, tipo, consultas, feitas, resumo);
       // Se os lançamentos terminaram, na próxima eles são lidos de novo desde o início.
       feitas.clear();
+      await db.update(obra).set({ erpLidoEm: new Date() }).where(inArray(obra.id, [...new Set(vinculos.map((v) => v.obraId))]));
       await sincronizarPlanejamento(c, { historica: tipoJanela === "historica", sempre: tipoJanela === "historica" || reserva.gatilho === "manual" });
     } catch (erro) {
       if (!ehLimiteDeUso(erro)) throw erro;

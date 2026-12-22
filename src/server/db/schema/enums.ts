@@ -2,6 +2,7 @@ import { pgEnum } from "drizzle-orm/pg-core";
 import {
   AVANCO_TIPOS,
   CATEGORIA_GRUPOS,
+  CUSTO_NATUREZAS,
   ERPS,
   IMPORTACAO_STATUS,
   INTEGRACAO_STATUS,
@@ -16,6 +17,7 @@ import {
 
 export const obraStatus = pgEnum("obra_status", OBRA_STATUS);
 export const categoriaGrupo = pgEnum("categoria_grupo", CATEGORIA_GRUPOS);
+export const custoNatureza = pgEnum("custo_natureza", CUSTO_NATUREZAS);
 export const lancamentoTipo = pgEnum("lancamento_tipo", LANCAMENTO_TIPOS);
 export const lancamentoSituacao = pgEnum("lancamento_situacao", LANCAMENTO_SITUACOES);
 export const lancamentoClasse = pgEnum("lancamento_classe", LANCAMENTO_CLASSES);

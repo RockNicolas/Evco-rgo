@@ -7,6 +7,7 @@ import { describeError } from "./migrate";
 import {
   auditoria,
   avancoFisico,
+  baixaSemPagamento,
   categoria,
   etapa,
   integracao,
@@ -95,7 +96,7 @@ describe("RLS: lançamentos (ligados a obra)", () => {
   });
 });
 
-describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
+describe("RLS: apropriação, itens do orçamento e baixas sem pagamento (ligados a obra)", () => {
   const OBRAS = ["A-1", "A-2", "B-1"] as const;
   const empresaDa = (codigo: (typeof OBRAS)[number]) => (codigo === "B-1" ? fx.ids.empresaB : fx.ids.empresaA);
 
@@ -104,6 +105,26 @@ describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
       OBRAS.map((c) => ({ empresaId: empresaDa(c), obraId: fx.obraId[c], lancamentoId: fx.lancamentoId[c], itemCodigo: `item ${c}`, percentualBps: 10_000, valorCentavos: 100_000 })),
     );
     await getDb().insert(orcamentoItem).values(OBRAS.map((c) => ({ empresaId: empresaDa(c), obraId: fx.obraId[c], codigo: "01.001", descricao: `item ${c}`, valorOrcadoCentavos: 500_000 })));
+    const integracoes = await getDb()
+      .insert(integracao)
+      .values([fx.ids.empresaA, fx.ids.empresaB].map((empresaId) => ({ empresaId, erp: "sienge" as const, nome: `ERP ${empresaId}`, endereco: fx.tag })))
+      .returning({ id: integracao.id, empresaId: integracao.empresaId });
+    await getDb().insert(baixaSemPagamento).values(
+      OBRAS.map((c) => ({
+        empresaId: empresaDa(c),
+        obraId: fx.obraId[c],
+        integracaoId: integracoes.find((i) => i.empresaId === empresaDa(c))!.id,
+        tipo: "custo" as const,
+        titulo: "1",
+        parcela: c,
+        tipoBaixa: `item ${c}`,
+        valorCentavos: 100,
+        idOrigem: `out:1/${c}:p1`,
+      })),
+    );
+  });
+  afterAll(async () => {
+    await getDb().delete(integracao).where(inArray(integracao.empresaId, [fx.ids.empresaA, fx.ids.empresaB])); // as baixas caem junto
   });
 
   const visiveis = (ctx: AppContext) =>
@@ -111,7 +132,8 @@ describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
       // Sem filtro por empresa de propósito (só o da fixture): quem isola aqui é o banco.
       const a = await tx.select({ n: lancamentoApropriacao.itemCodigo }).from(lancamentoApropriacao).where(inArray(lancamentoApropriacao.obraId, fx.todasObras));
       const i = await tx.select({ n: orcamentoItem.descricao }).from(orcamentoItem).where(inArray(orcamentoItem.obraId, fx.todasObras));
-      return { apropriacoes: a.map((r) => r.n).sort(), itens: i.map((r) => r.n).sort() };
+      const b = await tx.select({ n: baixaSemPagamento.tipoBaixa }).from(baixaSemPagamento).where(inArray(baixaSemPagamento.obraId, fx.todasObras));
+      return { apropriacoes: a.map((r) => r.n).sort(), itens: i.map((r) => r.n).sort(), baixas: b.map((r) => r.n).sort() };
     });
 
   it.each([
@@ -121,7 +143,7 @@ describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
     ["empresaB", ["item B-1"]],
     ["semVinculo", []],
   ] as const)("%s vê só o que lhe cabe", async (quem, esperado) => {
-    expect(await visiveis(fx.ctx[quem])).toEqual({ apropriacoes: esperado, itens: esperado });
+    expect(await visiveis(fx.ctx[quem])).toEqual({ apropriacoes: esperado, itens: esperado, baixas: esperado });
   });
 
   it("empresa e cliente não escrevem", async () => {
@@ -136,6 +158,9 @@ describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
         withScope(fx.ctx[quem], (tx) => tx.insert(orcamentoItem).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], codigo: "99", valorOrcadoCentavos: 1 })),
         /row-level security/,
       );
+      // Sem linha nenhuma afetada: a política de escrita é só do administrador.
+      const apagadas = await withScope(fx.ctx[quem], (tx) => tx.delete(baixaSemPagamento).where(eq(baixaSemPagamento.obraId, fx.obraId["A-1"])).returning({ id: baixaSemPagamento.id }));
+      expect(apagadas).toEqual([]);
     }
   });
 

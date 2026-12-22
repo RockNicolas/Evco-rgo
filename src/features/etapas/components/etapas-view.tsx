@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/form/form-dialog";
 import { SelectField } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CUSTO_NATUREZAS, CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import { atualizarEtapaAction, criarEtapaAction, excluirEtapaAction } from "../actions";
 import { type EtapaInput, etapaSchema } from "../schema";
 import type { EtapaRow } from "../service";
@@ -21,7 +22,7 @@ function EtapaFormDialog({ obraId, etapa, etapas }: { obraId: string; etapa?: Et
   const editando = !!etapa;
   const form = useForm<EtapaInput>({
     resolver: zodResolver(etapaSchema),
-    defaultValues: { obraId, codigo: etapa?.codigo ?? "", nome: etapa?.nome ?? "", paiId: etapa?.paiId ?? "" },
+    defaultValues: { obraId, codigo: etapa?.codigo ?? "", nome: etapa?.nome ?? "", paiId: etapa?.paiId ?? "", natureza: etapa?.natureza ?? "direto" },
   });
   const erros = form.formState.errors;
   const candidatas = etapas.filter((e) => e.id !== etapa?.id);
@@ -33,7 +34,7 @@ function EtapaFormDialog({ obraId, etapa, etapas }: { obraId: string; etapa?: Et
       description="Etapas organizam o orçamento e os lançamentos da obra (centros de custo)."
       successMessage={editando ? "Etapa atualizada." : "Etapa criada."}
       action={(values) => (editando ? atualizarEtapaAction(etapa.id, values) : criarEtapaAction(values))}
-      onSuccess={() => !editando && form.reset({ obraId, codigo: "", nome: "", paiId: "" })}
+      onSuccess={() => !editando && form.reset({ obraId, codigo: "", nome: "", paiId: "", natureza: "direto" })}
       trigger={
         editando ? (
           <Button variant="ghost" size="icon-sm" aria-label={`Editar etapa ${etapa.codigo}`}>
@@ -72,6 +73,15 @@ function EtapaFormDialog({ obraId, etapa, etapas }: { obraId: string; etapa?: Et
           )}
         />
       </Field>
+      <Field label="Conta como" htmlFor="etapa-natureza" error={erros.natureza?.message} hint="Administração da obra e canteiro costumam ser custo indireto; impostos, seguros e taxas, despesas.">
+        <Controller
+          control={form.control}
+          name="natureza"
+          render={({ field }) => (
+            <SelectField id="etapa-natureza" value={field.value} onChange={field.onChange} options={CUSTO_NATUREZAS.map((n) => ({ value: n, label: CUSTO_NATUREZA_LABEL[n] }))} />
+          )}
+        />
+      </Field>
     </FormDialog>
   );
 }
@@ -88,6 +98,7 @@ export function EtapasView({ obraId, etapas, isAdmin }: { obraId: string; etapas
       ),
     },
     { accessorKey: "nome", header: "Etapa", cell: ({ row }) => <span className="font-medium">{row.original.nome}</span> },
+    { accessorKey: "natureza", header: "Conta como", cell: ({ row }) => CUSTO_NATUREZA_LABEL[row.original.natureza] },
     ...(isAdmin
       ? [
           {

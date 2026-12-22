@@ -8,7 +8,7 @@ import { DataTable } from "@/components/data-table";
 import { SelectField } from "@/components/form/select-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CATEGORIA_GRUPO_LABEL } from "@/lib/domain";
+import { CATEGORIA_GRUPO_LABEL, CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import { excluirCategoriaAction } from "../actions";
 import type { CategoriaRow } from "../service";
 import { CategoriaFormDialog } from "./categoria-form-dialog";
@@ -27,6 +27,7 @@ export function CategoriasTable({ data, empresas }: { data: CategoriaRow[]; empr
       header: "Grupo",
       cell: ({ row }) => <Badge variant="secondary">{CATEGORIA_GRUPO_LABEL[row.original.grupo]}</Badge>,
     },
+    { accessorKey: "natureza", header: "Conta como", cell: ({ row }) => (row.original.grupo === "receita" ? "—" : CUSTO_NATUREZA_LABEL[row.original.natureza]) },
     { accessorKey: "codigoOrigem", header: "Código no ERP", cell: ({ row }) => row.original.codigoOrigem ?? "—" },
     {
       id: "acoes",

@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { Field } from "@/components/form/field";
 import { FormDialog } from "@/components/form/form-dialog";
+import { MoneyField } from "@/components/form/money-field";
 import { SelectField } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ export function ObraFormDialog({
       dataFimPrevista: obra?.dataFimPrevista ?? "",
       cidade: obra?.cidade ?? "",
       uf: obra?.uf ?? "",
+      receitaContratadaCentavos: obra?.receitaContratadaCentavos ?? null,
     },
   });
   const { register, control, formState } = form;
@@ -112,6 +114,20 @@ export function ObraFormDialog({
           <Input id="obra-fim" type="date" {...register("dataFimPrevista")} />
         </Field>
       </div>
+      <Field
+        label="Receita contratada (R$)"
+        htmlFor="obra-receita"
+        error={erros.receitaContratadaCentavos?.message}
+        hint="Opcional. Valor do contrato ou das vendas previstas; sem ele, o painel usa o recebido mais o a receber."
+      >
+        <Controller
+          control={control}
+          name="receitaContratadaCentavos"
+          render={({ field }) => (
+            <MoneyField id="obra-receita" value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={!!erros.receitaContratadaCentavos} placeholder="Não informada" />
+          )}
+        />
+      </Field>
       <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
         <Field label="Cidade" htmlFor="obra-cidade" error={erros.cidade?.message}>
           <Input id="obra-cidade" autoComplete="off" {...register("cidade")} />

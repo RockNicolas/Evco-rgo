@@ -1,5 +1,8 @@
+import { sql } from "drizzle-orm";
 import {
+  bigint,
   char,
+  check,
   date,
   foreignKey,
   index,
@@ -29,11 +32,16 @@ export const obra = pgTable(
     dataFimPrevista: date("data_fim_prevista", { mode: "string" }),
     cidade: text("cidade"),
     uf: char("uf", { length: 2 }),
+    /** Valor do contrato (ou das vendas previstas). Nulo = usa o que já foi e o que será recebido. */
+    receitaContratadaCentavos: bigint("receita_contratada_centavos", { mode: "number" }),
+    /** Última vez que os lançamentos desta obra foram lidos do ERP por inteiro. */
+    erpLidoEm: timestamp("erp_lido_em", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("obra_empresa_codigo_uidx").on(t.empresaId, t.codigo),
     index("obra_empresa_idx").on(t.empresaId),
+    check("obra_receita_nao_negativa", sql`${t.receitaContratadaCentavos} >= 0`),
     // Alvo das chaves estrangeiras compostas das tabelas filhas: garante o mesmo empresa_id.
     unique("obra_id_empresa_uq").on(t.id, t.empresaId),
   ],

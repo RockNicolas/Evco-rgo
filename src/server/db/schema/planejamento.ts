@@ -17,7 +17,7 @@ import {
 import { sql } from "drizzle-orm";
 import { timestamps } from "./_helpers";
 import { organization } from "./auth";
-import { avancoTipo, categoriaGrupo, origem } from "./enums";
+import { avancoTipo, categoriaGrupo, custoNatureza, origem } from "./enums";
 import { obra } from "./obra";
 
 /** Classificação de custos/receitas, por empresa. `grupo` alimenta os indicadores por tipo de custo. */
@@ -30,6 +30,8 @@ export const categoria = pgTable(
       .references(() => organization.id, { onDelete: "restrict" }),
     nome: text("nome").notNull(),
     grupo: categoriaGrupo("grupo").notNull().default("outros"),
+    /** Vale para o custo sem etapa do orçamento; com etapa, vale a natureza da etapa. */
+    natureza: custoNatureza("natureza").notNull().default("direto"),
     /** Código da categoria no ERP, para mapear na sincronização. */
     codigoOrigem: text("codigo_origem"),
     ...timestamps,
@@ -51,6 +53,7 @@ export const etapa = pgTable(
     codigo: text("codigo").notNull(),
     nome: text("nome").notNull(),
     ordem: integer("ordem").notNull().default(0),
+    natureza: custoNatureza("natureza").notNull().default("direto"),
     ...timestamps,
   },
   (t) => [

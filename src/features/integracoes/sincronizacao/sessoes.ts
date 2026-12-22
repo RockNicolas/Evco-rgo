@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { naturezaDaCategoria, naturezaPorNome } from "@/features/categorias/natureza";
 import { CATEGORIAS_PADRAO } from "@/features/categorias/service";
 import { CATEGORIA_GRUPO_LABEL, type CategoriaGrupo, type LancamentoTipo } from "@/lib/domain";
 import { categoria, etapa } from "@/server/db/schema";
@@ -43,7 +44,7 @@ export class SessaoCategorias {
     for (let tentativa = 0; tentativa < 2; tentativa++) {
       const [inserida] = await this.db
         .insert(categoria)
-        .values({ empresaId: this.empresaId, nome: nomeFinal, grupo, codigoOrigem: codigo })
+        .values({ empresaId: this.empresaId, nome: nomeFinal, grupo, natureza: naturezaDaCategoria(nome, grupo), codigoOrigem: codigo })
         .onConflictDoNothing()
         .returning({ id: categoria.id });
       if (inserida) {
@@ -105,7 +106,7 @@ export class SessaoEtapas {
     if (!id) {
       await this.db
         .insert(etapa)
-        .values({ empresaId: this.empresaId, obraId, codigo, nome: nome ?? `Etapa ${codigo}` })
+        .values({ empresaId: this.empresaId, obraId, codigo, nome: nome ?? `Etapa ${codigo}`, natureza: naturezaPorNome(nome ?? "") ?? "direto" })
         .onConflictDoNothing();
       id = await buscar();
     }

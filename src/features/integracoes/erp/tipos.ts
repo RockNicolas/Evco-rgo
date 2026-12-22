@@ -63,12 +63,20 @@ export type LancamentoErp = DocumentoErp & {
   apropriacoes: ApropriacaoErp[];
 };
 
-/** Baixa que NÃO é pagamento (cancelamento, substituição...): fica fora do pago e aparece no diário. */
+/**
+ * Baixa que NÃO é pagamento (cancelamento, substituição...): fica fora do pago, aparece no diário e é
+ * guardada à parte, para explicar a diferença entre o baixado no ERP e o que saiu do caixa.
+ */
 export type BaixaFora = {
   tipo: string;
   /** false = tipo que o EVCO não conhece: o administrador precisa dizer se é pagamento. */
   conhecida: boolean;
+  /** Distingue as baixas da mesma parcela; estável entre leituras. */
+  chave: string;
+  data: string | null;
   valorCentavos: number;
+  /** Quanto cabe a cada obra do ERP. Vazio = parcela sem centro de custo. */
+  partes: { obraOrigemId: string; valorCentavos: number }[];
 };
 
 export type OrcamentoErp = {
@@ -132,6 +140,8 @@ export type ConsultaLancamentos = { criterio: CriterioPeriodo; periodo: Janela }
 /** Uma parcela do ERP já convertida. Sem itens = existe, mas não gera lançamento (ex.: cancelada). */
 export type ParcelaErp = {
   documento: DocumentoErp;
+  contraparte: string | null;
+  numeroDocumento: string | null;
   itens: LancamentoErp[];
   /** Problemas de dados desta parcela, para o diário. */
   avisos: string[];

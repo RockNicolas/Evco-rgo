@@ -19,6 +19,7 @@ export type ObraRow = {
   dataFimPrevista: string | null;
   cidade: string | null;
   uf: string | null;
+  receitaContratadaCentavos: number | null;
 };
 
 const colunas = {
@@ -32,6 +33,7 @@ const colunas = {
   dataFimPrevista: obra.dataFimPrevista,
   cidade: obra.cidade,
   uf: obra.uf,
+  receitaContratadaCentavos: obra.receitaContratadaCentavos,
 };
 
 export async function listarObras(ctx: AppContext): Promise<ObraRow[]> {
@@ -114,6 +116,7 @@ const normalizar = (input: ObraInput) => ({
   dataFimPrevista: input.dataFimPrevista || null,
   cidade: input.cidade || null,
   uf: input.uf || null,
+  receitaContratadaCentavos: input.receitaContratadaCentavos,
 });
 
 export async function criarObra(ctx: AppContext, input: ObraInput): Promise<{ id: string }> {
@@ -151,7 +154,7 @@ export async function atualizarObra(ctx: AppContext, id: string, input: ObraInpu
       entidadeId: id,
       empresaId: antes.empresaId,
       resumo: `Obra editada: ${input.codigo} — ${input.nome}`,
-      antes: { codigo: antes.codigo, nome: antes.nome, status: antes.status, dataInicio: antes.dataInicio, dataFimPrevista: antes.dataFimPrevista, cidade: antes.cidade, uf: antes.uf },
+      antes: { codigo: antes.codigo, nome: antes.nome, status: antes.status, dataInicio: antes.dataInicio, dataFimPrevista: antes.dataFimPrevista, cidade: antes.cidade, uf: antes.uf, receitaContratadaCentavos: antes.receitaContratadaCentavos },
       depois: dados,
     });
   });

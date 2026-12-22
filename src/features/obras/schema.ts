@@ -14,6 +14,7 @@ export const obraSchema = z
     dataFimPrevista: dataOpcional,
     cidade: z.string().trim().max(80, "Máximo de 80 caracteres"),
     uf: z.string().refine((v) => v === "" || (UFS as readonly string[]).includes(v), "UF inválida"),
+    receitaContratadaCentavos: z.number("Valor inválido").int("Valor inválido").min(0, "Não pode ser negativo").nullable(),
   })
   .refine((d) => !d.dataInicio || !d.dataFimPrevista || d.dataInicio <= d.dataFimPrevista, {
     path: ["dataFimPrevista"],

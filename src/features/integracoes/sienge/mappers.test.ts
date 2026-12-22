@@ -144,8 +144,8 @@ describe("parcelaPagarParaLancamentos", () => {
     );
     expect(r.itens.reduce((s, i) => s + i.valorCentavos, 0)).toBe(600_000);
     expect(r.baixasFora).toEqual([
-      { tipo: "Cancelamento", conhecida: true, valorCentavos: 300_000 },
-      { tipo: "Permuta de lote", conhecida: false, valorCentavos: 100_000 },
+      { tipo: "Cancelamento", conhecida: true, chave: "p2", data: "2026-03-19", valorCentavos: 300_000, partes: [{ obraOrigemId: "101", valorCentavos: 180_000 }, { obraOrigemId: "102", valorCentavos: 120_000 }] },
+      { tipo: "Permuta de lote", conhecida: false, chave: "p3", data: "2026-03-20", valorCentavos: 100_000, partes: [{ obraOrigemId: "101", valorCentavos: 60_000 }, { obraOrigemId: "102", valorCentavos: 40_000 }] },
     ]);
   });
 

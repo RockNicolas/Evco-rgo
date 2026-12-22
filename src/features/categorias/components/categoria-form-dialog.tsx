@@ -8,7 +8,7 @@ import { FormDialog } from "@/components/form/form-dialog";
 import { SelectField } from "@/components/form/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CATEGORIA_GRUPOS, CATEGORIA_GRUPO_LABEL } from "@/lib/domain";
+import { CATEGORIA_GRUPOS, CATEGORIA_GRUPO_LABEL, CUSTO_NATUREZAS, CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import { atualizarCategoriaAction, criarCategoriaAction, criarCategoriasPadraoAction } from "../actions";
 import { type CategoriaInput, categoriaSchema, categoriasPadraoSchema } from "../schema";
 import type { CategoriaRow } from "../service";
@@ -23,6 +23,7 @@ export function CategoriaFormDialog({ categoria, empresas }: { categoria?: Categ
       empresaId: categoria?.empresaId ?? (empresas.length === 1 ? empresas[0]!.id : ""),
       nome: categoria?.nome ?? "",
       grupo: categoria?.grupo ?? "outros",
+      natureza: categoria?.natureza ?? "direto",
       codigoOrigem: categoria?.codigoOrigem ?? "",
     },
   });
@@ -80,6 +81,20 @@ export function CategoriaFormDialog({ categoria, empresas }: { categoria?: Categ
               onChange={field.onChange}
               options={CATEGORIA_GRUPOS.map((g) => ({ value: g, label: CATEGORIA_GRUPO_LABEL[g] }))}
             />
+          )}
+        />
+      </Field>
+      <Field
+        label="Conta como"
+        htmlFor="cat-natureza"
+        error={erros.natureza?.message}
+        hint="Vale para o custo que não está em nenhuma etapa do orçamento. Com etapa, vale o que estiver definido nela."
+      >
+        <Controller
+          control={control}
+          name="natureza"
+          render={({ field }) => (
+            <SelectField id="cat-natureza" value={field.value} onChange={field.onChange} options={CUSTO_NATUREZAS.map((n) => ({ value: n, label: CUSTO_NATUREZA_LABEL[n] }))} />
           )}
         />
       </Field>

@@ -147,3 +147,36 @@ export const lancamentoApropriacao = pgTable(
     index("apropriacao_obra_item_idx").on(t.obraId, t.unidadeCodigo, t.itemCodigo),
   ],
 );
+
+/**
+ * Baixa que quitou a parcela sem pagamento: cancelamento, substituição da previsão pela nota,
+ * abatimento... Não entra em pago, comprometido nem margem; fica guardada para explicar a diferença
+ * entre o que o ERP mostra como baixado e o que saiu (ou entrou) de verdade.
+ */
+export const baixaSemPagamento = pgTable(
+  "baixa_sem_pagamento",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    empresaId: text("empresa_id").notNull(),
+    obraId: uuid("obra_id").notNull(),
+    integracaoId: uuid("integracao_id").notNull(),
+    tipo: lancamentoTipo("tipo").notNull(),
+    titulo: text("titulo").notNull(),
+    parcela: text("parcela").notNull(),
+    /** Nome do tipo da baixa no ERP. */
+    tipoBaixa: text("tipo_baixa").notNull(),
+    dataBaixa: date("data_baixa", { mode: "string" }),
+    valorCentavos: bigint("valor_centavos", { mode: "number" }).notNull(),
+    contraparte: text("contraparte"),
+    documento: text("documento"),
+    idOrigem: text("id_origem").notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({ columns: [t.obraId, t.empresaId], foreignColumns: [obra.id, obra.empresaId], name: "baixa_obra_empresa_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.integracaoId, t.empresaId], foreignColumns: [integracao.id, integracao.empresaId], name: "baixa_integracao_fk" }).onDelete("cascade"),
+    uniqueIndex("baixa_origem_uidx").on(t.integracaoId, t.idOrigem),
+    index("baixa_obra_data_idx").on(t.obraId, t.tipo, t.dataBaixa),
+    index("baixa_titulo_idx").on(t.integracaoId, t.tipo, t.titulo, t.parcela),
+  ],
+);

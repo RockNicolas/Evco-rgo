@@ -3,6 +3,7 @@ import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { visivelPorObra } from "@/features/auth/scope-filters";
 import { ActionError } from "@/lib/action-result";
+import type { CustoNatureza } from "@/lib/domain";
 import { etapa, obra } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
 import type { EtapaInput } from "./schema";
@@ -12,6 +13,7 @@ export type EtapaRow = {
   codigo: string;
   nome: string;
   paiId: string | null;
+  natureza: CustoNatureza;
   /** 0 = primeiro nível. */
   nivel: number;
 };
@@ -19,7 +21,7 @@ export type EtapaRow = {
 const natural = new Intl.Collator("pt-BR", { numeric: true });
 
 /** Ordena por código "natural" (1.2 antes de 1.10) e calcula o nível pela cadeia de pais. */
-export function organizarEtapas(rows: { id: string; codigo: string; nome: string; paiId: string | null }[]): EtapaRow[] {
+export function organizarEtapas(rows: Omit<EtapaRow, "nivel">[]): EtapaRow[] {
   const porId = new Map(rows.map((r) => [r.id, r]));
   const nivel = (id: string): number => {
     let n = 0;
@@ -56,7 +58,7 @@ export function descendentesDe(id: string, rows: { id: string; paiId: string | n
 export async function listarEtapas(ctx: AppContext, obraId: string): Promise<EtapaRow[]> {
   const rows = await withScope(ctx, (tx) =>
     tx
-      .select({ id: etapa.id, codigo: etapa.codigo, nome: etapa.nome, paiId: etapa.paiId })
+      .select({ id: etapa.id, codigo: etapa.codigo, nome: etapa.nome, paiId: etapa.paiId, natureza: etapa.natureza })
       .from(etapa)
       .where(and(eq(etapa.obraId, obraId), visivelPorObra(ctx, { empresaId: etapa.empresaId, obraId: etapa.obraId }))),
   );
@@ -72,7 +74,7 @@ async function empresaDaObra(tx: Parameters<Parameters<typeof withScope>[1]>[0],
 export async function criarEtapa(ctx: AppContext, input: EtapaInput): Promise<{ id: string }> {
   return withScope(ctx, async (tx) => {
     const empresaId = await empresaDaObra(tx, input.obraId);
-    const dados = { empresaId, obraId: input.obraId, codigo: input.codigo, nome: input.nome, paiId: input.paiId || null };
+    const dados = { empresaId, obraId: input.obraId, codigo: input.codigo, nome: input.nome, paiId: input.paiId || null, natureza: input.natureza };
     const [criada] = await tx.insert(etapa).values(dados).returning({ id: etapa.id });
     await registrarAuditoria(tx, ctx, {
       acao: "criar",
@@ -101,7 +103,7 @@ export async function atualizarEtapa(ctx: AppContext, id: string, input: EtapaIn
       });
     }
 
-    const dados = { codigo: input.codigo, nome: input.nome, paiId: input.paiId || null };
+    const dados = { codigo: input.codigo, nome: input.nome, paiId: input.paiId || null, natureza: input.natureza };
     await tx.update(etapa).set(dados).where(eq(etapa.id, id));
     await registrarAuditoria(tx, ctx, {
       acao: "editar",
@@ -109,7 +111,7 @@ export async function atualizarEtapa(ctx: AppContext, id: string, input: EtapaIn
       entidadeId: id,
       empresaId: antes.empresaId,
       resumo: `Etapa editada: ${input.codigo} — ${input.nome}`,
-      antes: { codigo: antes.codigo, nome: antes.nome, paiId: antes.paiId },
+      antes: { codigo: antes.codigo, nome: antes.nome, paiId: antes.paiId, natureza: antes.natureza },
       depois: dados,
     });
   });

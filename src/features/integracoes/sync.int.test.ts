@@ -11,7 +11,7 @@ import {
 } from "@/test/fake-sienge";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { getDb, getPool } from "@/server/db/client";
-import { auditoria, avancoFisico, categoria, etapa, integracao, integracaoObra, lancamento, lancamentoApropriacao, orcamento, orcamentoItem, sincronizacao } from "@/server/db/schema";
+import { auditoria, avancoFisico, baixaSemPagamento, categoria, etapa, integracao, integracaoObra, lancamento, lancamentoApropriacao, obra, orcamento, orcamentoItem, sincronizacao } from "@/server/db/schema";
 import { criptografar } from "./crypto";
 import { LimitadorTaxa } from "./erp/rate-limit";
 import { type AmbienteSync, executarSincronizacao } from "./sync";
@@ -173,6 +173,9 @@ describe("sincronização de custos e receitas", () => {
     const [integ] = await getDb().select().from(integracao).where(eq(integracao.id, integracaoId));
     expect(integ).toMatchObject({ status: "ativa", ultimoErro: null });
     expect(integ!.ultimaSyncEm).not.toBeNull();
+    // A obra guarda quando foi lida: é o que empresa e cliente enxergam (a integração é só do administrador).
+    const lidas = await getDb().select({ codigo: obra.codigo, em: obra.erpLidoEm }).from(obra).where(inArray(obra.id, fx.todasObras));
+    expect(lidas.filter((o) => o.em !== null).map((o) => o.codigo).sort()).toEqual(["A-1", "A-2"]);
   });
 
   it("é idempotente: sincronizar de novo não duplica nem altera nada", async () => {
@@ -360,6 +363,11 @@ describe("parcelas fora da competência lida", () => {
 });
 
 describe("tipos de baixa", () => {
+  const foraDaSoma = async () =>
+    (await getDb().select().from(baixaSemPagamento).where(eq(baixaSemPagamento.integracaoId, integracaoId)))
+      .map((b) => [b.idOrigem, b.obraId === fx.obraId["A-1"] ? "A-1" : "A-2", b.tipoBaixa, b.dataBaixa, b.valorCentavos])
+      .sort();
+
   it("cancelamento tira a conta do a pagar sem virar pagamento, e o diário explica", async () => {
     fake.dados.parcelasPagar = [parcelaPagarFake(60, { billDate: "2026-02-10", balanceAmount: 1000, payments: [] })];
     await rodar();
@@ -370,6 +378,34 @@ describe("tipos de baixa", () => {
     expect(await doErp()).toEqual([]);
     expect(linha.status).toBe("concluida");
     expect(logTexto(linha)).toMatch(/fora do valor pago: Cancelamento \(1, R\$\s1\.000,00\)/);
+    // Fica guardado à parte, para a tela de contas pagas explicar a diferença.
+    expect(await foraDaSoma()).toEqual([["out:600/60:p1:101", "A-1", "Cancelamento", "2026-03-01", 100_000]]);
+
+    // Cancelamento desfeito no ERP: a conta volta e a anotação sai.
+    fake.dados.parcelasPagar = [parcelaPagarFake(60, { billDate: "2026-02-10", balanceAmount: 1000, payments: [] })];
+    await rodar();
+    expect(await doErp()).toHaveLength(1);
+    expect(await foraDaSoma()).toEqual([]);
+  });
+
+  it("baixa sem pagamento é dividida entre as obras; a de obra sem vínculo fica de fora", async () => {
+    fake.dados.parcelasPagar = [
+      parcelaPagarFake(62, {
+        billDate: "2026-02-10",
+        balanceAmount: 0,
+        paymentsCategories: [
+          { costCenterId: 101, financialCategoryId: "2.01", financialCategoryName: "Materiais", financialCategoryRate: 50 },
+          { costCenterId: 102, financialCategoryId: "2.01", financialCategoryName: "Materiais", financialCategoryRate: 30 },
+          { costCenterId: 999, financialCategoryId: "2.01", financialCategoryName: "Materiais", financialCategoryRate: 20 },
+        ],
+        payments: [{ sequencialNumber: 4, operationTypeName: "Substituição", netAmount: 1000, paymentDate: "2026-02-20" }],
+      }),
+    ];
+    await rodar();
+    expect(await foraDaSoma()).toEqual([
+      ["out:620/62:p4:101", "A-1", "Substituição", "2026-02-20", 50_000],
+      ["out:620/62:p4:102", "A-2", "Substituição", "2026-02-20", 30_000],
+    ]);
   });
 
   it("tipo desconhecido não conta e pede a decisão do administrador; configurado, passa a contar", async () => {
@@ -380,8 +416,10 @@ describe("tipos de baixa", () => {
     expect(logTexto(linha)).toMatch(/Tipo de baixa não reconhecido, NÃO contado como pago: "Encontro de contas"/);
 
     await getDb().update(integracao).set({ config: { indexadorCorrecaoId: 1, sincronizarAvanco: false, tiposBaixaPagos: ["Encontro de contas"] } }).where(eq(integracao.id, integracaoId));
+    expect(await foraDaSoma()).toHaveLength(1);
     await rodar();
     expect((await doErp())[0]).toMatchObject({ valorCentavos: 100_000, tipoBaixa: "Encontro de contas", movimentaCaixa: true, titulo: "610", parcela: "61" });
+    expect(await foraDaSoma()).toEqual([]);
   });
 });
 

@@ -2,9 +2,10 @@ import { asc, eq } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { ActionError } from "@/lib/action-result";
-import type { CategoriaGrupo } from "@/lib/domain";
+import type { CategoriaGrupo, CustoNatureza } from "@/lib/domain";
 import { categoria, organization } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
+import { naturezaDaCategoria } from "./natureza";
 import type { CategoriaInput } from "./schema";
 
 export type CategoriaRow = {
@@ -13,19 +14,22 @@ export type CategoriaRow = {
   empresaNome: string;
   nome: string;
   grupo: CategoriaGrupo;
+  natureza: CustoNatureza;
   codigoOrigem: string | null;
 };
 
 /** Conjunto inicial para uma empresa nova; o administrador ajusta depois. */
-export const CATEGORIAS_PADRAO: { nome: string; grupo: CategoriaGrupo }[] = [
-  { nome: "Materiais de construção", grupo: "material" },
-  { nome: "Locação de máquinas e equipamentos", grupo: "maquinas_equipamentos" },
-  { nome: "Mão de obra direta", grupo: "mao_obra_direta" },
-  { nome: "Mão de obra indireta", grupo: "mao_obra_indireta" },
-  { nome: "Serviços de terceiros", grupo: "servicos" },
-  { nome: "Despesas administrativas", grupo: "outros" },
-  { nome: "Medições e vendas", grupo: "receita" },
-];
+export const CATEGORIAS_PADRAO: { nome: string; grupo: CategoriaGrupo; natureza: CustoNatureza }[] = (
+  [
+    { nome: "Materiais de construção", grupo: "material" },
+    { nome: "Locação de máquinas e equipamentos", grupo: "maquinas_equipamentos" },
+    { nome: "Mão de obra direta", grupo: "mao_obra_direta" },
+    { nome: "Mão de obra indireta", grupo: "mao_obra_indireta" },
+    { nome: "Serviços de terceiros", grupo: "servicos" },
+    { nome: "Despesas administrativas", grupo: "outros" },
+    { nome: "Medições e vendas", grupo: "receita" },
+  ] as const
+).map((c) => ({ ...c, natureza: naturezaDaCategoria(c.nome, c.grupo) }));
 
 const colunas = {
   id: categoria.id,
@@ -33,6 +37,7 @@ const colunas = {
   empresaNome: organization.name,
   nome: categoria.nome,
   grupo: categoria.grupo,
+  natureza: categoria.natureza,
   codigoOrigem: categoria.codigoOrigem,
 };
 
@@ -51,6 +56,7 @@ const normalizar = (i: CategoriaInput) => ({
   empresaId: i.empresaId,
   nome: i.nome,
   grupo: i.grupo,
+  natureza: i.natureza,
   codigoOrigem: i.codigoOrigem || null,
 });
 
@@ -85,7 +91,7 @@ export async function atualizarCategoria(ctx: AppContext, id: string, input: Cat
       entidadeId: id,
       empresaId: antes.empresaId,
       resumo: `Categoria editada: ${input.nome}`,
-      antes: { nome: antes.nome, grupo: antes.grupo, codigoOrigem: antes.codigoOrigem },
+      antes: { nome: antes.nome, grupo: antes.grupo, natureza: antes.natureza, codigoOrigem: antes.codigoOrigem },
       depois: dados,
     });
   });

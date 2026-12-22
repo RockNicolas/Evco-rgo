@@ -58,6 +58,14 @@ function alocacoesDe(apropriacoes: Apropriacao[] | null | undefined): Alocacao[]
   return [...grupos.values()];
 }
 
+/** Divide um valor entre as obras do ERP, na proporção dos centros de custo. */
+function partesPorObra(valorCentavos: number, alocacoes: Alocacao[]): BaixaFora["partes"] {
+  const porObra = new Map<string, number>();
+  const valores = ratear(valorCentavos, alocacoes.map((a) => a.peso));
+  alocacoes.forEach((a, i) => porObra.set(a.obraOrigemId, (porObra.get(a.obraOrigemId) ?? 0) + valores[i]!));
+  return [...porObra.entries()].flatMap(([obraOrigemId, valor]) => (valor === 0 ? [] : [{ obraOrigemId, valorCentavos: valor }]));
+}
+
 type ApropriacaoSienge = NonNullable<ParcelaPagar["buildingsCosts"]>[number];
 
 const codigoTexto = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v).trim());
@@ -105,7 +113,7 @@ type Baixa = NonNullable<ParcelaPagar["payments"]>[number];
 /** Separa as baixas de uma parcela: o que é dinheiro vira fluxo; o que não é, só vai para o diário. */
 function fluxosDasBaixas(baixas: Baixa[] | null | undefined, tipo: "custo" | "receita", opcoes: OpcoesMapeamento) {
   const fluxos: Fluxo[] = [];
-  const fora: BaixaFora[] = [];
+  const fora: Omit<BaixaFora, "partes">[] = [];
   let semTipo = 0;
   const usadas = new Map<string, number>();
 
@@ -113,11 +121,6 @@ function fluxosDasBaixas(baixas: Baixa[] | null | undefined, tipo: "custo" | "re
     const nome = texto(b.operationTypeName);
     const valorCentavos = paraCentavos(opcoes.valorPagamento === "bruto" ? b.grossAmount : b.netAmount);
     const { destino, conhecida } = destinoDaBaixa(nome, tipo, opcoes.tiposBaixaPagos);
-    if (destino === "fora") {
-      fora.push({ tipo: nome!, conhecida, valorCentavos });
-      return;
-    }
-    if (nome === null) semTipo++;
 
     // Número da baixa na parcela ou, sem ele, a data (a posição na lista não serve: a leitura por data de
     // pagamento pode trazer só parte das baixas). Repetido, desempata para uma linha não engolir a outra.
@@ -125,8 +128,14 @@ function fluxosDasBaixas(baixas: Baixa[] | null | undefined, tipo: "custo" | "re
     const base = `${tipo === "custo" ? "p" : "r"}${b.sequencialNumber ?? `-${data ?? i + 1}`}`;
     const vez = (usadas.get(base) ?? 0) + 1;
     usadas.set(base, vez);
+    const chave = vez === 1 ? base : `${base}.${vez}`;
+    if (destino === "fora") {
+      if (valorCentavos !== 0) fora.push({ tipo: nome!, conhecida, chave, data, valorCentavos });
+      return;
+    }
+    if (nome === null) semTipo++;
     fluxos.push({
-      chave: vez === 1 ? base : `${base}.${vez}`,
+      chave,
       valorCentavos,
       situacao: "realizado",
       liquidacao: data,
@@ -158,7 +167,13 @@ function montarLancamentos(e: EntradaParcela): ParcelaErp {
   const { titulo, parcela } = e.documento;
   const rotulo = `Título ${titulo}, parcela ${parcela}`;
   const conta = e.tipo === "custo" ? "Conta a pagar" : "Conta a receber";
-  const base = { documento: e.documento, baixasFora: e.baixas.fora, baixasSemTipo: e.baixas.semTipo };
+  const base = {
+    documento: e.documento,
+    contraparte: e.contraparte,
+    numeroDocumento: e.numeroDocumento,
+    baixasFora: e.baixas.fora.map((b) => ({ ...b, partes: partesPorObra(b.valorCentavos, e.alocacoes) })),
+    baixasSemTipo: e.baixas.semTipo,
+  };
 
   if (!e.competencia) return { ...base, itens: [], avisos: [`${conta} ignorada (${rotulo}): sem data de competência/emissão/vencimento.`] };
   if (e.alocacoes.length === 0) return { ...base, itens: [], avisos: [`${conta} ignorada (${rotulo}): sem apropriação a centro de custo/obra.`] };
@@ -312,8 +327,11 @@ export function orcamentoDosItens(itens: ItemOrcamento[]): OrcamentoErp[] {
   for (const i of vigentes) {
     if (i.workItemId === null || i.workItemId === undefined) continue; // agrupador
     const etapa = primeiroNivel(i.wbsCode);
-    const porTipo = (i.pricesByCategory ?? []).filter((p) => paraCentavos(p.totalPrice) !== 0);
-    const partes = porTipo.length > 0 ? porTipo.map((p) => ({ grupo: grupoDoInsumo(p.category), centavos: paraCentavos(p.totalPrice) })) : [{ grupo: "outros" as CategoriaGrupo, centavos: paraCentavos(i.totalPrice) }];
+    // O total do item manda; os preços por tipo de insumo só dizem como dividi-lo (somados, podem diferir em centavos).
+    const porTipo = (i.pricesByCategory ?? []).filter((p) => paraCentavos(p.totalPrice) > 0);
+    const total = Math.max(0, paraCentavos(i.totalPrice));
+    const valores = ratear(total, porTipo.map((p) => paraCentavos(p.totalPrice)));
+    const partes = porTipo.length > 0 ? porTipo.map((p, n) => ({ grupo: grupoDoInsumo(p.category), centavos: valores[n]! })) : [{ grupo: "outros" as CategoriaGrupo, centavos: total }];
 
     for (const parte of partes) {
       if (parte.centavos === 0) continue;

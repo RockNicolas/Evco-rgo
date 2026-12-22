@@ -71,6 +71,20 @@
       "when": 1797898404518,
       "tag": "0009_rls_apropriacao_itens",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797899353140,
+      "tag": "0010_natureza_receita_baixas",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797899353787,
+      "tag": "0011_rls_baixas_natureza",
+      "breakpoints": true
     }
   ]
 }
