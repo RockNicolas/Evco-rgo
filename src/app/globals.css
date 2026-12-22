@@ -20,6 +20,7 @@
   --color-pago: var(--pago);
   --color-a-pagar: var(--a-pagar);
   --color-previsao: var(--previsao);
+  --color-pedidos: var(--pedidos);
   --color-a-comprometer: var(--a-comprometer);
   --color-entra: var(--entra);
   --color-entra-previsao: var(--entra-previsao);
@@ -91,6 +92,7 @@
   --pago: #0a3440;
   --a-pagar: #0083a3;
   --previsao: #84bdcd;
+  --pedidos: #583797;
   --a-comprometer: #e2ebee;
   --entra: #7d9b1e;
   --entra-previsao: #c3d38c;
@@ -142,6 +144,7 @@
   --pago: #dbe9ed;
   --a-pagar: #3fb3d0;
   --previsao: #2c7489;
+  --pedidos: #8f6ce0;
   --a-comprometer: #1c3a45;
   --entra: #a5c53c;
   --entra-previsao: #5f7426;

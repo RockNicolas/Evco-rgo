@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { getDb, getPool } from "@/server/db/client";
-import { avancoFisico, etapa, lancamento, obra, orcamento } from "@/server/db/schema";
+import { avancoFisico, compromisso, compromissoApropriacao, etapa, integracao, lancamento, obra, orcamento } from "@/server/db/schema";
 import { custoNoFim } from "@/features/resultado/calculos";
 import { filtrosPainelGeralSchema } from "./filtros";
 import { carregarPainelDaObra, carregarPainelGeral } from "./queries";
@@ -44,6 +44,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await getDb().delete(lancamento).where(inArray(lancamento.empresaId, [fx.ids.empresaA, fx.ids.empresaB]));
+  await getDb().delete(integracao).where(eq(integracao.empresaId, fx.ids.empresaA)); // os compromissos caem junto
   await fx?.cleanup();
   await getPool().end();
 });
@@ -114,7 +115,7 @@ describe("carregarPainelGeral", () => {
     expect(b.opcoes.empresas.map((e) => e.id)).toEqual([fx.ids.empresaB]);
     const alheia = await abrir("empresaB", { empresa: fx.ids.empresaA });
     expect(alheia.obras).toEqual([]);
-    expect(alheia.total).toEqual({ orcado: 0, pago: 0, aPagar: 0, previsao: 0 });
+    expect(alheia.total).toEqual({ orcado: 0, pago: 0, aPagar: 0, previsao: 0, pedidos: 0 });
     const ninguem = await abrir("semVinculo");
     expect(ninguem.obras).toEqual([]);
     expect(ninguem.opcoes).toEqual({ empresas: [], situacoes: [] });
@@ -128,5 +129,38 @@ describe("carregarPainelGeral", () => {
     expect(codigos(concluidas)).toEqual(["A-2"]);
     expect(concluidas.resultado).toEqual({ receita: 9_000_00, custo: 1_000_00, resultado: 8_000_00, bps: 8889 }); // terminada, custou o que gastou
     expect(codigos(await abrir("empresaA", { situacao: "lixo" }))).toEqual(["A-1", "A-2"]);
+  });
+});
+
+describe("pedidos e contratos nos painéis", () => {
+  it("somam no comprometido e no resultado, com alerta do que está atrasado ou em dúvida, e só para quem vê a obra", async () => {
+    const base = { empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"] };
+    const [i] = await getDb().insert(integracao).values({ empresaId: fx.ids.empresaA, erp: "sienge", nome: "S", endereco: fx.tag }).returning({ id: integracao.id });
+    const compra = { ...base, integracaoId: i!.id, obraOrigem: "101", situacao: "autorizado" as const, valorCentavos: 500_00 };
+    const [p, c] = await getDb()
+      .insert(compromisso)
+      .values([
+        { ...compra, tipo: "pedido", idOrigem: "1", numero: "PC 1", atrasado: true, saldoCentavos: 300_00, contaCentavos: 300_00 },
+        { ...compra, tipo: "contrato", idOrigem: "2", numero: "CT 2", saldoCentavos: 500_00, previstoCentavos: 120_00, duvidaCentavos: 120_00, contaCentavos: 380_00 },
+      ])
+      .returning({ id: compromisso.id });
+    await getDb().insert(compromissoApropriacao).values([
+      { ...base, compromissoId: p!.id, itemCodigo: "01.001", saldoCentavos: 300_00, contaCentavos: 300_00 },
+      { ...base, compromissoId: c!.id, itemCodigo: "01.002", saldoCentavos: 500_00, contaCentavos: 380_00 },
+    ]);
+
+    const { dados } = await carregarPainelDaObra(fx.ctx.empresaA, fx.obraId["A-1"], HOJE);
+    expect(dados!.etapas).toMatchObject([{ nome: "Fundação", orcado: 1_000_00, pago: 800_00, aPagar: 400_00, pedidos: 680_00 }]);
+    expect(custoNoFim(dados!.etapas)).toBe(1_880_00);
+    // O caixa não muda: pedido e contrato ainda não têm data de pagamento.
+    expect(dados!.caixa).toMatchObject({ saldoHoje: 1_650_00, entra: 700_00, sai: 400_00 });
+    expect(dados!.analises.filter((a) => a.destino === "suprimentos").map((a) => a.titulo)).toEqual(["Entregas atrasadas", "Compras a conferir"]);
+
+    const geral = await carregarPainelGeral(fx.ctx.empresaA, filtrosPainelGeralSchema.parse({}), HOJE);
+    expect(geral.obras[0]).toMatchObject({ soma: { pedidos: 680_00 }, resultado: { custo: 1_880_00, resultado: 3_120_00 } });
+    expect(geral.total.pedidos).toBe(680_00);
+    expect((await carregarPainelGeral(fx.ctx.clienteA, filtrosPainelGeralSchema.parse({}), HOJE)).total.pedidos).toBe(680_00);
+    const deB = await carregarPainelGeral(fx.ctx.empresaB, filtrosPainelGeralSchema.parse({ empresa: fx.ids.empresaA }), HOJE);
+    expect(deB.total.pedidos).toBe(0);
   });
 });

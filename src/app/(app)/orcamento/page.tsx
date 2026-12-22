@@ -5,10 +5,10 @@ import { SemObra } from "@/components/painel/sem-obra";
 import { requireContext } from "@/features/auth/session";
 import { can } from "@/features/auth/policies";
 import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoes";
-import { LEGENDA_DO_ORCADO } from "@/features/resultado/components/barra-do-orcado";
+import { legendaDoOrcado } from "@/features/resultado/components/barra-do-orcado";
 import { TabelaPorEtapa, TabelaPorUnidade, temOrcado } from "@/features/resultado/components/tabela-orcamento";
 import { filtrosOrcamentoSchema } from "@/features/resultado/filtros";
-import { textoDaLeitura } from "@/features/resultado/lido";
+import { oQueEhComprometido, textoDaLeitura } from "@/features/resultado/lido";
 import { carregarOrcamento } from "@/features/resultado/orcamento";
 import { CUSTO_NATUREZAS, CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import { umValorPorParam } from "@/lib/url";
@@ -56,7 +56,7 @@ export default async function OrcamentoPage({ searchParams }: PageProps<"/orcame
         <Bloco
           titulo={comparar ? "Orçado, comprometido e pago" : "Comprometido e pago"}
           nota="em reais, sem centavos"
-          acoes={comparar && <Legenda itens={LEGENDA_DO_ORCADO} />}
+          acoes={comparar && <Legenda itens={legendaDoOrcado(d.total)} />}
         >
           {d.etapas.length === 0 ? (
             <p className="py-6 text-sm text-muted-foreground">Esta obra ainda não tem orçamento nem custos{filtrado ? " neste filtro" : ""}.</p>
@@ -66,7 +66,7 @@ export default async function OrcamentoPage({ searchParams }: PageProps<"/orcame
             <TabelaPorEtapa d={d} />
           )}
           <p className="text-xs text-muted-foreground">
-            Comprometido é o que já foi pago mais o que está a pagar. O saldo de pedidos e contratos ainda não entra na conta.{" "}
+            {oQueEhComprometido([d.obra])}{" "}
             {comparar ? "Saldo é o orçado menos o comprometido." : `Esta obra não tem orçamento${filtrado ? " neste filtro" : ""}: por isso não há saldo nem percentual.`}
           </p>
         </Bloco>

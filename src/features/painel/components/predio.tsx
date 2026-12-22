@@ -36,6 +36,7 @@ export function Predio({ etapas }: { etapas: LinhaEtapa[] }) {
                     {p.pago > 0 && <span className="bg-pago" style={{ width: largura(p.pago) }} />}
                     {p.comNota > 0 && <span className="bg-a-pagar" style={{ width: largura(p.comNota) }} />}
                     {p.previsao > 0 && <span className="bg-previsao" style={{ width: largura(p.previsao) }} />}
+                    {p.pedidos > 0 && <span className="bg-pedidos" style={{ width: largura(p.pedidos) }} />}
                   </>
                 )}
               </span>

@@ -1,6 +1,6 @@
 import { Legenda } from "@/components/painel/bloco";
-import { type LinhaEtapa, comprometido, porNatureza } from "@/features/resultado/calculos";
-import { LEGENDA_DO_ORCADO, partesDaBarra } from "@/features/resultado/components/barra-do-orcado";
+import { type LinhaEtapa, comprometido, porNatureza, somar } from "@/features/resultado/calculos";
+import { legendaDoOrcado, partesDaBarra } from "@/features/resultado/components/barra-do-orcado";
 import { CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import { formatBRL, formatBRLCurto } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
@@ -15,7 +15,7 @@ export function CustoPorNatureza({ etapas, orcado }: { etapas: LinhaEtapa[]; orc
     return { natureza, soma, valor, partes: partesDaBarra({ ...soma, orcado: valor }) };
   });
   const maior = Math.max(1, ...grupos.map((g) => Math.max(g.valor, comprometido(g.soma))));
-  const legenda = LEGENDA_DO_ORCADO.filter(([cor]) => (cor === "acima" ? grupos.some((g) => g.partes.excesso > 0) : cor !== "aComprometer" || orcado > 0));
+  const legenda = legendaDoOrcado(somar(etapas)).filter(([cor]) => (cor === "acima" ? grupos.some((g) => g.partes.excesso > 0) : cor !== "aComprometer" || orcado > 0));
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
       <ul className="grid gap-4">
@@ -24,7 +24,8 @@ export function CustoPorNatureza({ etapas, orcado }: { etapas: LinhaEtapa[]; orc
             ["bg-pago", p.pago],
             ["bg-a-pagar", p.comNota],
             ["bg-previsao", p.previsao],
-            ["bg-a-comprometer ring-1 ring-border ring-inset", Math.max(0, valor - p.pago - p.comNota - p.previsao)],
+            ["bg-pedidos", p.pedidos],
+            ["bg-a-comprometer ring-1 ring-border ring-inset", Math.max(0, valor - p.pago - p.comNota - p.previsao - p.pedidos)],
             ["bg-alerta", p.excesso],
           ] as const;
           return (
@@ -43,6 +44,7 @@ export function CustoPorNatureza({ etapas, orcado }: { etapas: LinhaEtapa[]; orc
               </div>
               <span className="sr-only">
                 Pago {formatBRL(soma.pago)}, a pagar {formatBRL(soma.aPagar)}
+                {soma.pedidos > 0 && `, em pedidos e contratos ${formatBRL(soma.pedidos)}`}
               </span>
             </li>
           );

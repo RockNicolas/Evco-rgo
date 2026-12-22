@@ -12,8 +12,8 @@ import { TabelaDeObras } from "@/features/painel/components/tabela-de-obras";
 import { filtrosPainelGeralSchema } from "@/features/painel/filtros";
 import { type PainelGeral, carregarPainelGeral } from "@/features/painel/queries";
 import { type Soma, comprometido, passouDoOrcado, somarComOrcado } from "@/features/resultado/calculos";
-import { LEGENDA_DO_ORCADO } from "@/features/resultado/components/barra-do-orcado";
-import { textoDaLeitura } from "@/features/resultado/lido";
+import { legendaDoOrcado } from "@/features/resultado/components/barra-do-orcado";
+import { oQueEhComprometido, textoDaLeitura } from "@/features/resultado/lido";
 import { formatDateBR } from "@/lib/dates";
 import type { ObraStatus } from "@/lib/domain";
 import { formatBRLCurto } from "@/lib/money";
@@ -104,7 +104,7 @@ function Painel({ p }: { p: PainelGeral }) {
       <div className="grid gap-4 xl:grid-cols-2">
         <Bloco titulo="Quanto do orçado já foi assumido?">
           <ColunasDoOrcado obras={obras.map((o) => ({ id: o.obra.id, codigo: o.obra.codigo, nome: o.obra.nome, soma: o.soma }))} />
-          <Legenda itens={LEGENDA_DO_ORCADO} />
+          <Legenda itens={legendaDoOrcado(total)} />
         </Bloco>
         <Bloco titulo="Precisam de atenção">
           <PrecisamDeAtencao obras={obras} />
@@ -114,8 +114,8 @@ function Painel({ p }: { p: PainelGeral }) {
       <Bloco titulo="Resultado por obra" nota="em milhares de reais">
         <TabelaDeObras obras={obras} total={total} resultado={resultado} comEmpresa={new Set(obras.map((o) => o.obra.empresaId)).size > 1} />
         <p className="text-xs text-muted-foreground">
-          Executado e previsto são do último mês medido de cada obra. Comprometido é o que já foi pago mais o que está a pagar; pedidos e contratos ainda não entram. Custo no fim: em cada etapa, o maior entre o orçado e o comprometido;
-          na obra concluída, o que ela gastou. Resultado previsto: a receita da obra menos o custo no fim.
+          Executado e previsto são do último mês medido de cada obra. {oQueEhComprometido(obras.map((o) => o.obra))} Custo no fim: em cada etapa, o maior entre o orçado e o comprometido; na obra concluída, o comprometido dela. Resultado
+          previsto: a receita da obra menos o custo no fim.
         </p>
       </Bloco>
     </>

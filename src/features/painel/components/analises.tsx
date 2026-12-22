@@ -9,6 +9,7 @@ export const destinoDaAnalise = (a: Analise, obra: string): string =>
     avanco: `/obras/${obra}/avanco`,
     a_pagar: comParams("/contas-a-pagar", { obra, prazo: "vencidas" }),
     caixa: comParams("/contas-a-pagar", { obra, prazo: "todas" }),
+    suprimentos: comParams("/suprimentos", { obra }),
   })[a.destino];
 
 /** Análises prontas: cada uma leva à tela que explica o número. */

@@ -103,7 +103,8 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
           alerta={passouDoOrcado(total)}
           frase={
             <>
-              comprometido{bps === null ? "" : `, ${formatBRLCurto(comprometido(total))}`}. Já pago: {formatBRLCurto(total.pago)}. Pedidos e contratos ainda não entram.
+              comprometido{bps === null ? "" : `, ${formatBRLCurto(comprometido(total))}`}. Já pago: {formatBRLCurto(total.pago)}.{" "}
+              {d.obra.suprimentosLidoEm === null ? "Esta obra não traz pedidos nem contratos." : `Em pedidos e contratos: ${formatBRLCurto(total.pedidos)}.`}
             </>
           }
           link={{ href: comParams("/orcamento", { obra }), texto: "Ver por etapa" }}
@@ -123,6 +124,7 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
               <ColunasDoCaixa caixa={caixa} />
               <p className="text-xs text-muted-foreground">
                 O saldo do banco ainda não é lido. O que está vencido conta para já.
+                {total.pedidos > 0 && ` Fora desta conta: ${formatBRLCurto(total.pedidos)} de pedidos e contratos, que ainda não têm data de pagamento.`}
                 {(caixa.semVencimento.entra !== 0 || caixa.semVencimento.sai !== 0) && ` Sem data e fora da conta: ${formatBRL(caixa.semVencimento.entra)} a receber e ${formatBRL(caixa.semVencimento.sai)} a pagar.`}
               </p>
             </>

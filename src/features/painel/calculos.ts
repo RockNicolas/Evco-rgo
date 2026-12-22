@@ -23,7 +23,7 @@ function fechar(receita: number | null, custo: number | null): ResultadoPrevisto
   return { receita, custo, resultado: receita - custo, bps: receita > 0 ? Math.round(((receita - custo) / receita) * 10_000) : null };
 }
 
-/** Terminada, a obra custou o que gastou e ainda deve: o orçado que sobrou não será mais gasto. */
+/** Terminada, a obra custou o que gastou, o que ainda deve e o que ainda está comprado: o orçado que sobrou não será mais gasto. */
 function custoPrevisto(etapas: readonly LinhaEtapa[], status: ObraStatus): number | null {
   const soma = somar(etapas);
   if (status === "concluida" && comprometido(soma) > 0) return comprometido(soma);
@@ -169,7 +169,7 @@ const FUNDACAO = /funda[cç]|infra-?estrutura/i;
  */
 export function andaresDaObra(etapas: readonly LinhaEtapa[]): { andares: Andar[]; subsolo: number } {
   const diretas = etapas.filter((e) => e.natureza === "direto" && e.etapaId !== null).sort(porCodigo);
-  const tamanho = (e: LinhaEtapa) => Math.max(e.orcado, e.pago + e.aPagar);
+  const tamanho = (e: LinhaEtapa) => Math.max(e.orcado, comprometido(e));
   const maiores = new Set([...diretas].sort((a, b) => tamanho(b) - tamanho(a)).slice(0, diretas.length > MAX_ANDARES ? MAX_ANDARES - 1 : MAX_ANDARES));
   const visiveis = diretas.filter((e) => maiores.has(e));
   const resto = diretas.filter((e) => !maiores.has(e));

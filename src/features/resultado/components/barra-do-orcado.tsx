@@ -3,23 +3,30 @@ import { formatPct } from "@/lib/percent";
 import { cn } from "@/lib/utils";
 import { type Soma, comprometido, comprometidoBps, passouDoOrcado } from "../calculos";
 
-/** O orçado repartido: as mesmas cores e palavras na tabela do Orçamento e nas colunas do Painel geral. */
-export const LEGENDA_DO_ORCADO: [Cor, string][] = [
-  ["pago", "Pago"],
-  ["aPagar", "A pagar com nota"],
-  ["previsao", "Previsão, sem nota"],
-  ["aComprometer", "A comprometer"],
-  ["acima", "Acima do orçado"],
-];
+export type ParteDoOrcado = Extract<Cor, "pago" | "aPagar" | "previsao" | "pedidos" | "aComprometer" | "acima">;
+
+/** Como cada parte é chamada: as mesmas palavras na legenda, no balão e no texto de quem ouve a tela. */
+export const PARTE_DO_ORCADO: Record<ParteDoOrcado, string> = {
+  pago: "Pago",
+  aPagar: "A pagar com nota",
+  previsao: "Previsão, sem nota",
+  pedidos: "Pedidos e contratos",
+  aComprometer: "A comprometer",
+  acima: "Acima do orçado",
+};
+
+/** O orçado repartido: a mesma legenda no Orçamento e nos painéis. Sem nada comprado a caminho, essa cor não aparece. */
+export const legendaDoOrcado = (total: Soma): [Cor, string][] =>
+  (Object.entries(PARTE_DO_ORCADO) as [ParteDoOrcado, string][]).filter(([cor]) => cor !== "pedidos" || total.pedidos !== 0);
 
 /** Fração da largura que vale 100% do orçado: o que sobra à direita mostra o excesso. */
 const MARCA = 0.85;
 
 /**
- * Reparte o comprometido dentro do orçado, na ordem em que o dinheiro anda (pago, com nota, sem nota), e
- * separa o que passou. Valores negativos (estornos maiores que os custos) não têm comprimento.
+ * Reparte o comprometido dentro do orçado, do mais certo para o menos (pago, com nota, sem nota, só comprado),
+ * e separa o que passou. Valores negativos (estornos maiores que os custos) não têm comprimento.
  */
-export function partesDaBarra(s: Soma): { pago: number; comNota: number; previsao: number; excesso: number } {
+export function partesDaBarra(s: Soma): { pago: number; comNota: number; previsao: number; pedidos: number; excesso: number } {
   let cabe = Math.max(0, s.orcado);
   const encaixar = (v: number) => {
     const parte = Math.min(Math.max(0, v), cabe);
@@ -29,7 +36,8 @@ export function partesDaBarra(s: Soma): { pago: number; comNota: number; previsa
   const pago = encaixar(s.pago);
   const comNota = encaixar(s.aPagar - s.previsao);
   const previsao = encaixar(s.previsao);
-  return { pago, comNota, previsao, excesso: Math.max(0, comprometido(s) - Math.max(0, s.orcado)) };
+  const pedidos = encaixar(s.pedidos);
+  return { pago, comNota, previsao, pedidos, excesso: Math.max(0, comprometido(s) - Math.max(0, s.orcado)) };
 }
 
 /** Percentual sem casas; logo acima de 100% ganha uma, para "100%" nunca aparecer como estouro. */
@@ -49,6 +57,7 @@ export function BarraDoOrcado({ soma, className }: { soma: Soma; className?: str
           {p.pago > 0 && <div className="shrink-0 bg-pago" style={{ width: largura(p.pago) }} />}
           {p.comNota > 0 && <div className="shrink-0 bg-a-pagar" style={{ width: largura(p.comNota) }} />}
           {p.previsao > 0 && <div className="shrink-0 bg-previsao" style={{ width: largura(p.previsao) }} />}
+          {p.pedidos > 0 && <div className="shrink-0 bg-pedidos" style={{ width: largura(p.pedidos) }} />}
           {p.excesso > 0 && <div className="shrink-0 bg-alerta" style={{ width: largura(p.excesso) }} />}
         </div>
         <div className="absolute -inset-y-0.5 w-0.5 bg-foreground/70" style={{ left: `${MARCA * 100}%` }} />

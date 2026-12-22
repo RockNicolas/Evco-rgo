@@ -2,9 +2,11 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { visivelObra, visivelPorObra } from "@/features/auth/scope-filters";
+import { comprometido, somar } from "@/features/resultado/calculos";
+import { somasPorEtapa } from "@/features/resultado/queries";
 import { ActionError } from "@/lib/action-result";
 import type { ObraStatus } from "@/lib/domain";
-import { etapa, lancamento, obra, orcamento, organization } from "@/server/db/schema";
+import { etapa, lancamento, obra, organization } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
 import type { ObraInput } from "./schema";
 
@@ -68,25 +70,20 @@ export type ResumoObra = {
   custoRealizadoCentavos: number;
   custoComprometidoCentavos: number;
   receitaRealizadaCentavos: number;
+  /** false = a obra não lê pedidos nem contratos: o comprometido é só o pago e o a pagar. */
+  comSuprimentos: boolean;
 };
 
-const soma = (condicao: ReturnType<typeof sql>) =>
-  sql<string>`coalesce(sum(${lancamento.valorCentavos}) filter (where ${condicao}), 0)::bigint`;
-
-/** Números rápidos da obra (a análise completa vive nos dashboards). Só operacional entra. */
+/** Números rápidos da obra, na mesma base dos painéis (features/resultado). Só operacional entra. */
 export async function resumoObra(ctx: AppContext, obraId: string): Promise<ResumoObra> {
   return withScope(ctx, async (tx) => {
     const [etapas] = await tx.select({ n: count() }).from(etapa).where(eq(etapa.obraId, obraId));
-    const [orc] = await tx
-      .select({ total: sql<string>`coalesce(sum(${orcamento.valorPrevistoCentavos}), 0)::bigint` })
-      .from(orcamento)
-      .where(and(eq(orcamento.obraId, obraId), eq(orcamento.vigente, true)));
+    const [o] = await tx.select({ lidoEm: obra.suprimentosLidoEm }).from(obra).where(and(eq(obra.id, obraId), visivelObra(ctx, obra)));
+    const custo = somar(await somasPorEtapa(tx, ctx, { obraId }));
     const [l] = await tx
       .select({
         n: count(),
-        custoRealizado: soma(sql`${lancamento.tipo} = 'custo' and ${lancamento.situacao} = 'realizado' and ${lancamento.classe} = 'operacional'`),
-        custoComprometido: soma(sql`${lancamento.tipo} = 'custo' and ${lancamento.classe} = 'operacional'`),
-        receitaRealizada: soma(sql`${lancamento.tipo} = 'receita' and ${lancamento.situacao} = 'realizado' and ${lancamento.classe} = 'operacional'`),
+        receitaRealizada: sql<string>`coalesce(sum(${lancamento.valorCentavos}) filter (where ${lancamento.tipo} = 'receita' and ${lancamento.situacao} = 'realizado' and ${lancamento.classe} = 'operacional'), 0)::bigint`,
       })
       .from(lancamento)
       .where(
@@ -99,10 +96,11 @@ export async function resumoObra(ctx: AppContext, obraId: string): Promise<Resum
     return {
       totalEtapas: etapas?.n ?? 0,
       totalLancamentos: l?.n ?? 0,
-      orcamentoCentavos: Number(orc?.total ?? 0),
-      custoRealizadoCentavos: Number(l?.custoRealizado ?? 0),
-      custoComprometidoCentavos: Number(l?.custoComprometido ?? 0),
+      orcamentoCentavos: custo.orcado,
+      custoRealizadoCentavos: custo.pago,
+      custoComprometidoCentavos: comprometido(custo),
       receitaRealizadaCentavos: Number(l?.receitaRealizada ?? 0),
+      comSuprimentos: Boolean(o?.lidoEm),
     };
   });
 }

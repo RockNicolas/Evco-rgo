@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { type Soma, comprometido, saldo } from "@/features/resultado/calculos";
+import { oQueEhComprometido } from "@/features/resultado/lido";
 import type { OrcamentoExportado } from "@/features/resultado/orcamento";
 import { CUSTO_NATUREZA_LABEL } from "@/lib/domain";
 import type { MetaRelatorio } from "./meta";
@@ -10,6 +11,7 @@ const VALORES: ColunaPlanilha[] = [
   { titulo: "Pago", chave: "pago", largura: 18, formato: FMT.dinheiro },
   { titulo: "A pagar com nota", chave: "comNota", largura: 18, formato: FMT.dinheiro },
   { titulo: "Previsão, sem nota", chave: "previsao", largura: 18, formato: FMT.dinheiro },
+  { titulo: "Pedidos e contratos", chave: "pedidos", largura: 18, formato: FMT.dinheiro },
   { titulo: "Comprometido", chave: "comprometido", largura: 18, formato: FMT.dinheiro },
   { titulo: "Saldo", chave: "saldo", largura: 18, formato: FMT.dinheiro },
   { titulo: "% comprometido", chave: "pct", largura: 14, formato: FMT.percentual },
@@ -21,6 +23,7 @@ const valores = (s: Soma, total: Soma) => ({
   pago: reais(s.pago),
   comNota: reais(s.aPagar - s.previsao),
   previsao: reais(s.previsao),
+  pedidos: reais(s.pedidos),
   comprometido: reais(comprometido(s)),
   saldo: total.orcado > 0 ? reais(saldo(s)) : null,
   pct: s.orcado > 0 ? comprometido(s) / s.orcado : null,
@@ -29,7 +32,7 @@ const valores = (s: Soma, total: Soma) => ({
 function totais(ws: ExcelJS.Worksheet, linhas: number, total: Soma, chave: string) {
   if (linhas === 0) return;
   const v = valores(total, total);
-  const somas = (["orcado", "pago", "comNota", "previsao", "comprometido", "saldo"] as const).flatMap((c) => (v[c] === null ? [] : [{ chave: c, total: v[c] }]));
+  const somas = (["orcado", "pago", "comNota", "previsao", "pedidos", "comprometido", "saldo"] as const).flatMap((c) => (v[c] === null ? [] : [{ chave: c, total: v[c] }]));
   linhaDeTotais(ws, 2, linhas + 1, somas, { chave, texto: "Total" }).getCell("pct").value = v.pct;
 }
 
@@ -64,7 +67,7 @@ export async function gerarOrcamentoXlsx(d: OrcamentoExportado, meta: MetaRelato
   const info = abaFiltros(wb, "Filtros", meta);
   info.addRow([]);
   const saldoOuNao = d.total.orcado > 0 ? "Saldo é o orçado menos o comprometido: negativo quer dizer que passou do orçado." : "Sem orçamento não há saldo nem percentual: as duas colunas ficam em branco.";
-  for (const nota of ["Comprometido é o que já foi pago mais o que está a pagar. O saldo de pedidos e contratos ainda não entra.", saldoOuNao]) {
+  for (const nota of [oQueEhComprometido([d.obra]), saldoOuNao]) {
     info.addRow([nota]).font = { italic: true, color: { argb: "FF6B7280" } };
   }
   return Buffer.from(await wb.xlsx.writeBuffer());

@@ -1,6 +1,6 @@
 import type { AppContext } from "@/features/auth/context";
 import { withScope } from "@/server/db/scope";
-import { type LinhaEtapa, type Soma, acimaDoOrcado, porCodigo, somar } from "./calculos";
+import { type LinhaEtapa, type Soma, acimaDoOrcado, comprometido, porCodigo, somar } from "./calculos";
 import { SEM_ETAPA } from "./constantes";
 import { type EtapaAberta, type FiltrosOrcamento, chaveEtapa } from "./filtros";
 import {
@@ -41,7 +41,7 @@ const ordemDosItens = (a: LinhaItem, b: LinhaItem) => porCodigo(a, b) || (a.unid
 export function etapaInicial(etapas: readonly LinhaEtapa[]): LinhaEtapa | undefined {
   const pior = acimaDoOrcado(etapas)[0];
   if (pior) return etapas.find((e) => e.etapaId === pior.etapaId && e.natureza === pior.natureza);
-  return [...etapas].sort((a, b) => b.orcado - a.orcado || b.pago + b.aPagar - (a.pago + a.aPagar))[0];
+  return [...etapas].sort((a, b) => b.orcado - a.orcado || comprometido(b) - comprometido(a))[0];
 }
 
 export async function carregarOrcamento(ctx: AppContext, pedido: FiltrosOrcamento): Promise<TelaOrcamento> {

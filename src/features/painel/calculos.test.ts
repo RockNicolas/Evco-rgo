@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { ComparativoMes } from "@/features/avanco/comparativo";
 import type { LinhaEtapa } from "@/features/resultado/calculos";
-import { analisarObra } from "./analises";
+import { SEM_COMPRAS, analisarObra as analisar } from "./analises";
 import { andaresDaObra, estaAtrasada, montarCurva, preverCaixa, resultadoPrevisto, situacaoFisica, somarResultados } from "./calculos";
 
 const HOJE = "2026-12-21";
 const semNbsp = (t: string) => t.replaceAll("\u00a0", " ");
 
-const etapa = (codigo: string | null, nome: string, orcado: number, pago: number, aPagar = 0, natureza: LinhaEtapa["natureza"] = "direto"): LinhaEtapa => ({
-  etapaId: codigo, codigo, nome, natureza, orcado: orcado * 100, pago: pago * 100, aPagar: aPagar * 100, previsao: 0,
+const etapa = (codigo: string | null, nome: string, orcado: number, pago: number, aPagar = 0, natureza: LinhaEtapa["natureza"] = "direto", pedidos = 0): LinhaEtapa => ({
+  etapaId: codigo, codigo, nome, natureza, orcado: orcado * 100, pago: pago * 100, aPagar: aPagar * 100, previsao: 0, pedidos: pedidos * 100,
 });
+/** Sem pedidos nem contratos, a menos que o teste diga. */
+const analisarObra = (e: Omit<Parameters<typeof analisar>[0], "compras"> & { compras?: Partial<typeof SEM_COMPRAS> }) => analisar({ ...e, compras: { ...SEM_COMPRAS, ...e.compras } });
 const mes = (competencia: string, planejadoAcumBps: number | null, realizadoAcumBps: number | null): ComparativoMes => ({
   competencia, planejadoMesBps: null, planejadoAcumBps, realizadoMesBps: null, realizadoAcumBps, desvioAcumBps: null,
 });
@@ -44,6 +46,8 @@ describe("resultadoPrevisto", () => {
     const receita = { contratada: 600_00, recebida: 0, aReceber: 0 };
     expect(resultadoPrevisto(receita, etapas, "concluida")).toEqual({ receita: 600_00, custo: 130_00, resultado: 470_00, bps: 7833 });
     expect(resultadoPrevisto(receita, [etapa(null, "Sem etapa", 0, 20)], "concluida")).toMatchObject({ custo: 20_00, resultado: 580_00 });
+    // Pedido ainda aberto numa obra concluída continua sendo compromisso.
+    expect(resultadoPrevisto(receita, [etapa("1", "Fundação", 100, 20, 0, "direto", 30)], "concluida").custo).toBe(50_00);
     // Concluída sem nenhum custo lançado: o orçado ainda é a melhor resposta; sem ele, não há resposta.
     expect(resultadoPrevisto(receita, [etapa("1", "Fundação", 100, 0)], "concluida").custo).toBe(100_00);
     expect(resultadoPrevisto(receita, [], "concluida")).toMatchObject({ custo: null, resultado: null });
@@ -184,5 +188,15 @@ describe("analisarObra", () => {
     const detalhe = (caixa: ReturnType<typeof preverCaixa>) => semNbsp(analisarObra({ etapas: [], fisico: null, caixa, vencidas: 0 })[0]!.detalhe);
     expect(detalhe(preverCaixa(-5_000_00, [], HOJE))).toBe("Faltam R$ 5 mil hoje.");
     expect(detalhe(preverCaixa(-5_000_00, [{ vencimento: "2027-01-05", entra: 0, sai: 1_000_00 }], HOJE))).toBe("Faltam R$ 5 mil hoje. Chega a R$ 6 mil em 05/01/2027.");
+  });
+
+  it("compras: entrega atrasada e valor que pode já estar no contas a pagar levam a Suprimentos", () => {
+    const base = { etapas: [etapa("1", "Fundação", 100, 50)], fisico: null, caixa: null, vencidas: 0 };
+    const r = analisarObra({ ...base, compras: { emDuvida: 200_000_00, atrasados: 2, porEntregar: 90_000_00 } });
+    expect(r.filter((a) => a.destino === "suprimentos").map((a) => [a.titulo, semNbsp(a.detalhe)])).toEqual([
+      ["Entregas atrasadas", "2 pedidos passaram da data, com R$ 90 mil por entregar."],
+      ["Compras a conferir", "R$ 200 mil parecem já estar no contas a pagar e não foram somados de novo."],
+    ]);
+    expect(analisarObra(base).some((a) => a.destino === "suprimentos")).toBe(false);
   });
 });

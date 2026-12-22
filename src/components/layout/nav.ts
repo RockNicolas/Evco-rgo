@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, Tags, Users } from "lucide-react";
+import { Building2, CalendarClock, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, ShoppingCart, Tags, Users } from "lucide-react";
 import type { AppContext } from "@/features/auth/context";
 import { can, type Resource } from "@/features/auth/policies";
 
@@ -28,6 +28,7 @@ const NAV: NavGroup[] = [
     id: "custos",
     items: [
       { title: "Orçamento", href: "/orcamento", icon: ListTree, resource: "orcamento", daObra: true },
+      { title: "Suprimentos", href: "/suprimentos", icon: ShoppingCart, resource: "lancamento", daObra: true },
       { title: "Contas a pagar", href: "/contas-a-pagar", icon: CalendarClock, resource: "lancamento", daObra: true },
       { title: "Contas pagas", href: "/contas-pagas", icon: ReceiptText, resource: "lancamento", daObra: true },
     ],

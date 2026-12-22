@@ -37,7 +37,7 @@ export default async function ObraResumoPage({ params }: PageProps<"/obras/[obra
         <Kpi
           titulo="Custo comprometido"
           valor={formatBRL(r.custoComprometidoCentavos)}
-          descricao="Pago + a pagar, operacional"
+          descricao={r.comSuprimentos ? "Pago, a pagar e o que falta dos pedidos e contratos" : "Pago e a pagar. Esta obra não traz pedidos nem contratos"}
         />
         <Kpi titulo="Receita realizada" valor={formatBRL(r.receitaRealizadaCentavos)} descricao={`Margem realizada: ${formatBRL(margem)}`} />
       </div>

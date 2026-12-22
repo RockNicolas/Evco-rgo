@@ -5,16 +5,7 @@ import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatBRL, formatBRLCurto } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { type Cor, Marca } from "./bloco";
-
-const FUNDO: Record<Cor, string> = {
-  pago: "bg-pago",
-  aPagar: "bg-a-pagar",
-  previsao: "bg-previsao",
-  aComprometer: "bg-a-comprometer",
-  acima: "bg-alerta",
-  entra: "bg-entra",
-};
+import { type Cor, FUNDO, Marca } from "./bloco";
 
 export type Coluna = {
   chave: string;

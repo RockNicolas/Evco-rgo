@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-/** Paginação por links (servidor), preservando os demais parâmetros da URL. */
+/** Paginação por links (servidor), preservando os demais parâmetros da URL. `param` = nome dela na URL, quando há mais de uma na tela. */
 export function PaginationLinks({
   basePath,
   params,
   pagina,
   totalPaginas,
   total,
+  param = "pagina",
 }: {
   basePath: string;
   params: Record<string, string | undefined>;
   pagina: number;
   totalPaginas: number;
   total: number;
+  param?: string;
 }) {
   const href = (p: number) => {
     const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (v && k !== "pagina") qs.set(k, v);
-    if (p > 1) qs.set("pagina", String(p));
+    for (const [k, v] of Object.entries(params)) if (v && k !== param) qs.set(k, v);
+    if (p > 1) qs.set(param, String(p));
     const texto = qs.toString();
     return texto ? `${basePath}?${texto}` : basePath;
   };

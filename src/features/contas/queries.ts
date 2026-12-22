@@ -1,14 +1,12 @@
-import { type SQL, and, eq, sql } from "drizzle-orm";
+import { type SQL, and, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { AppContext } from "@/features/auth/context";
 import { type Vencimentos, agruparPorFaixa } from "@/features/dashboards/faixas";
 import { type Mes, adicionarMeses, diasEntre, mesDe, mesesEntre, primeiroDiaDoMes, ultimoDiaDoMes } from "@/features/dashboards/periodo";
 import { type Recorte, comBase, daCarteira, doRecorte } from "@/features/resultado/base";
-import { porCodigo } from "@/features/resultado/calculos";
-import { SEM_ETAPA } from "@/features/resultado/constantes";
-import { type ObraEscolhida, type Unidade, obrasVisiveis, unidadesDaObra } from "@/features/resultado/queries";
+import { type EtapaOpcao, type ObraEscolhida, type Unidade, etapasDaObra, obrasVisiveis, soDaObra, unidadesDaObra } from "@/features/resultado/queries";
 import type { LancamentoClasse } from "@/lib/domain";
-import { baixaSemPagamento, etapa } from "@/server/db/schema";
+import { baixaSemPagamento } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
 import { type FiltrosAPagar, type FiltrosPagas, intervaloDoPrazo, mesesDoGrafico } from "./filtros";
 
@@ -129,28 +127,14 @@ export type OpcoesContas = {
   empresas: { id: string; nome: string }[];
   obras: ObraEscolhida[];
   unidades: Unidade[];
-  etapas: { id: string; codigo: string; nome: string }[];
+  etapas: EtapaOpcao[];
 };
 
 async function opcoes(tx: Tx, ctx: AppContext, obraId: string | undefined): Promise<OpcoesContas> {
   const obras = await obrasVisiveis(tx, ctx);
   const empresas = [...new Map(obras.map((o) => [o.empresaId, { id: o.empresaId, nome: o.empresaNome }])).values()];
   if (!obraId || !obras.some((o) => o.id === obraId)) return { empresas, obras, unidades: [], etapas: [] };
-  const unidades = await unidadesDaObra(tx, ctx, obraId);
-  const etapas = await tx
-    .select({ id: etapa.id, codigo: etapa.codigo, nome: etapa.nome })
-    .from(etapa)
-    .where(and(eq(etapa.obraId, obraId), sql`${etapa.paiId} is null`));
-  return { empresas, obras, unidades, etapas: etapas.sort(porCodigo) };
-}
-
-/** Ao trocar de obra, a unidade e a etapa da anterior ficam na URL: aqui elas deixam de valer. */
-function soDaObra<T extends { unidade?: string; etapa?: string }>(f: T, op: OpcoesContas): T {
-  return {
-    ...f,
-    unidade: op.unidades.some((u) => u.codigo === f.unidade) ? f.unidade : undefined,
-    etapa: f.etapa === SEM_ETAPA || op.etapas.some((e) => e.id === f.etapa) ? f.etapa : undefined,
-  };
+  return { empresas, obras, unidades: await unidadesDaObra(tx, ctx, obraId), etapas: await etapasDaObra(tx, obraId) };
 }
 
 export type ContasAPagar = {

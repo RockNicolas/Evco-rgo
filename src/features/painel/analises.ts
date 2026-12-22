@@ -5,7 +5,17 @@ import { formatBRLCurto } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { type CaixaPrevisto, type SituacaoFisica, estaAtrasada } from "./calculos";
 
-export type Analise = { tom: "alerta" | "bom"; titulo: string; detalhe: string; destino: "orcamento" | "a_pagar" | "avanco" | "caixa" };
+export type Analise = { tom: "alerta" | "bom"; titulo: string; detalhe: string; destino: "orcamento" | "a_pagar" | "avanco" | "caixa" | "suprimentos" };
+
+/** O que os pedidos e contratos da obra têm a dizer além do valor que somam. */
+export type ComprasDaObra = {
+  /** Saldo que não somou por parecer já previsto no contas a pagar, sem certeza (ver features/suprimentos/conta). */
+  emDuvida: number;
+  /** Pedidos com entrega atrasada e quanto falta entregar neles. */
+  atrasados: number;
+  porEntregar: number;
+};
+export const SEM_COMPRAS: ComprasDaObra = { emDuvida: 0, atrasados: 0, porEntregar: 0 };
 
 const MINIMO_NA_FAIXA = 3;
 
@@ -28,6 +38,7 @@ export function analisarObra(e: {
   caixa: CaixaPrevisto | null;
   /** Contas a pagar em aberto com vencimento anterior a hoje. */
   vencidas: number;
+  compras: ComprasDaObra;
 }): Analise[] {
   const alertas: Analise[] = [];
   const bons: Analise[] = [];
@@ -72,11 +83,19 @@ export function analisarObra(e: {
 
   if (e.vencidas > 0) alertas.push({ tom: "alerta", titulo: "Contas vencidas em aberto", detalhe: `${formatBRLCurto(e.vencidas)} já passaram do vencimento.`, destino: "a_pagar" });
 
+  const { emDuvida, atrasados, porEntregar } = e.compras;
+  if (atrasados > 0) {
+    alertas.push({ tom: "alerta", titulo: "Entregas atrasadas", detalhe: `${atrasados === 1 ? "1 pedido passou" : `${atrasados} pedidos passaram`} da data, com ${formatBRLCurto(porEntregar)} por entregar.`, destino: "suprimentos" });
+  }
+
   const soltas = e.etapas.filter((x) => x.etapaId === null);
   const semEtapa = soltas.reduce((s, x) => s + Math.max(0, comprometido(x) - x.orcado), 0);
   if (semEtapa > 0 && comOrcado) {
     const detalhe = soltas.some((x) => x.orcado > 0) ? "além do que foi orçado sem etapa" : "não têm etapa do orçamento";
     alertas.push({ tom: "alerta", titulo: "Custo fora das etapas", detalhe: `${formatBRLCurto(semEtapa)} ${detalhe}.`, destino: "orcamento" });
+  }
+  if (emDuvida > 0) {
+    alertas.push({ tom: "alerta", titulo: "Compras a conferir", detalhe: `${formatBRLCurto(emDuvida)} parecem já estar no contas a pagar e não foram somados de novo.`, destino: "suprimentos" });
   }
 
   return [...alertas, ...bons.slice(0, Math.max(0, MINIMO_NA_FAIXA - alertas.length))];

@@ -2,25 +2,29 @@ import { type AnyColumn, type SQL, and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { AppContext } from "@/features/auth/context";
 import { visivelPorObra } from "@/features/auth/scope-filters";
-import { etapa, lancamento, orcamento, orcamentoItem } from "@/server/db/schema";
+import { compromisso, etapa, lancamento, orcamento, orcamentoItem } from "@/server/db/schema";
 import { SEM_ETAPA } from "./constantes";
 import { edtSql } from "./edt";
 
 /**
- * Base comum de Orçamento, Contas a pagar, Contas pagas e Painel da obra: as mesmas duas tabelas
+ * Base comum dos painéis, Orçamento, Suprimentos, Contas a pagar e Contas pagas: as mesmas três tabelas
  * virtuais em todas as telas, para um número nunca depender de onde é lido.
  *
  * - `fatia`: cada custo, já dividido pela apropriação (unidade construtiva + item do orçamento). Custo
  *   sem apropriação é uma fatia só. A soma das fatias é a soma dos lançamentos, centavo a centavo.
+ * - `compra`: o saldo de cada pedido e contrato, dividido do mesmo jeito. `valor` é só a parte que ainda não
+ *   está em `fatia` (ver features/suprimentos/conta.ts), então as duas podem ser somadas; `saldo` é tudo o
+ *   que falta entregar ou medir.
  * - `orcada`: cada linha do orçamento vigente. Quando o ERP mandou os itens, valem os itens; senão, o
  *   resumo por etapa e categoria.
  *
- * As duas trazem a ETAPA (de primeiro nível), a NATUREZA e a chave da LINHA em que o valor se compara:
+ * As três trazem a ETAPA (de primeiro nível), a NATUREZA e a chave da LINHA em que o valor se compara:
  *   i:<unidade>:<EDT>        item do orçamento
  *   e:<etapa>                subetapa (quem não tem itens)
  *   c:<unidade>:<categoria>  custo ou orçamento sem item: compara pela categoria
+ *   p:<unidade>              pedido ou contrato sem item: não tem categoria
  *
- * Natureza: a da etapa; sem etapa, a da categoria.
+ * Natureza: a da etapa; sem etapa, a da categoria; pedido e contrato sem etapa são custo direto.
  */
 export type Recorte = {
   empresaId?: string;
@@ -37,13 +41,14 @@ const e = alias(etapa, "e");
 const i = alias(orcamentoItem, "i");
 const o = alias(orcamento, "o");
 const l = alias(lancamento, "l");
+const k = alias(compromisso, "k");
 
 /** O que o usuário enxerga, com os filtros de empresa e obra da tela. */
 export function daCarteira(ctx: Escopo, r: Pick<Recorte, "empresaId" | "obraId">, t: { empresaId: AnyColumn; obraId: AnyColumn }): SQL {
   return and(visivelPorObra(ctx, t), r.empresaId ? eq(t.empresaId, r.empresaId) : undefined, r.obraId ? eq(t.obraId, r.obraId) : undefined) ?? sql`true`;
 }
 
-/** Filtro de unidade e etapa sobre `fatia` ou `orcada`. */
+/** Filtro de unidade e etapa sobre `fatia`, `compra` ou `orcada`. */
 export function doRecorte(r: Pick<Recorte, "unidade" | "etapa">): SQL {
   return (
     and(
@@ -53,7 +58,7 @@ export function doRecorte(r: Pick<Recorte, "unidade" | "etapa">): SQL {
   );
 }
 
-/** Cabeçalho `with recursive ...` das consultas que leem `fatia` e/ou `orcada`. */
+/** Cabeçalho `with recursive ...` das consultas que leem `fatia`, `compra` e/ou `orcada`. */
 export function comBase(ctx: Escopo, r: Pick<Recorte, "empresaId" | "obraId">): SQL {
   return sql`with recursive
     etapas as (
@@ -138,5 +143,24 @@ export function comBase(ctx: Escopo, r: Pick<Recorte, "empresaId" | "obraId">): 
       left join etapas er on er.id = rz.raiz_id
       left join etapas es on es.id = l.etapa_id
       where l.tipo = 'custo' and ${daCarteira(ctx, r, l)}
+    ),
+    nome_unidade as (
+      select distinct on (obra_id, unidade_codigo) obra_id, unidade_codigo, unidade_nome from itens where unidade_nome is not null order by obra_id, unidade_codigo
+    ),
+    compra as (
+      select k.id as compromisso_id, k.obra_id, k.tipo, k.numero, k.fornecedor, k.descricao, k.prazo,
+        a.unidade_codigo, coalesce(a.unidade_nome, un.unidade_nome) as unidade_nome,
+        case when a.item_codigo <> '' then 'i:' || a.unidade_codigo || ':' || coalesce(io.edt, ${edtSql(sql`a.item_codigo`)}) else 'p:' || a.unidade_codigo end as linha,
+        case when a.item_codigo <> '' then coalesce(io.codigo, ic.codigo, a.item_codigo) end as linha_codigo,
+        case when a.item_codigo <> '' then coalesce(io.descricao, ic.descricao, 'Item ' || a.item_codigo) else 'Pedidos e contratos sem item' end as linha_nome,
+        ei.id as etapa_id, ei.codigo as etapa_codigo, ei.nome as etapa_nome, coalesce(ei.natureza, 'direto') as natureza,
+        a.saldo_centavos as saldo, a.conta_centavos as valor
+      from compromisso k
+      join compromisso_apropriacao a on a.compromisso_id = k.id
+      left join nome_unidade un on un.obra_id = k.obra_id and un.unidade_codigo = a.unidade_codigo
+      left join item_origem io on io.obra_id = k.obra_id and io.unidade_codigo = a.unidade_codigo and io.item_origem = a.item_codigo
+      left join item_edt ic on io.edt is null and ic.obra_id = k.obra_id and ic.unidade_codigo = a.unidade_codigo and ic.edt = ${edtSql(sql`a.item_codigo`)}
+      left join etapa_edt ei on a.item_codigo <> '' and ei.obra_id = k.obra_id and ei.edt = split_part(coalesce(io.edt, ${edtSql(sql`a.item_codigo`)}), '.', 1)
+      where ${daCarteira(ctx, r, k)}
     )`;
 }

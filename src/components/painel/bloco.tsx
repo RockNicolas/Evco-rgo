@@ -38,18 +38,21 @@ export function Numeros({ itens, rotulo }: { itens: Numero[]; rotulo: string }) 
   );
 }
 
-const CORES = {
+/** A cor de cada coisa, igual em legendas, barras e colunas. */
+export const FUNDO = {
   pago: "bg-pago",
   aPagar: "bg-a-pagar",
   previsao: "bg-previsao",
-  aComprometer: "bg-a-comprometer ring-1 ring-border ring-inset",
+  pedidos: "bg-pedidos",
+  aComprometer: "bg-a-comprometer",
   acima: "bg-alerta",
   entra: "bg-entra",
+  fora: "bg-muted-foreground/45",
 } as const;
-export type Cor = keyof typeof CORES;
+export type Cor = keyof typeof FUNDO;
 
 /** Quadradinho de cor que acompanha um texto: a cor nunca aparece sozinha. */
-export const Marca = ({ cor, className }: { cor: Cor; className?: string }) => <span aria-hidden className={cn("inline-block size-3 shrink-0 rounded-[2px]", CORES[cor], className)} />;
+export const Marca = ({ cor, className }: { cor: Cor; className?: string }) => <span aria-hidden className={cn("inline-block size-3 shrink-0 rounded-[2px]", FUNDO[cor], cor === "aComprometer" && "ring-1 ring-border ring-inset", className)} />;
 
 export function Legenda({ itens, className }: { itens: [Cor, string][]; className?: string }) {
   return (

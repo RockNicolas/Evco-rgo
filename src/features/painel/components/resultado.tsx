@@ -29,7 +29,8 @@ function Parcela({ rotulo, valor, detalhe, alerta, sinal }: { rotulo: string; va
 export function Resultado({ d }: { d: DadosDaObra }) {
   const { contratada, recebida } = d.receita;
   const { receita, custo, resultado, bps } = resultadoPrevisto(d.receita, d.etapas, d.obra.status);
-  const gasto = comprometido(somar(d.etapas));
+  const total = somar(d.etapas);
+  const gasto = comprometido(total);
   const terminada = d.obra.status === "concluida" && custo === gasto;
   const falta = [receita === null && "a receita", custo === null && "o orçamento"].filter(Boolean);
   return (
@@ -46,7 +47,7 @@ export function Resultado({ d }: { d: DadosDaObra }) {
           sinal="−"
           rotulo={terminada ? "Custo da obra" : "Custo previsto no fim"}
           valor={formatBRLCurto(custo)}
-          detalhe={terminada ? "Obra concluída: o que foi pago e o que falta pagar" : "Em cada etapa, o maior entre orçado e comprometido"}
+          detalhe={terminada ? `Obra concluída: o que foi pago e o que falta pagar${total.pedidos > 0 ? ", com pedidos e contratos em aberto" : ""}` : "Em cada etapa, o maior entre orçado e comprometido"}
         />
       )}
       {resultado === null ? (

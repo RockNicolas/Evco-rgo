@@ -9,12 +9,14 @@ export type Soma = {
   aPagar: number;
   /** Parte de `aPagar` que ainda não tem nota. */
   previsao: number;
+  /** Comprado e ainda não entregue nem medido, já sem o que está em `pago` ou `aPagar` (ver features/suprimentos/conta). */
+  pedidos: number;
 };
 
-export const SOMA_ZERO: Soma = { orcado: 0, pago: 0, aPagar: 0, previsao: 0 };
+export const SOMA_ZERO: Soma = { orcado: 0, pago: 0, aPagar: 0, previsao: 0, pedidos: 0 };
 
-/** Pago + a pagar. O saldo de pedidos e contratos entra aqui quando Suprimentos for lido. */
-export const comprometido = (s: Pick<Soma, "pago" | "aPagar">): number => s.pago + s.aPagar;
+/** Tudo o que a obra já assumiu: pago + a pagar + saldo de pedidos e contratos. */
+export const comprometido = (s: Pick<Soma, "pago" | "aPagar" | "pedidos">): number => s.pago + s.aPagar + s.pedidos;
 
 /** Quanto do orçado ainda não foi assumido (negativo = passou do orçado). */
 export const saldo = (s: Soma): number => s.orcado - comprometido(s);
@@ -26,7 +28,7 @@ export const comprometidoBps = (s: Soma): number | null => (s.orcado > 0 ? Math.
 export const passouDoOrcado = (s: Soma): boolean => (comprometidoBps(s) ?? 0) >= 10_005;
 
 export const somar = (partes: readonly Soma[]): Soma =>
-  partes.reduce<Soma>((t, p) => ({ orcado: t.orcado + p.orcado, pago: t.pago + p.pago, aPagar: t.aPagar + p.aPagar, previsao: t.previsao + p.previsao }), SOMA_ZERO);
+  partes.reduce<Soma>((t, p) => ({ orcado: t.orcado + p.orcado, pago: t.pago + p.pago, aPagar: t.aPagar + p.aPagar, previsao: t.previsao + p.previsao, pedidos: t.pedidos + p.pedidos }), SOMA_ZERO);
 
 /** Várias obras contra o orçado delas. Quem não tem orçamento fica de fora: o gasto dela não passou de nada. */
 export const somarComOrcado = (partes: readonly Soma[]): Soma => somar(partes.filter((p) => p.orcado > 0));

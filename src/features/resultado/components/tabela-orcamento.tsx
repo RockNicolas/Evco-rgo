@@ -128,7 +128,7 @@ export function TabelaPorEtapa({ d }: { d: DadosDoOrcamento }) {
                       escolhido && (
                         <tr key={`${i.linha}-documentos`}>
                           <td colSpan={colunas} className="border-b bg-accent/50 px-4 pt-3 pb-4 pl-9">
-                            <Composicao item={i} documentos={d.composicao!.documentos} total={d.composicao!.total} />
+                            <Composicao obra={d.obra.id} item={i} documentos={d.composicao!.documentos} total={d.composicao!.total} />
                           </td>
                         </tr>
                       ),

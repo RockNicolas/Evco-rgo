@@ -6,9 +6,9 @@ import { type Recorte, comBase, daCarteira } from "@/features/resultado/base";
 import { type LinhaEtapa, type Soma, somar } from "@/features/resultado/calculos";
 import { type ObraEscolhida, escolherObra, obrasVisiveis, somasPorEtapa } from "@/features/resultado/queries";
 import { OBRA_STATUS, type ObraStatus } from "@/lib/domain";
-import { avancoFisico, lancamento } from "@/server/db/schema";
+import { avancoFisico, compromisso, lancamento } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
-import { type Analise, analisarObra } from "./analises";
+import { type Analise, type ComprasDaObra, SEM_COMPRAS, analisarObra } from "./analises";
 import {
   type CaixaPrevisto,
   type MovimentoPrevisto,
@@ -67,6 +67,17 @@ async function lerPosicoes(tx: Tx, ctx: AppContext, obras: readonly ObraEscolhid
     (a) => a.obraId,
   );
 
+  const compras = new Map(
+    (
+      await linhasDe<{ obra_id: string; duvida: string; atrasados: number; atraso: string }>(
+        tx,
+        sql`select obra_id, sum(duvida_centavos)::bigint as duvida, (count(*) filter (where atrasado and saldo_centavos > 0))::int as atrasados,
+            coalesce(sum(saldo_centavos) filter (where atrasado), 0)::bigint as atraso
+          from ${compromisso} where ${daCarteira(ctx, r, compromisso)} group by obra_id`,
+      )
+    ).map((c): [string, ComprasDaObra] => [c.obra_id, { emDuvida: n(c.duvida), atrasados: c.atrasados, porEntregar: n(c.atraso) }]),
+  );
+
   return obras.map((obra) => {
     const daObra = movimentos.get(obra.id) ?? [];
     const total = (tipo: string, situacao: string, campo: "operacional" | "caixa") =>
@@ -88,7 +99,7 @@ async function lerPosicoes(tx: Tx, ctx: AppContext, obras: readonly ObraEscolhid
       avanco,
       fisico,
       caixa,
-      analises: analisarObra({ etapas: linhas, fisico, caixa, vencidas }),
+      analises: analisarObra({ etapas: linhas, fisico, caixa, vencidas, compras: compras.get(obra.id) ?? SEM_COMPRAS }),
     };
   });
 }

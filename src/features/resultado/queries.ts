@@ -1,11 +1,12 @@
-import { type SQL, asc, eq, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, isNull, sql } from "drizzle-orm";
 import type { AppContext } from "@/features/auth/context";
 import { visivelObra } from "@/features/auth/scope-filters";
-import type { CustoNatureza, ObraStatus } from "@/lib/domain";
-import { obra, organization } from "@/server/db/schema";
+import type { CompromissoTipo, CustoNatureza, ObraStatus } from "@/lib/domain";
+import { etapa, obra, organization } from "@/server/db/schema";
 import type { Tx } from "@/server/db/scope";
 import { type Recorte, comBase, doRecorte } from "./base";
-import type { LinhaEtapa, Soma } from "./calculos";
+import { type LinhaEtapa, type Soma, porCodigo } from "./calculos";
+import { SEM_ETAPA } from "./constantes";
 
 /**
  * Leituras de orçado × comprometido × pago sobre a base comum (ver base.ts). Recebem a transação de
@@ -16,22 +17,26 @@ export type RecorteObra = Recorte & { obraId: string };
 const n = (v: unknown): number => Number(v ?? 0);
 const linhasDe = async <T>(tx: Tx, consulta: SQL) => (await tx.execute(consulta)).rows as T[];
 
-type SomaBruta = { orcado: string; pago: string; a_pagar: string; previsao: string };
-const soma = (r: SomaBruta): Soma => ({ orcado: n(r.orcado), pago: n(r.pago), aPagar: n(r.a_pagar), previsao: n(r.previsao) });
+type SomaBruta = { orcado: string; pago: string; a_pagar: string; previsao: string; pedidos: string };
+const soma = (r: SomaBruta): Soma => ({ orcado: n(r.orcado), pago: n(r.pago), aPagar: n(r.a_pagar), previsao: n(r.previsao), pedidos: n(r.pedidos) });
 
-/** Orçado e gasto empilhados, já no recorte: cada linha tem orçado OU gasto, e quem lê soma por grupo. */
-const empilhado = (r: Recorte, natureza?: CustoNatureza): SQL => sql`(
-  select obra_id, natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
-    valor as orcado, 0::bigint as pago, 0::bigint as a_pagar, 0::bigint as previsao
-  from orcada where ${doRecorte(r)} ${natureza ? sql`and natureza = ${natureza}::custo_natureza` : sql``}
+/** Orçado, gasto e comprado empilhados, já no recorte: cada linha tem UM dos três, e quem lê soma por grupo. */
+function empilhado(r: Recorte, natureza?: CustoNatureza): SQL {
+  const colunas = sql`obra_id, natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome`;
+  const recorte = sql`${doRecorte(r)} ${natureza ? sql`and natureza = ${natureza}::custo_natureza` : sql``}`;
+  return sql`(
+  select ${colunas}, valor as orcado, 0::bigint as pago, 0::bigint as a_pagar, 0::bigint as previsao, 0::bigint as pedidos
+  from orcada where ${recorte}
   union all
-  select obra_id, natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
-    0, case when situacao = 'realizado' then valor else 0 end, case when situacao = 'a_realizar' then valor else 0 end,
-    case when situacao = 'a_realizar' and is_previsao then valor else 0 end
-  from fatia where classe = 'operacional' and ${doRecorte(r)} ${natureza ? sql`and natureza = ${natureza}::custo_natureza` : sql``}
+  select ${colunas}, 0, case when situacao = 'realizado' then valor else 0 end, case when situacao = 'a_realizar' then valor else 0 end,
+    case when situacao = 'a_realizar' and is_previsao then valor else 0 end, 0
+  from fatia where classe = 'operacional' and ${recorte}
+  union all
+  select ${colunas}, 0, 0, 0, 0, valor from compra where valor <> 0 and ${recorte}
 ) x`;
+}
 
-const SOMAS = sql`sum(orcado)::bigint as orcado, sum(pago)::bigint as pago, sum(a_pagar)::bigint as a_pagar, sum(previsao)::bigint as previsao`;
+const SOMAS = sql`sum(orcado)::bigint as orcado, sum(pago)::bigint as pago, sum(a_pagar)::bigint as a_pagar, sum(previsao)::bigint as previsao, sum(pedidos)::bigint as pedidos`;
 
 /** Uma linha por obra, natureza e etapa de primeiro nível. */
 export async function somasPorEtapa(tx: Tx, ctx: AppContext, r: Recorte, natureza?: CustoNatureza): Promise<(LinhaEtapa & { obraId: string })[]> {
@@ -92,10 +97,10 @@ export type DocumentoDaLinha = {
   parcela: string | null;
   contraparte: string | null;
   descricao: string | null;
-  /** Pagamento, se já saiu; senão, vencimento. */
+  /** Pagamento, vencimento, próxima entrega do pedido ou fim do contrato, conforme `contaComo`. */
   data: string | null;
-  contaComo: "pago" | "a_pagar" | "previsao";
-  /** Valor do documento nesta obra. */
+  contaComo: "pago" | "a_pagar" | "previsao" | CompromissoTipo;
+  /** Valor do documento nesta obra; do pedido ou contrato, o saldo que entra no comprometido. */
   cheio: number;
   /** Parte que entra na linha escolhida. */
   entra: number;
@@ -113,18 +118,25 @@ export async function documentosDaLinha(
   const doAlvo = sql`linha = ${alvo.linha} and natureza = ${alvo.natureza}::custo_natureza and ${doRecorte({ unidade: r.unidade, etapa: alvo.etapa })}`;
   const linhas = await linhasDe<{
     chave: string; documento: string | null; titulo: string | null; parcela: string | null; contraparte: string | null; descricao: string | null;
-    data: string | null; situacao: string; is_previsao: boolean; cheio: string; entra: string; total: number;
+    data: string | null; conta_como: DocumentoDaLinha["contaComo"]; cheio: string; entra: string; total: number;
   }>(
     tx,
     sql`${comBase(ctx, r)}
-      select documento_chave as chave, max(documento) as documento, max(titulo) as titulo, max(parcela) as parcela, max(contraparte) as contraparte, max(descricao) as descricao,
-        to_char(case when situacao = 'realizado' then pago_em else vencimento end, 'YYYY-MM-DD') as data, situacao, is_previsao,
-        sum(valor)::bigint as cheio, sum(valor) filter (where ${doAlvo})::bigint as entra, (count(*) over ())::int as total
-      from fatia
-      where classe = 'operacional' and documento_chave in (select documento_chave from fatia where classe = 'operacional' and ${doAlvo})
-      group by documento_chave, situacao, is_previsao, 7
-      having sum(valor) filter (where ${doAlvo}) is not null
-      order by 7 desc nulls first, abs(sum(valor) filter (where ${doAlvo})) desc
+      select *, (count(*) over ())::int as total from (
+        select documento_chave as chave, max(documento) as documento, max(titulo) as titulo, max(parcela) as parcela, max(contraparte) as contraparte, max(descricao) as descricao,
+          to_char(case when situacao = 'realizado' then pago_em else vencimento end, 'YYYY-MM-DD') as data,
+          case when situacao = 'realizado' then 'pago' when is_previsao then 'previsao' else 'a_pagar' end as conta_como,
+          sum(valor)::bigint as cheio, sum(valor) filter (where ${doAlvo})::bigint as entra
+        from fatia
+        where classe = 'operacional' and documento_chave in (select documento_chave from fatia where classe = 'operacional' and ${doAlvo})
+        group by documento_chave, 7, 8
+        having sum(valor) filter (where ${doAlvo}) is not null
+        union all
+        select compromisso_id::text, max(numero), null, null, max(fornecedor), max(descricao), to_char(max(prazo), 'YYYY-MM-DD'), max(tipo::text),
+          sum(valor)::bigint, sum(valor) filter (where ${doAlvo})::bigint
+        from compra where valor <> 0 group by compromisso_id having sum(valor) filter (where ${doAlvo}) is not null
+      ) x
+      order by data desc nulls first, abs(entra) desc, chave
       limit ${MAX_DOCUMENTOS}`,
   );
   return {
@@ -136,7 +148,7 @@ export async function documentosDaLinha(
       contraparte: x.contraparte,
       descricao: x.descricao,
       data: x.data,
-      contaComo: x.situacao === "realizado" ? "pago" : x.is_previsao ? "previsao" : "a_pagar",
+      contaComo: x.conta_como,
       cheio: n(x.cheio),
       entra: n(x.entra),
     })),
@@ -146,7 +158,7 @@ export async function documentosDaLinha(
 
 export type Unidade = { codigo: string; nome: string };
 
-/** Unidades construtivas da obra: as do orçamento e as que aparecem na apropriação dos custos. */
+/** Unidades construtivas da obra: as do orçamento e as que aparecem na apropriação dos custos e das compras. */
 export async function unidadesDaObra(tx: Tx, ctx: AppContext, obraId: string): Promise<Unidade[]> {
   return linhasDe<Unidade>(
     tx,
@@ -155,8 +167,27 @@ export async function unidadesDaObra(tx: Tx, ctx: AppContext, obraId: string): P
         select unidade_codigo as codigo, unidade_nome as nome from orcada
         union all
         select unidade_codigo, unidade_nome from fatia
+        union all
+        select unidade_codigo, unidade_nome from compra
       ) x where codigo <> '' group by codigo order by 2`,
   );
+}
+
+export type EtapaOpcao = { id: string; codigo: string; nome: string };
+
+/** Etapas de primeiro nível, para o filtro das telas. */
+export async function etapasDaObra(tx: Tx, obraId: string): Promise<EtapaOpcao[]> {
+  const etapas = await tx.select({ id: etapa.id, codigo: etapa.codigo, nome: etapa.nome }).from(etapa).where(and(eq(etapa.obraId, obraId), isNull(etapa.paiId)));
+  return etapas.sort(porCodigo);
+}
+
+/** Ao trocar de obra, a unidade e a etapa da anterior ficam na URL: aqui elas deixam de valer. */
+export function soDaObra<T extends { unidade?: string; etapa?: string }>(f: T, op: { unidades: Unidade[]; etapas: EtapaOpcao[] }): T {
+  return {
+    ...f,
+    unidade: op.unidades.some((u) => u.codigo === f.unidade) ? f.unidade : undefined,
+    etapa: f.etapa === SEM_ETAPA || op.etapas.some((e) => e.id === f.etapa) ? f.etapa : undefined,
+  };
 }
 
 export type ObraEscolhida = {
@@ -170,6 +201,8 @@ export type ObraEscolhida = {
   dataFimPrevista: string | null;
   receitaContratadaCentavos: number | null;
   erpLidoEm: Date | null;
+  /** Última leitura de pedidos e contratos. null = a obra não traz nenhum: o comprometido dela é só o contas a pagar. */
+  suprimentosLidoEm: Date | null;
 };
 
 /** As obras que o usuário enxerga, na ordem dos seletores. */
@@ -186,6 +219,7 @@ export async function obrasVisiveis(tx: Tx, ctx: AppContext): Promise<ObraEscolh
       dataFimPrevista: obra.dataFimPrevista,
       receitaContratadaCentavos: obra.receitaContratadaCentavos,
       erpLidoEm: obra.erpLidoEm,
+      suprimentosLidoEm: obra.suprimentosLidoEm,
     })
     .from(obra)
     .innerJoin(organization, eq(organization.id, obra.empresaId))

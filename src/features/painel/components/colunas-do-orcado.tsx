@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import type { Cor } from "@/components/painel/bloco";
 import { Balao } from "@/components/painel/colunas";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type Soma, comprometido, comprometidoBps, passouDoOrcado } from "@/features/resultado/calculos";
-import { partesDaBarra, textoDoComprometido } from "@/features/resultado/components/barra-do-orcado";
+import { PARTE_DO_ORCADO, type ParteDoOrcado, partesDaBarra, textoDoComprometido } from "@/features/resultado/components/barra-do-orcado";
 import { formatBRL } from "@/lib/money";
 import { comParams } from "@/lib/url";
 import { cn } from "@/lib/utils";
@@ -31,15 +30,18 @@ export function ColunasDoOrcado({ obras }: { obras: Obra[] }) {
           const bps = comprometidoBps(soma);
           const p = partesDaBarra(soma);
           const semOrcado = soma.orcado <= 0;
-          const linhas: [Cor, string, number][] = [
-            ["aComprometer", "Orçado", soma.orcado],
-            ["pago", "Pago", soma.pago],
-            ["aPagar", "A pagar com nota", soma.aPagar - soma.previsao],
-            ["previsao", "Previsão, sem nota", soma.previsao],
+          const linha = (cor: ParteDoOrcado, valor: number): [ParteDoOrcado, string, number][] => (valor === 0 ? [] : [[cor, PARTE_DO_ORCADO[cor], valor]]);
+          const linhas: [ParteDoOrcado, string, number][] = [
+            ...(soma.orcado === 0 ? [] : [["aComprometer", "Orçado", soma.orcado] as [ParteDoOrcado, string, number]]),
+            ...linha("pago", soma.pago),
+            ...linha("aPagar", soma.aPagar - soma.previsao),
+            ...linha("previsao", soma.previsao),
+            ...linha("pedidos", soma.pedidos),
+            ...linha("acima", semOrcado ? 0 : p.excesso),
           ];
           const partes: [string, number][] = semOrcado
-            ? [["bg-pago", soma.pago], ["bg-a-pagar", soma.aPagar - soma.previsao], ["bg-previsao", soma.previsao]]
-            : [["bg-pago", p.pago], ["bg-a-pagar", p.comNota], ["bg-previsao", p.previsao]];
+            ? [["bg-pago", soma.pago], ["bg-a-pagar", soma.aPagar - soma.previsao], ["bg-previsao", soma.previsao], ["bg-pedidos", soma.pedidos]]
+            : [["bg-pago", p.pago], ["bg-a-pagar", p.comNota], ["bg-previsao", p.previsao], ["bg-pedidos", p.pedidos]];
           const percentual = bps === null ? (comprometido(soma) > 0 ? "s/ orçado" : "sem dados") : textoDoComprometido(bps);
           return (
             <li key={id} className="min-w-16 flex-1">
@@ -68,7 +70,7 @@ export function ColunasDoOrcado({ obras }: { obras: Obra[] }) {
                   </Link>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <Balao titulo={nome} linhas={[...linhas.filter((l) => l[2] !== 0), ...(!semOrcado && p.excesso > 0 ? [["acima", "Acima do orçado", p.excesso] as [Cor, string, number]] : [])]} />
+                  <Balao titulo={nome} linhas={linhas} />
                 </TooltipContent>
               </Tooltip>
             </li>
