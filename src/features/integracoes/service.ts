@@ -431,6 +431,34 @@ export async function criarObrasDoErp(ctx: AppContext, integracaoId: string, obr
   });
 }
 
+/**
+ * Grava as obras contratadas: cria no EVCO as que ainda não existem, mantém as já vinculadas
+ * e desvincula as que o administrador desmarcou. A obra no EVCO não é apagada.
+ */
+export async function contratarObrasDoErp(
+  ctx: AppContext,
+  integracaoId: string,
+  obras: { idOrigem: string; nome: string }[],
+): Promise<{ criadas: number; vinculadas: number }> {
+  const atuais = await listarObrasDoErp(ctx, integracaoId);
+  const porOrigem = new Map(atuais.map((o) => [o.idOrigem, o]));
+  for (const o of obras) {
+    if (!porOrigem.has(o.idOrigem)) throw new ActionError("Uma das obras selecionadas não está mais no ERP. Busque a lista de novo.");
+  }
+
+  const faltantes = obras.filter((o) => !porOrigem.get(o.idOrigem)?.vinculadaA);
+  const criadas = faltantes.length > 0 ? (await criarObrasDoErp(ctx, integracaoId, faltantes)).criadas : 0;
+
+  const depois = await listarObrasDoErp(ctx, integracaoId);
+  const vinculos = obras.map((o) => {
+    const obraId = depois.find((x) => x.idOrigem === o.idOrigem)?.vinculadaA;
+    if (!obraId) throw new ActionError("Não foi possível vincular uma das obras selecionadas.");
+    return { idOrigem: o.idOrigem, obraId };
+  });
+  await salvarVinculos(ctx, integracaoId, vinculos);
+  return { criadas, vinculadas: vinculos.length };
+}
+
 // ---------- Sincronização ----------
 
 /** Cria a linha de execução e enfileira o job. Recusa se já houver uma em andamento/na fila. */

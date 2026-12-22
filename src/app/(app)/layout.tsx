@@ -1,5 +1,4 @@
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { ModeToggle } from "@/components/layout/mode-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { requireContext } from "@/features/auth/session";
@@ -14,16 +13,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <SidebarProvider>
-      <AppSidebar perfil={ctx.perfil} />
+      <AppSidebar perfil={ctx.perfil} nome={ctx.nome} />
       <SidebarInset className="min-w-0 bg-chao">
-        <header className="flex h-12 shrink-0 items-center gap-2 bg-background px-4 md:px-6">
+        <header className="flex h-[clamp(3rem,2.6rem+0.5vw,4rem)] shrink-0 items-center gap-2 bg-background px-[clamp(1rem,0.6rem+1vw,2.5rem)]">
           <SidebarTrigger className="-ml-1" />
           <div className="ml-auto flex items-center gap-2">
-            <ModeToggle />
             <UserMenu nome={ctx.nome} email={ctx.email} perfil={ctx.perfil} />
           </div>
         </header>
-        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-[clamp(1rem,0.7rem+0.6vw,1.75rem)] p-[clamp(1rem,0.6rem+1vw,2.5rem)]">{children}</div>
       </SidebarInset>
     </SidebarProvider>
   );

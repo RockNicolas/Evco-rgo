@@ -4,10 +4,11 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { adminAction } from "@/server/actions";
 import { agendarIntegracao } from "./fila";
-import { atualizarIntegracaoSchema, criarIntegracaoSchema, criarObrasDoErpSchema, vinculosSchema } from "./schema";
+import { atualizarIntegracaoSchema, contratarObrasSchema, criarIntegracaoSchema, criarObrasDoErpSchema, vinculosSchema } from "./schema";
 import {
   type ObraDoErp,
   atualizarIntegracao,
+  contratarObrasDoErp,
   criarIntegracao,
   criarObrasDoErp,
   desativarWebhook,
@@ -93,6 +94,11 @@ export async function salvarVinculosAction(input: unknown): Promise<ActionResult
 export async function criarObrasDoErpAction(input: unknown): Promise<ActionResult<{ criadas: number }>> {
   const id = (input as { integracaoId?: string } | null)?.integracaoId ?? "";
   return adminAction(criarObrasDoErpSchema, input, (ctx, d) => criarObrasDoErp(ctx, d.integracaoId, d.obras), { revalidate: [...aoDetalhe(id), "/obras"] });
+}
+
+export async function contratarObrasDoErpAction(input: unknown): Promise<ActionResult<{ criadas: number; vinculadas: number }>> {
+  const id = (input as { integracaoId?: string } | null)?.integracaoId ?? "";
+  return adminAction(contratarObrasSchema, input, (ctx, d) => contratarObrasDoErp(ctx, d.integracaoId, d.obras), { revalidate: [...aoDetalhe(id), "/obras"] });
 }
 
 export async function sincronizarAction(id: string, tipo: "incremental" | "historica"): Promise<ActionResult<{ sincronizacaoId: string }>> {

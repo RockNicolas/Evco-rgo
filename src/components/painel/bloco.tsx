@@ -27,9 +27,9 @@ export function Numeros({ itens, rotulo }: { itens: Numero[]; rotulo: string }) 
     <dl aria-label={rotulo} className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-linha xl:grid-cols-4">
       {itens.map((n) => (
         <div key={n.rotulo} className="bg-card px-3 py-3 sm:px-4">
-          <dt className="text-sm text-muted-foreground">{n.rotulo}</dt>
+          <dt className="text-sm text-muted-foreground md:text-base">{n.rotulo}</dt>
           <dd>
-            <span className={cn("block font-heading text-xl leading-tight font-semibold whitespace-nowrap tabular-nums sm:text-2xl", n.alerta && "text-destructive")}>{n.valor}</span>
+            <span className={cn("block font-heading text-xl leading-tight font-semibold whitespace-nowrap tabular-nums sm:text-2xl xl:text-3xl", n.alerta && "text-destructive")}>{n.valor}</span>
             {n.detalhe && <span className="mt-0.5 block text-xs text-muted-foreground">{n.detalhe}</span>}
           </dd>
         </div>

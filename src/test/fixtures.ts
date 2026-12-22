@@ -35,8 +35,8 @@ export async function createTenantFixture() {
   };
 
   await db.insert(organization).values([
-    { id: ids.empresaA, name: `Empresa A ${tag}`, slug: id("a"), createdAt: new Date() },
-    { id: ids.empresaB, name: `Empresa B ${tag}`, slug: id("b"), createdAt: new Date() },
+    { id: ids.empresaA, name: `Empresa A ${tag}`, slug: id("a"), licencas: 50, createdAt: new Date() },
+    { id: ids.empresaB, name: `Empresa B ${tag}`, slug: id("b"), licencas: 50, createdAt: new Date() },
   ]);
 
   await db.insert(user).values(

@@ -26,13 +26,13 @@ O pg-boss e as migrations não funcionam pelo pooler.
 
 ### Primeiro acesso: criar o administrador
 
-Não há cadastro público. Crie o primeiro administrador pelo terminal:
+Não há cadastro público. Na primeira abertura, se ainda não houver administrador, o EVCO pede o **login principal** em `/primeiro-acesso`. Também dá para criar pelo terminal:
 
 ```bash
 pnpm admin:create --email voce@empresa.com --nome "Seu Nome" --senha "UmaSenhaForte123"
 ```
 
-Depois entre em `http://localhost:3000/login`. Daí em diante o administrador cria empresas e usuários pela interface.
+Depois entre em `http://localhost:3000/login`. Daí em diante o administrador cria empresas (com o total de licenças de uso), usuários, e puxa as obras do Sienge para marcar as contratadas.
 Perfis: **Administrador** (tudo), **Empresa** (leitura das próprias obras) e **Cliente** (leitura das obras liberadas).
 
 ### Dados de demonstração (opcional)

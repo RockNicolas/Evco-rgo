@@ -87,3 +87,9 @@ export const criarObrasDoErpSchema = z.object({
   integracaoId: z.uuid(),
   obras: z.array(z.object({ idOrigem: z.string().min(1).max(60), nome: z.string().min(1).max(200) })).min(1, "Selecione ao menos uma obra"),
 });
+
+/** Obras do ERP que o cliente contratou: as marcadas entram no EVCO; as demais deixam de ser sincronizadas. */
+export const contratarObrasSchema = z.object({
+  integracaoId: z.uuid(),
+  obras: z.array(z.object({ idOrigem: z.string().min(1).max(60), nome: z.string().min(1).max(200) })),
+});

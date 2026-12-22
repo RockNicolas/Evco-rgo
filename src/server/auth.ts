@@ -41,6 +41,7 @@ export function createAuth(db: Database) {
               cnpj: { type: "string", required: false },
               razaoSocial: { type: "string", required: false },
               ativo: { type: "boolean", required: false, defaultValue: true },
+              licencas: { type: "number", required: false, defaultValue: 10 },
             },
           },
         },

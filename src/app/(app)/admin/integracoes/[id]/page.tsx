@@ -12,7 +12,7 @@ import { IntegracaoFormDialog } from "@/features/integracoes/components/integrac
 import { IntegracaoStatusBadge } from "@/features/integracoes/components/status-badge";
 import { VinculosCard } from "@/features/integracoes/components/vinculos-card";
 import { WebhookCard } from "@/features/integracoes/components/webhook-card";
-import { obterIntegracao } from "@/features/integracoes/service";
+import { listarObrasDoErp, obterIntegracao, type ObraDoErp } from "@/features/integracoes/service";
 import { listarObras } from "@/features/obras/service";
 import { formatDateTimeBR } from "@/lib/dates";
 import { ERP_LABEL } from "@/lib/domain";
@@ -28,6 +28,16 @@ export default async function IntegracaoPage({ params }: PageProps<"/admin/integ
 
   const agendamento = AGENDAMENTOS.find((a) => a.value === d.agendamento)?.label ?? "Somente manual";
   const obrasDaEmpresa = obras.filter((o) => o.empresaId === d.empresaId).map((o) => ({ id: o.id, codigo: o.codigo, nome: o.nome }));
+  const podeBuscar = d.status !== "pausada" && d.sincronizavel;
+  let obrasIniciais: ObraDoErp[] | null = null;
+  let erroObras: string | null = null;
+  if (podeBuscar) {
+    try {
+      obrasIniciais = await listarObrasDoErp(ctx, d.id);
+    } catch (e) {
+      erroObras = e instanceof Error ? e.message : "Não foi possível consultar o ERP. Tente novamente.";
+    }
+  }
 
   return (
     <>
@@ -68,7 +78,7 @@ export default async function IntegracaoPage({ params }: PageProps<"/admin/integ
 
       <IntegracaoAcoes d={d} />
 
-      <VinculosCard integracaoId={d.id} vinculos={d.vinculos} obrasRgo={obrasDaEmpresa} />
+      <VinculosCard integracaoId={d.id} vinculos={d.vinculos} obrasRgo={obrasDaEmpresa} podeBuscar={podeBuscar} obrasIniciais={obrasIniciais} erroInicial={erroObras} />
       <WebhookCard integracaoId={d.id} url={d.urlWebhook} ativo={d.webhookAtivo} eventos={d.config.eventosWebhook} podeRegistrar={d.erp === "sienge"} />
       <ExecucoesCard execucoes={d.execucoes} />
     </>

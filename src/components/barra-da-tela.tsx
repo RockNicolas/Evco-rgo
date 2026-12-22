@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils";
  */
 export function BarraDaTela({ titulo, descricao, acoes, children, className }: { titulo?: ReactNode; descricao?: ReactNode; acoes?: ReactNode; children?: ReactNode; className?: string }) {
   return (
-    <div className={cn("-mx-4 -mt-4 grid gap-3 border-b bg-background px-4 pt-1 pb-4 md:-mx-6 md:-mt-6 md:px-6", className)}>
+    <div className={cn("-mx-[clamp(1rem,0.6rem+1vw,2.5rem)] -mt-[clamp(1rem,0.6rem+1vw,2.5rem)] grid gap-3 border-b bg-background px-[clamp(1rem,0.6rem+1vw,2.5rem)] pt-1 pb-4", className)}>
       {titulo && (
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="grid gap-1">
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight">{titulo}</h1>
-            {descricao && <p className="max-w-3xl text-sm text-muted-foreground">{descricao}</p>}
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight md:text-3xl">{titulo}</h1>
+            {descricao && <p className="max-w-4xl text-sm text-muted-foreground md:text-base">{descricao}</p>}
           </div>
           {acoes && <div className="flex flex-wrap items-center gap-2">{acoes}</div>}
         </div>

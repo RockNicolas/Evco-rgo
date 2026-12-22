@@ -8,14 +8,14 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const temSessao = Boolean(getSessionCookie(request));
-  const emLogin = pathname === "/login";
+  const emLogin = pathname === "/login" || pathname === "/primeiro-acesso";
 
   if (!temSessao && !emLogin) {
     const url = new URL("/login", request.url);
     if (pathname !== "/") url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
-  if (temSessao && emLogin) {
+  if (temSessao && (pathname === "/login" || pathname === "/primeiro-acesso")) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
   return NextResponse.next();

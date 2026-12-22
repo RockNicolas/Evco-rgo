@@ -26,6 +26,9 @@ type DataTableProps<T> = {
   /** Filtros/ações extras à direita da busca. */
   toolbar?: ReactNode;
   pageSize?: number;
+  /** Clique em qualquer célula da linha. */
+  onRowClick?: (row: T) => void;
+  rowAriaLabel?: (row: T) => string;
 };
 
 /** Tabela com ordenação, busca e paginação no navegador (para listas de tamanho moderado). */
@@ -36,6 +39,8 @@ export function DataTable<T>({
   emptyMessage = "Nenhum registro encontrado.",
   toolbar,
   pageSize = 10,
+  onRowClick,
+  rowAriaLabel,
 }: DataTableProps<T>) {
   // TanStack Table devolve funções não memoizáveis; fora do React Compiler evita UI desatualizada.
   "use no memo";
@@ -64,7 +69,7 @@ export function DataTable<T>({
       {(searchPlaceholder || toolbar) && (
         <div className="flex flex-wrap items-center gap-2">
           {searchPlaceholder && (
-            <div className="relative w-full max-w-sm">
+            <div className="relative w-full max-w-md">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={globalFilter}
@@ -115,7 +120,23 @@ export function DataTable<T>({
           <TableBody>
             {table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow
+                  key={row.id}
+                  className={onRowClick ? "cursor-pointer" : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  aria-label={onRowClick ? rowAriaLabel?.(row.original) : undefined}
+                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            onRowClick(row.original);
+                          }
+                        }
+                      : undefined
+                  }
+                >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
                   ))}

@@ -64,7 +64,7 @@ test.describe("autenticação", () => {
     await expect(page.getByRole("heading", { name: "Painel geral" })).toBeVisible();
 
     await page.getByRole("button", { name: "Menu do usuário" }).click();
-    await expect(page.getByText("Administrador")).toBeVisible();
+    await expect(page.getByRole("menu", { name: "Menu do usuário" }).getByText("Administrador")).toBeVisible();
     await page.getByRole("menuitem", { name: "Sair" }).click();
     await expect(page).toHaveURL(/\/login/);
 
@@ -170,15 +170,14 @@ test.describe("segurança", () => {
   });
 });
 
-test("alterna o tema claro/escuro", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("o visual fica fixo: menu escuro, conteúdo claro, sem troca de tema", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await entrar(page, E2E.admin.email);
   await expect(page).toHaveURL(/\/dashboard/);
-  const html = page.locator("html");
-  await expect(html).not.toHaveClass(/dark/);
-
-  await page.getByRole("button", { name: "Alternar tema claro/escuro" }).click();
-  await expect(html).toHaveClass(/dark/);
+  await expect(page.getByRole("button", { name: "Alternar tema claro/escuro" })).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
+  await expect(page.locator("[data-sidebar='sidebar']").first()).toHaveCSS("background-color", "rgb(10, 52, 64)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
 test("health check responde com o banco no ar", async ({ request }) => {

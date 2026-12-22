@@ -18,6 +18,7 @@ test.describe("cadastros do administrador", () => {
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("CNPJ inválido")).toBeVisible();
     await page.getByLabel("CNPJ").fill("11.222.333/0001-81");
+    await page.getByLabel("Total de licenças de uso").fill("5");
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Empresa criada.")).toBeVisible();
     await expect(page.getByRole("cell", { name: empresa, exact: true })).toBeVisible();
@@ -153,19 +154,21 @@ test.describe("usuários", () => {
     const hrefA2 = await page.getByRole("link", { name: E2E.obras.a2.nome }).getAttribute("href");
     expect(hrefA2).toMatch(/^\/obras\/[0-9a-f-]{36}$/);
 
-    await page.goto("/admin/usuarios");
-    await page.getByRole("button", { name: "Novo usuário" }).click();
-    await page.getByLabel("Nome", { exact: true }).fill("Cliente Criado");
-    await page.getByLabel("E-mail", { exact: true }).fill(email);
-    await page.getByLabel("Senha inicial").fill("SenhaInicial123");
-    await page.getByRole("button", { name: "Adicionar empresa" }).click();
-    await escolher(page, "Empresa", E2E.empresa.nome);
+    await page.goto("/admin/empresas");
+    await page.getByRole("row", { name: `Abrir ${E2E.empresa.nome}` }).click();
+    const empresaDialog = page.getByRole("dialog", { name: E2E.empresa.nome });
+    await expect(empresaDialog).toBeVisible();
+    await empresaDialog.getByRole("button", { name: "Novo usuário" }).click();
+    await empresaDialog.locator("#usuario-nome").fill("Cliente Criado");
+    await empresaDialog.locator("#usuario-email").fill(email);
+    await empresaDialog.locator("#usuario-senha").fill("SenhaInicial123");
     await escolher(page, "Perfil", /Cliente/);
     await page.getByRole("checkbox").first().waitFor();
     await page.getByLabel(new RegExp(E2E.obras.a1.codigo)).check();
-    await page.getByRole("button", { name: "Salvar" }).click();
+    await empresaDialog.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByText("Usuário criado.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: email })).toBeVisible();
+    await expect(empresaDialog).toBeVisible();
+    await expect(empresaDialog.getByRole("cell", { name: email })).toBeVisible();
 
     // O novo cliente entra (contexto limpo, sem a sessão do admin).
     const contexto = await browser.newContext();
@@ -186,12 +189,14 @@ test.describe("usuários", () => {
 
   test("e-mail repetido mostra erro; administrador não pode se desativar", async ({ page }) => {
     await entrar(page, E2E.admin.email);
-    await page.goto("/admin/usuarios");
-    await page.getByRole("button", { name: "Novo usuário" }).click();
+    await page.goto("/admin/empresas");
+    await page.getByRole("button", { name: "Administradores" }).click();
+    const adminDialog = page.getByRole("dialog", { name: "Administradores" });
+    await expect(adminDialog).toBeVisible();
+    await adminDialog.getByRole("button", { name: "Novo usuário" }).click();
     await page.getByLabel("Nome", { exact: true }).fill("Repetido");
     await page.getByLabel("E-mail", { exact: true }).fill(E2E.empresaUser.email);
     await page.getByLabel("Senha inicial").fill("SenhaInicial123");
-    await page.getByRole("switch", { name: "Administrador" }).click();
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Este e-mail já está cadastrado.").first()).toBeVisible();
   });

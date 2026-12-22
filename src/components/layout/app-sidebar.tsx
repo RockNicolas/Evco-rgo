@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -18,10 +19,18 @@ import {
 import type { Perfil } from "@/features/auth/context";
 import { type NavGroup, type NavItem, navFor } from "./nav";
 
-/** O menu fechado mostra só os ícones; aberto, só os nomes. O item da tela atual encosta na página. */
+const PERFIL_LABEL: Record<Perfil, string> = {
+  admin: "Administrador",
+  empresa: "Empresa",
+  cliente: "Cliente",
+  sem_acesso: "Sem acesso",
+};
+
+/** Ícone e nome juntos. O item da tela atual vira um bloco arredondado, sem colar na página. */
 const ITEM =
-  "h-9 rounded-r-none px-3 text-[0.9375rem] group-data-[collapsible=icon]:rounded-md group-data-[state=expanded]:[&>svg]:hidden " +
-  "data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground";
+  "h-10 rounded-xl px-3 text-base " +
+  "data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground " +
+  "data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground";
 
 function Item({ item, obra }: { item: NavItem; obra: string | null }) {
   const pathname = usePathname();
@@ -40,10 +49,10 @@ function Item({ item, obra }: { item: NavItem; obra: string | null }) {
 
 function Grupos({ grupos, obra }: { grupos: NavGroup[]; obra: string | null }) {
   return grupos.map((grupo) => (
-    <SidebarGroup key={grupo.id} className="border-t border-sidebar-border py-2 pr-0 first:border-t-0 group-data-[collapsible=icon]:pr-2">
-      {grupo.label && <SidebarGroupLabel className="px-3 text-sidebar-foreground/75">{grupo.label}</SidebarGroupLabel>}
+    <SidebarGroup key={grupo.id} className="px-3 py-1.5">
+      <SidebarGroupLabel className="h-7 px-3 text-xs font-medium tracking-wide text-sidebar-foreground/60">{grupo.label}</SidebarGroupLabel>
       <SidebarGroupContent>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1">
           {grupo.items.map((item) => (
             <Item key={item.href} item={item} obra={obra} />
           ))}
@@ -58,21 +67,28 @@ function GruposComObra({ grupos }: { grupos: NavGroup[] }) {
   return <Grupos grupos={grupos} obra={useSearchParams().get("obra")} />;
 }
 
-export function AppSidebar({ perfil }: { perfil: Perfil }) {
+export function AppSidebar({ perfil, nome }: { perfil: Perfil; nome: string }) {
   const grupos = navFor({ perfil });
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="px-5 pt-4 pb-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="gap-1 px-5 pt-5 pb-3 group-data-[collapsible=icon]:px-2">
         <Link href="/dashboard" aria-label="EVCO, ir para o Painel geral" className="w-fit rounded-sm font-heading text-2xl leading-none font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:mx-auto">
           E<span className="group-data-[collapsible=icon]:hidden">VCO</span>
         </Link>
+        <p className="text-xs text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden">Resultado por obra</p>
       </SidebarHeader>
-      <SidebarContent className="gap-0">
+      <SidebarContent className="gap-1">
         <Suspense fallback={<Grupos grupos={grupos} obra={null} />}>
           <GruposComObra grupos={grupos} />
         </Suspense>
       </SidebarContent>
+      <SidebarFooter className="px-3 pb-4 group-data-[collapsible=icon]:px-2">
+        <div className="rounded-xl bg-sidebar-accent px-3 py-2.5 group-data-[collapsible=icon]:hidden">
+          <p className="truncate text-sm font-medium text-white">{nome}</p>
+          <p className="text-xs text-sidebar-foreground/70">{PERFIL_LABEL[perfil]}</p>
+        </div>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

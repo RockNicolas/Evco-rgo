@@ -1,0 +1,1 @@
+ALTER TABLE "organization" ADD COLUMN "licencas" integer DEFAULT 10 NOT NULL;

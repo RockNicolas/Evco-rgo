@@ -1,8 +1,10 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
+import { KeyRound, Pencil } from "lucide-react";
 import { DataTable } from "@/components/data-table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { UsuarioRow } from "@/features/auth/usuarios-admin";
 import { formatDateTimeBR } from "@/lib/dates";
 import { RedefinirSenhaDialog } from "./redefinir-senha-dialog";
@@ -13,9 +15,22 @@ type Props = {
   empresas: EmpresaOpcao[];
   obrasPorEmpresa: Record<string, ObraOpcao[]>;
   meuId: string;
+  /** Dentro da empresa o nome dela já está no título; o perfil basta. */
+  mostrarEmpresa?: boolean;
+  /** Quando informado, editar e redefinir senha acontecem no mesmo modal. */
+  onEditar?: (usuario: UsuarioRow) => void;
+  onRedefinirSenha?: (usuario: UsuarioRow) => void;
 };
 
-export function UsuariosTable({ data, empresas, obrasPorEmpresa, meuId }: Props) {
+export function UsuariosTable({
+  data,
+  empresas,
+  obrasPorEmpresa,
+  meuId,
+  mostrarEmpresa = true,
+  onEditar,
+  onRedefinirSenha,
+}: Props) {
   const columns: ColumnDef<UsuarioRow>[] = [
     { accessorKey: "nome", header: "Nome", cell: ({ row }) => <span className="font-medium">{row.original.nome}</span> },
     { accessorKey: "email", header: "E-mail" },
@@ -30,7 +45,8 @@ export function UsuariosTable({ data, empresas, obrasPorEmpresa, meuId }: Props)
           <div className="flex flex-wrap gap-1">
             {row.original.vinculos.map((v) => (
               <Badge key={v.empresaId} variant="secondary">
-                {v.papel === "empresa" ? "Empresa" : "Cliente"} · {v.empresaNome}
+                {v.papel === "empresa" ? "Empresa" : "Cliente"}
+                {mostrarEmpresa ? ` · ${v.empresaNome}` : ""}
               </Badge>
             ))}
           </div>
@@ -52,8 +68,25 @@ export function UsuariosTable({ data, empresas, obrasPorEmpresa, meuId }: Props)
       enableSorting: false,
       cell: ({ row }) => (
         <div className="flex justify-end gap-1">
-          <UsuarioFormDialog usuario={row.original} empresas={empresas} obrasPorEmpresa={obrasPorEmpresa} meuId={meuId} />
-          <RedefinirSenhaDialog usuarioId={row.original.id} nome={row.original.nome} />
+          {onEditar ? (
+            <Button variant="ghost" size="icon-sm" aria-label={`Editar ${row.original.nome}`} onClick={() => onEditar(row.original)}>
+              <Pencil />
+            </Button>
+          ) : (
+            <UsuarioFormDialog usuario={row.original} empresas={empresas} obrasPorEmpresa={obrasPorEmpresa} meuId={meuId} />
+          )}
+          {onRedefinirSenha ? (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Redefinir senha de ${row.original.nome}`}
+              onClick={() => onRedefinirSenha(row.original)}
+            >
+              <KeyRound />
+            </Button>
+          ) : (
+            <RedefinirSenhaDialog usuarioId={row.original.id} nome={row.original.nome} />
+          )}
         </div>
       ),
     },
@@ -64,7 +97,7 @@ export function UsuariosTable({ data, empresas, obrasPorEmpresa, meuId }: Props)
       columns={columns}
       data={data}
       searchPlaceholder="Buscar por nome ou e-mail..."
-      emptyMessage="Nenhum usuário encontrado."
+      emptyMessage="Nenhum usuário nesta lista."
     />
   );
 }

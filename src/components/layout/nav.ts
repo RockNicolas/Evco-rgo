@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, ShoppingCart, Tags, Users } from "lucide-react";
+import { Building2, CalendarClock, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, ShoppingCart, Tags } from "lucide-react";
 import type { AppContext } from "@/features/auth/context";
 import { can, type Resource } from "@/features/auth/policies";
 
@@ -12,13 +12,14 @@ export type NavItem = {
   daObra?: boolean;
 };
 
-/** Grupos separados por uma linha; só a administração tem nome. */
-export type NavGroup = { id: string; label?: string; items: NavItem[] };
+/** Cada grupo é um módulo do menu. */
+export type NavGroup = { id: string; label: string; items: NavItem[] };
 
 // Cada fase acrescenta aqui as telas que entrega. Só aparece o que já existe.
 const NAV: NavGroup[] = [
   {
     id: "paineis",
+    label: "Painéis",
     items: [
       { title: "Painel geral", href: "/dashboard", icon: LayoutDashboard, resource: "dashboard" },
       { title: "Painel da obra", href: "/painel-da-obra", icon: Gauge, resource: "dashboard", daObra: true },
@@ -26,6 +27,7 @@ const NAV: NavGroup[] = [
   },
   {
     id: "custos",
+    label: "Custos",
     items: [
       { title: "Orçamento", href: "/orcamento", icon: ListTree, resource: "orcamento", daObra: true },
       { title: "Suprimentos", href: "/suprimentos", icon: ShoppingCart, resource: "lancamento", daObra: true },
@@ -35,6 +37,7 @@ const NAV: NavGroup[] = [
   },
   {
     id: "obras",
+    label: "Cadastro",
     items: [{ title: "Obras", href: "/obras", icon: HardHat, resource: "obra" }],
   },
   {
@@ -42,7 +45,6 @@ const NAV: NavGroup[] = [
     label: "Administração",
     items: [
       { title: "Empresas", href: "/admin/empresas", icon: Building2, resource: "empresa" },
-      { title: "Usuários", href: "/admin/usuarios", icon: Users, resource: "usuario" },
       { title: "Categorias", href: "/admin/categorias", icon: Tags, resource: "empresa" },
       { title: "Importações", href: "/importacoes", icon: FileUp, resource: "importacao" },
       { title: "Integrações", href: "/admin/integracoes", icon: Plug, resource: "integracao" },

@@ -32,7 +32,8 @@ test.describe("isolamento entre perfis (pela interface)", () => {
       await expect(page.getByRole("link", { name: o.nome })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Nova obra" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Usuários" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Empresas" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Usuários" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Auditoria" })).toBeVisible();
   });
 

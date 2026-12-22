@@ -118,56 +118,6 @@
   --sidebar-ring: #84bdcd;
 }
 
-.dark {
-  --background: #0d222a;
-  --foreground: #e4eef1;
-  --chao: #08181e;
-  --card: #0f2730;
-  --card-foreground: #e4eef1;
-  --popover: #14313b;
-  --popover-foreground: #e4eef1;
-  --primary: #e4eef1;
-  --primary-foreground: #0a3440;
-  --secondary: #1b3b46;
-  --secondary-foreground: #e4eef1;
-  --muted: #16323c;
-  --muted-foreground: #a5bcc3;
-  --accent: #1b3b46;
-  --accent-foreground: #e4eef1;
-  --destructive: #ff9d76;
-  --border: #29474f;
-  --linha: #1d3841;
-  --input: #3a5a64;
-  --ring: #3fb3d0;
-
-  /* No escuro a ordem se inverte: quanto mais certo o valor, mais claro */
-  --pago: #dbe9ed;
-  --a-pagar: #3fb3d0;
-  --previsao: #2c7489;
-  --pedidos: #8f6ce0;
-  --a-comprometer: #1c3a45;
-  --entra: #a5c53c;
-  --entra-previsao: #5f7426;
-  --alerta: #ef6a35;
-
-  --chart-1: #3fb3d0;
-  --chart-2: #a5c53c;
-  --chart-3: #2c7489;
-  --chart-4: #ef6a35;
-  --chart-5: #dbe9ed;
-  --chart-6: #5d7880;
-  --chart-7: #d9aa3f;
-
-  --sidebar: #061419;
-  --sidebar-foreground: #c3d5da;
-  --sidebar-primary: #e4eef1;
-  --sidebar-primary-foreground: #0a3440;
-  --sidebar-accent: #14313b;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #21404a;
-  --sidebar-ring: #3fb3d0;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -177,6 +127,9 @@
   }
   html {
     @apply font-sans;
+    color-scheme: light;
+    /* Tipografia e espaçamento em rem acompanham a tela: celular ~16px, monitor grande até 22px. */
+    font-size: clamp(1rem, 0.8rem + 0.45vw, 1.375rem);
   }
   h1,
   h2,

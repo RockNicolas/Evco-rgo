@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
+import { garantirLicencasDisponiveis } from "./licencas";
 import type { AtualizarUsuarioInput, CriarUsuarioInput, PapelVinculo } from "@/features/usuarios/schema";
 import { ActionError } from "@/lib/action-result";
 import { getAuth } from "@/server/auth";
@@ -123,6 +124,12 @@ export async function criarUsuario(ctx: AppContext, input: CriarUsuarioInput): P
     throw new ActionError("Este e-mail já está cadastrado.", { email: "E-mail já cadastrado" });
   }
   await validarVinculos(getDb(), input.admin ? [] : input.vinculos);
+  await garantirLicencasDisponiveis(getDb(), {
+    userId: null,
+    ativo: input.ativo,
+    admin: input.admin,
+    vinculos: input.admin ? [] : input.vinculos,
+  });
 
   const criado = await auth.internalAdapter.createUser(
     { email, name: input.nome, emailVerified: true, role: input.admin ? "admin" : "user", banned: !input.ativo },
@@ -181,6 +188,12 @@ export async function atualizarUsuario(ctx: AppContext, id: string, input: Atual
     if (duplicado.length > 0) throw new ActionError("Este e-mail já está cadastrado.", { email: "E-mail já cadastrado" });
 
     await validarVinculos(tx, input.admin ? [] : input.vinculos);
+    await garantirLicencasDisponiveis(tx, {
+      userId: id,
+      ativo: input.ativo,
+      admin: input.admin,
+      vinculos: input.admin ? [] : input.vinculos,
+    });
 
     await tx
       .update(user)

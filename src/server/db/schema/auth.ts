@@ -6,6 +6,7 @@ import {
   boolean,
   index,
   uniqueIndex,
+  integer,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -98,6 +99,8 @@ export const organization = pgTable(
     cnpj: text("cnpj"),
     razaoSocial: text("razao_social"),
     ativo: boolean("ativo").default(true),
+    /** Quantos usuários (empresa + cliente) esta empresa pode ter. Administrador do EVCO não conta. */
+    licencas: integer("licencas").notNull().default(10),
   },
   (table) => [uniqueIndex("organization_slug_uidx").on(table.slug)],
 );

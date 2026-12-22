@@ -48,8 +48,8 @@ async function erroDe(promise: Promise<unknown>): Promise<unknown> {
 
 describe("Empresas", () => {
   it("cria com slug único, normaliza o CNPJ e registra auditoria", async () => {
-    const a = await criarEmpresa(admin(), { nome: `Construtora São José ${fx.tag}`, razaoSocial: "", cnpj: "11.222.333/0001-81", ativo: true });
-    const b = await criarEmpresa(admin(), { nome: `Construtora São José ${fx.tag}`, razaoSocial: "Razão", cnpj: "", ativo: true });
+    const a = await criarEmpresa(admin(), { nome: `Construtora São José ${fx.tag}`, razaoSocial: "", cnpj: "11.222.333/0001-81", licencas: 10, ativo: true });
+    const b = await criarEmpresa(admin(), { nome: `Construtora São José ${fx.tag}`, razaoSocial: "Razão", cnpj: "", licencas: 10, ativo: true });
     empresasCriadas.push(a.id, b.id);
 
     const lista = await listarEmpresas(admin());
@@ -65,14 +65,53 @@ describe("Empresas", () => {
 
   it("edita e desativa", async () => {
     const [e] = empresasCriadas;
-    await atualizarEmpresa(admin(), e!, { nome: `Renomeada ${fx.tag}`, razaoSocial: "", cnpj: "", ativo: false });
+    await atualizarEmpresa(admin(), e!, { nome: `Renomeada ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 8, ativo: false });
     const lista = await listarEmpresas(admin());
-    expect(lista.find((x) => x.id === e)).toMatchObject({ nome: `Renomeada ${fx.tag}`, ativo: false, cnpj: null });
+    expect(lista.find((x) => x.id === e)).toMatchObject({ nome: `Renomeada ${fx.tag}`, ativo: false, cnpj: null, licencas: 8 });
   });
 
   it("empresa e cliente não conseguem criar empresa (RLS) e a mensagem é amigável", async () => {
-    const erro = await erroDe(criarEmpresa(fx.ctx.empresaA, { nome: `Invasora ${fx.tag}`, razaoSocial: "", cnpj: "", ativo: true }));
+    const erro = await erroDe(criarEmpresa(fx.ctx.empresaA, { nome: `Invasora ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 3, ativo: true }));
     expect(friendlyDbError(erro)).toBe("Sem permissão para esta operação.");
+  });
+
+  it("não deixa reduzir licenças abaixo dos usuários ativos nem cadastrar além do total", async () => {
+    const { id } = await criarEmpresa(admin(), { nome: `Licenças ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 1, ativo: true });
+    empresasCriadas.push(id);
+
+    await criarUsuario(admin(), {
+      nome: "Primeiro",
+      email: `${fx.tag}-lic1@teste.local`,
+      senha: "SenhaForte123",
+      admin: false,
+      ativo: true,
+      vinculos: [{ empresaId: id, papel: "empresa", obraIds: [] }],
+    });
+
+    const segundo = await erroDe(
+      criarUsuario(admin(), {
+        nome: "Segundo",
+        email: `${fx.tag}-lic2@teste.local`,
+        senha: "SenhaForte123",
+        admin: false,
+        ativo: true,
+        vinculos: [{ empresaId: id, papel: "cliente", obraIds: [] }],
+      }),
+    );
+    expect((segundo as Error).message).toMatch(/licença/);
+
+    await atualizarEmpresa(admin(), id, { nome: `Licenças ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 1, ativo: true });
+    await atualizarEmpresa(admin(), id, { nome: `Licenças ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 2, ativo: true });
+    await criarUsuario(admin(), {
+      nome: "Segundo",
+      email: `${fx.tag}-lic2@teste.local`,
+      senha: "SenhaForte123",
+      admin: false,
+      ativo: true,
+      vinculos: [{ empresaId: id, papel: "cliente", obraIds: [] }],
+    });
+    const cortar = await erroDe(atualizarEmpresa(admin(), id, { nome: `Licenças ${fx.tag}`, razaoSocial: "", cnpj: "", licencas: 1, ativo: true }));
+    expect((cortar as Error).message).toMatch(/não pode ser menor/);
   });
 
   it("cada perfil lista só as empresas a que pertence", async () => {
