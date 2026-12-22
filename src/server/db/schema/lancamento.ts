@@ -6,8 +6,10 @@ import {
   date,
   foreignKey,
   index,
+  integer,
   pgTable,
   text,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -47,6 +49,16 @@ export const lancamento = pgTable(
     contraparte: text("contraparte"),
     documento: text("documento"),
     descricao: text("descricao"),
+    /**
+     * Título e parcela no ERP. No Sienge o número da parcela se repete a cada título (1, 2, 3...),
+     * então os dois juntos é que identificam o documento.
+     */
+    titulo: text("titulo"),
+    parcela: text("parcela"),
+    /** Nome do tipo da baixa no ERP (Pagamento, Adiantamento...). Nulo no que está em aberto. */
+    tipoBaixa: text("tipo_baixa"),
+    /** false = quitado sem entrar nem sair dinheiro (ex.: abatimento de adiantamento). */
+    movimentaCaixa: boolean("movimenta_caixa").notNull().default(true),
     origem: origem("origem").notNull().default("manual"),
     integracaoId: uuid("integracao_id"),
     importacaoId: uuid("importacao_id"),
@@ -83,6 +95,11 @@ export const lancamento = pgTable(
     index("lancamento_obra_data_idx").on(t.empresaId, t.obraId, t.dataCompetencia),
     index("lancamento_obra_situacao_venc_idx").on(t.obraId, t.situacao, t.dataVencimento),
     index("lancamento_importacao_idx").on(t.importacaoId),
+    index("lancamento_obra_liquidacao_idx").on(t.obraId, t.dataLiquidacao),
+    // Varredura da sincronização: todas as linhas de uma parcela do ERP.
+    index("lancamento_titulo_idx").on(t.integracaoId, t.tipo, t.titulo, t.parcela).where(sql`${t.titulo} is not null`),
+    // Alvo da chave estrangeira composta da apropriação (mesma obra e mesma empresa).
+    unique("lancamento_id_obra_empresa_uq").on(t.id, t.obraId, t.empresaId),
     uniqueIndex("lancamento_origem_uidx")
       .on(
         t.empresaId,
@@ -91,5 +108,42 @@ export const lancamento = pgTable(
         t.idOrigem,
       )
       .where(sql`${t.idOrigem} is not null`),
+  ],
+);
+
+/**
+ * Apropriação de um lançamento ao orçamento: quanto do valor vai para cada unidade construtiva e
+ * item. A soma das fatias é o valor do lançamento. Sem linhas aqui = lançado direto no financeiro,
+ * sem item de orçamento ("sem apropriação").
+ */
+export const lancamentoApropriacao = pgTable(
+  "lancamento_apropriacao",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    empresaId: text("empresa_id").notNull(),
+    obraId: uuid("obra_id").notNull(),
+    lancamentoId: uuid("lancamento_id").notNull(),
+    /** Vazio = o ERP não informou a unidade. */
+    unidadeCodigo: text("unidade_codigo").notNull().default(""),
+    unidadeNome: text("unidade_nome"),
+    /** Item do orçamento, como veio da origem (id ou código da EDT). Vazio = não informado. */
+    itemCodigo: text("item_codigo").notNull().default(""),
+    itemNome: text("item_nome"),
+    /** Percentual informado na origem, sobre a parcela inteira, em pontos-base. */
+    percentualBps: integer("percentual_bps"),
+    /** Centavos desta fatia. */
+    valorCentavos: bigint("valor_centavos", { mode: "number" }).notNull(),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.lancamentoId, t.obraId, t.empresaId],
+      foreignColumns: [lancamento.id, lancamento.obraId, lancamento.empresaId],
+      name: "apropriacao_lancamento_fk",
+    })
+      .onDelete("cascade")
+      .onUpdate("cascade"),
+    uniqueIndex("apropriacao_unica_uidx").on(t.lancamentoId, t.unidadeCodigo, t.itemCodigo),
+    index("apropriacao_obra_item_idx").on(t.obraId, t.unidadeCodigo, t.itemCodigo),
   ],
 );

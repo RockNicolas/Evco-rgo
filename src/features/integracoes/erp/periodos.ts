@@ -1,4 +1,4 @@
-import type { Janela } from "./tipos";
+import type { CriterioPeriodo, Janela } from "./tipos";
 
 /** "2026-03" + n meses → "2026-02" etc. */
 export function somaMeses(anoMes: string, n: number): string {
@@ -12,18 +12,22 @@ export function ultimoDiaDoMes(anoMes: string): string {
   return `${anoMes}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`;
 }
 
-/** Divide uma janela em meses inteiros (primeiro e último dia de cada mês, cortados pela janela). */
-export function dividirEmMeses(janela: Janela): Janela[] {
-  const meses: Janela[] = [];
-  let mes = janela.inicio.slice(0, 7);
+/**
+ * Divide uma janela em blocos de `tamanho` meses inteiros (do primeiro ao último dia, cortados pela
+ * janela nas pontas).
+ */
+export function dividirEmMeses(janela: Janela, tamanho = 1): Janela[] {
+  const blocos: Janela[] = [];
+  const primeiro = janela.inicio.slice(0, 7);
   const ultimo = janela.fim.slice(0, 7);
-  while (mes <= ultimo) {
-    const inicio = mes === janela.inicio.slice(0, 7) ? janela.inicio : `${mes}-01`;
-    const fim = mes === ultimo ? janela.fim : ultimoDiaDoMes(mes);
-    meses.push({ inicio, fim });
-    mes = somaMeses(mes, 1);
+  for (let mes = primeiro; mes <= ultimo; mes = somaMeses(mes, tamanho)) {
+    const fimDoBloco = somaMeses(mes, tamanho - 1);
+    blocos.push({
+      inicio: mes === primeiro ? janela.inicio : `${mes}-01`,
+      fim: fimDoBloco >= ultimo ? janela.fim : ultimoDiaDoMes(fimDoBloco),
+    });
   }
-  return meses;
+  return blocos;
 }
 
 /** Lista "YYYY-MM" de `de` até `ate`, inclusive. */
@@ -53,4 +57,20 @@ export function janelaDaSincronizacao(
   const mesAtual = hoje.slice(0, 7);
   const atras = tipo === "historica" ? cfg.mesesHistorico : cfg.mesesReprocessar;
   return { inicio: `${somaMeses(mesAtual, -atras)}-01`, fim: ultimoDiaDoMes(somaMeses(mesAtual, cfg.mesesFuturos)) };
+}
+
+/**
+ * As consultas de uma sincronização, na ordem. A competência sozinha não basta: uma conta de cinco meses
+ * atrás paga hoje só aparece pela data de pagamento, e uma parcela longa só aparece pelo vencimento.
+ * A competência vem primeiro porque é a leitura completa do período; as outras acrescentam o que ficou
+ * de fora dele.
+ */
+export function consultasDaSincronizacao(
+  tipo: TipoJanela,
+  cfg: { mesesHistorico: number; mesesReprocessar: number; mesesFuturos: number; mesesPorConsulta: number },
+  hoje: string = hojeISO(),
+): { criterio: CriterioPeriodo; periodo: Janela }[] {
+  const janela = janelaDaSincronizacao(tipo, cfg, hoje);
+  const blocos = (criterio: CriterioPeriodo, j: Janela) => dividirEmMeses(j, cfg.mesesPorConsulta).map((periodo) => ({ criterio, periodo }));
+  return [...blocos("competencia", janela), ...blocos("vencimento", janela), ...blocos("pagamento", { inicio: janela.inicio, fim: hoje })];
 }

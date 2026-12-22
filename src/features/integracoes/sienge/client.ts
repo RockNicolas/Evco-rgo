@@ -1,3 +1,4 @@
+import type { ContadorChamadas } from "../erp/contador";
 import { type OpcoesHttp, requisitar } from "../erp/http";
 import { LimitadorTaxa } from "../erp/rate-limit";
 import { ErroConfiguracaoErp } from "../erp/tipos";
@@ -54,6 +55,8 @@ export type OpcoesCliente = {
   http?: OpcoesHttp;
   /** Injetável para teste; por padrão, os compartilhados do subdomínio. */
   limitadores?: Limitadores;
+  /** Conta as consultas da execução e respeita o limite diário. */
+  contador?: ContadorChamadas;
 };
 
 export class SiengeClient {
@@ -77,7 +80,7 @@ export class SiengeClient {
       url.toString(),
       { method: "GET", headers: { Authorization: this.authorization, Accept: "application/json" } },
       this.limitadores[api],
-      { timeoutMs: api === "bulk" ? 180_000 : 60_000, ...this.opcoes.http },
+      { timeoutMs: api === "bulk" ? 180_000 : 60_000, aoTentar: () => this.opcoes.contador?.registrar(api), ...this.opcoes.http },
     );
     try {
       return await resposta.json();
@@ -93,7 +96,7 @@ export class SiengeClient {
       url,
       { method: "POST", headers: { Authorization: this.authorization, Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(corpo) },
       this.limitadores[api],
-      { timeoutMs: 60_000, ...this.opcoes.http, maxTentativas: 1 },
+      { timeoutMs: 60_000, aoTentar: () => this.opcoes.contador?.registrar(api), ...this.opcoes.http, maxTentativas: 1 },
     );
     return resposta.json().catch(() => ({}));
   }

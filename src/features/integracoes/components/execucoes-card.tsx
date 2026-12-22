@@ -61,6 +61,7 @@ export function ExecucoesCard({ execucoes }: { execucoes: ExecucaoRow[] }) {
               <Badge variant="outline">{GATILHO[e.gatilho]}</Badge>
               <span className="tabular-nums text-muted-foreground">
                 {e.lidos} lidos · {e.gravados} gravados · {e.ignorados} iguais{e.erros > 0 ? ` · ${e.erros} problema(s)` : ""}
+                {e.chamadasBulk > 0 ? ` · ${e.chamadasBulk} consulta(s) BULK` : ""}
                 {duracao(e) ? ` · ${duracao(e)}` : ""}
               </span>
             </summary>

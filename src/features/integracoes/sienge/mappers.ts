@@ -1,5 +1,7 @@
 import type { CategoriaGrupo } from "@/lib/domain";
-import type { AvancoErp, LancamentoErp, OrcamentoErp } from "../erp/tipos";
+import { ratear } from "@/lib/rateio";
+import type { ApropriacaoErp, AvancoErp, BaixaFora, DocumentoErp, ItemOrcamentoErp, LancamentoErp, OrcamentoErp, ParcelaErp } from "../erp/tipos";
+import { destinoDaBaixa } from "./baixas";
 import type { ItemOrcamento, ParcelaPagar, ParcelaReceber } from "./schemas";
 
 /**
@@ -9,6 +11,8 @@ import type { ItemOrcamento, ParcelaPagar, ParcelaReceber } from "./schemas";
 export type OpcoesMapeamento = {
   /** Qual valor da baixa conta como "realizado": líquido (desembolsado) ou bruto. */
   valorPagamento: "liquido" | "bruto";
+  /** Tipos de baixa que o administrador mandou contar como pagamento, além dos conhecidos. */
+  tiposBaixaPagos?: readonly string[];
 };
 
 export const OPCOES_PADRAO: OpcoesMapeamento = { valorPagamento: "liquido" };
@@ -17,30 +21,6 @@ export const OPCOES_PADRAO: OpcoesMapeamento = { valorPagamento: "liquido" };
 export function paraCentavos(valor: number | null | undefined): number {
   if (valor === null || valor === undefined || !Number.isFinite(valor)) return 0;
   return Math.round(valor * 100);
-}
-
-/**
- * Divide `total` (centavos) proporcionalmente aos `pesos`, SEM perder nem criar centavos:
- * método do maior resto. A soma do resultado é sempre exatamente `total`.
- */
-export function ratear(total: number, pesos: number[]): number[] {
-  if (pesos.length === 0) return [];
-  const soma = pesos.reduce((a, b) => a + b, 0);
-  const proporcoes = soma > 0 ? pesos.map((p) => p / soma) : pesos.map(() => 1 / pesos.length);
-
-  const sinal = total < 0 ? -1 : 1;
-  const absoluto = Math.abs(total);
-  const exatos = proporcoes.map((p) => absoluto * p);
-  const base = exatos.map(Math.floor);
-  let resto = absoluto - base.reduce((a, b) => a + b, 0);
-
-  const ordem = exatos.map((e, i) => ({ i, frac: e - Math.floor(e) })).sort((a, b) => b.frac - a.frac || a.i - b.i);
-  for (const { i } of ordem) {
-    if (resto <= 0) break;
-    base[i]! += 1;
-    resto -= 1;
-  }
-  return base.map((v) => v * sinal);
 }
 
 const texto = (v: string | null | undefined) => (v && v.trim() !== "" ? v.trim() : null);
@@ -78,46 +58,137 @@ function alocacoesDe(apropriacoes: Apropriacao[] | null | undefined): Alocacao[]
   return [...grupos.values()];
 }
 
-type Corrente = { chave: string; valorCentavos: number; situacao: "realizado" | "a_realizar"; liquidacao: string | null; pista: string };
+type ApropriacaoSienge = NonNullable<ParcelaPagar["buildingsCosts"]>[number];
 
-type EntradaParcela = {
-  prefixo: "out" | "inc";
-  tipo: "custo" | "receita";
-  installmentId: number;
-  billId: number;
-  contraparte: string | null;
-  documento: string | null;
-  competencia: string | null;
-  vencimento: string | null;
-  isPrevisao: boolean;
-  alocacoes: Alocacao[];
-  fluxos: Corrente[];
-  semApropriacaoOrcamento: boolean;
+const codigoTexto = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v).trim());
+
+/** O Sienge numera as unidades construtivas dentro de cada obra: o código da obra vai junto. */
+const codigoDaUnidade = (obra: number, unidade: string | number | null | undefined) => (codigoTexto(unidade) === "" ? "" : `${obra}/${codigoTexto(unidade)}`);
+
+/** Rateio da parcela no orçamento, somando fatias repetidas da mesma obra, unidade e item. */
+function apropriacoesDe(fatias: ApropriacaoSienge[] | null | undefined): ApropriacaoErp[] {
+  const grupos = new Map<string, ApropriacaoErp>();
+  for (const f of fatias ?? []) {
+    if (f.buildingId === null || f.buildingId === undefined) continue;
+    const unidadeCodigo = codigoDaUnidade(f.buildingId, f.buildingUnitId);
+    const itemCodigo = codigoTexto(f.costEstimationSheetId);
+    const chave = `${f.buildingId}|${unidadeCodigo}|${itemCodigo}`;
+    const atual = grupos.get(chave);
+    if (atual) atual.percentual += f.rate ?? 0;
+    else
+      grupos.set(chave, {
+        obraOrigemId: String(f.buildingId),
+        unidadeCodigo,
+        unidadeNome: texto(f.buildingUnitName),
+        itemCodigo,
+        itemNome: texto(f.costEstimationSheetName),
+        percentual: f.rate ?? 0,
+      });
+  }
+  return [...grupos.values()];
+}
+
+type Fluxo = {
+  /** Parte da chave que distingue as baixas da mesma parcela (e o saldo). */
+  chave: string;
+  valorCentavos: number;
+  situacao: "realizado" | "a_realizar";
+  liquidacao: string | null;
+  tipoBaixa: string | null;
+  movimentaCaixa: boolean;
+  rotulo: string;
+  pista: string;
 };
 
-function montarLancamentos(e: EntradaParcela): { itens: LancamentoErp[]; avisos: string[] } {
-  const avisos: string[] = [];
-  const rotulo = `${e.prefixo === "out" ? "Parcela a pagar" : "Parcela a receber"} ${e.installmentId} (título ${e.billId})`;
+type Baixa = NonNullable<ParcelaPagar["payments"]>[number];
 
-  if (!e.competencia) {
-    avisos.push(`${rotulo} ignorada: sem data de competência/emissão/vencimento.`);
-    return { itens: [], avisos };
-  }
-  if (e.alocacoes.length === 0) {
-    avisos.push(`${rotulo} ignorada: sem apropriação a centro de custo/obra.`);
-    return { itens: [], avisos };
+/** Separa as baixas de uma parcela: o que é dinheiro vira fluxo; o que não é, só vai para o diário. */
+function fluxosDasBaixas(baixas: Baixa[] | null | undefined, tipo: "custo" | "receita", opcoes: OpcoesMapeamento) {
+  const fluxos: Fluxo[] = [];
+  const fora: BaixaFora[] = [];
+  let semTipo = 0;
+  const usadas = new Map<string, number>();
+
+  (baixas ?? []).forEach((b, i) => {
+    const nome = texto(b.operationTypeName);
+    const valorCentavos = paraCentavos(opcoes.valorPagamento === "bruto" ? b.grossAmount : b.netAmount);
+    const { destino, conhecida } = destinoDaBaixa(nome, tipo, opcoes.tiposBaixaPagos);
+    if (destino === "fora") {
+      fora.push({ tipo: nome!, conhecida, valorCentavos });
+      return;
+    }
+    if (nome === null) semTipo++;
+
+    // Número da baixa na parcela ou, sem ele, a data (a posição na lista não serve: a leitura por data de
+    // pagamento pode trazer só parte das baixas). Repetido, desempata para uma linha não engolir a outra.
+    const data = dataISO(b.paymentDate) ?? dataISO(b.calculationDate);
+    const base = `${tipo === "custo" ? "p" : "r"}${b.sequencialNumber ?? `-${data ?? i + 1}`}`;
+    const vez = (usadas.get(base) ?? 0) + 1;
+    usadas.set(base, vez);
+    fluxos.push({
+      chave: vez === 1 ? base : `${base}.${vez}`,
+      valorCentavos,
+      situacao: "realizado",
+      liquidacao: data,
+      tipoBaixa: nome,
+      movimentaCaixa: destino === "pago",
+      rotulo: (nome ?? (tipo === "custo" ? "pagamento" : "recebimento")).toLowerCase(),
+      // No abatimento o que importa é a receita: a palavra "adiantamento" tiraria o valor da margem.
+      pista: destino === "sem_caixa" ? "" : (nome ?? ""),
+    });
+  });
+  return { fluxos, fora, semTipo };
+}
+
+type EntradaParcela = {
+  tipo: "custo" | "receita";
+  documento: DocumentoErp;
+  contraparte: string | null;
+  numeroDocumento: string | null;
+  competencia: string | null;
+  vencimento: string | null;
+  saldoCentavos: number;
+  isPrevisao: boolean;
+  alocacoes: Alocacao[];
+  apropriacoes: ApropriacaoErp[];
+  baixas: ReturnType<typeof fluxosDasBaixas>;
+};
+
+function montarLancamentos(e: EntradaParcela): ParcelaErp {
+  const { titulo, parcela } = e.documento;
+  const rotulo = `Título ${titulo}, parcela ${parcela}`;
+  const conta = e.tipo === "custo" ? "Conta a pagar" : "Conta a receber";
+  const base = { documento: e.documento, baixasFora: e.baixas.fora, baixasSemTipo: e.baixas.semTipo };
+
+  if (!e.competencia) return { ...base, itens: [], avisos: [`${conta} ignorada (${rotulo}): sem data de competência/emissão/vencimento.`] };
+  if (e.alocacoes.length === 0) return { ...base, itens: [], avisos: [`${conta} ignorada (${rotulo}): sem apropriação a centro de custo/obra.`] };
+
+  const fluxos = [...e.baixas.fluxos];
+  if (e.saldoCentavos > 0) {
+    fluxos.push({
+      chave: "saldo",
+      valorCentavos: e.saldoCentavos,
+      situacao: "a_realizar",
+      liquidacao: null,
+      tipoBaixa: null,
+      movimentaCaixa: true,
+      rotulo: e.tipo === "custo" ? "saldo a pagar" : "saldo a receber",
+      pista: "",
+    });
   }
 
+  const prefixo = e.tipo === "custo" ? "out" : "inc";
   const itens: LancamentoErp[] = [];
-  for (const fluxo of e.fluxos) {
+  for (const fluxo of fluxos) {
     if (fluxo.valorCentavos === 0) continue;
     const partes = ratear(fluxo.valorCentavos, e.alocacoes.map((a) => a.peso));
     e.alocacoes.forEach((a, i) => {
       const valor = partes[i]!;
       if (valor === 0) return;
       itens.push({
-        idOrigem: `${e.prefixo}:${e.installmentId}:${fluxo.chave}:${a.obraOrigemId}:${a.categoriaCodigo}`,
-        grupoOrigem: `${e.prefixo}:${e.installmentId}`,
+        idOrigem: `${prefixo}:${titulo}/${parcela}:${fluxo.chave}:${a.obraOrigemId}:${a.categoriaCodigo}`,
+        titulo,
+        parcela,
         obraOrigemId: a.obraOrigemId,
         tipo: e.tipo,
         situacao: fluxo.situacao,
@@ -127,92 +198,71 @@ function montarLancamentos(e: EntradaParcela): { itens: LancamentoErp[]; avisos:
         dataVencimento: e.vencimento,
         dataLiquidacao: fluxo.liquidacao,
         contraparte: e.contraparte,
-        documento: e.documento,
-        descricao: `${rotulo}${fluxo.situacao === "a_realizar" ? " — saldo em aberto" : " — baixa"}`,
+        documento: e.numeroDocumento,
+        descricao: `${rotulo}: ${fluxo.rotulo}`,
+        tipoBaixa: fluxo.tipoBaixa,
+        movimentaCaixa: fluxo.movimentaCaixa,
         categoria: { codigo: a.categoriaCodigo, nome: a.categoriaNome },
-        pistaClasse: `${a.categoriaNome} ${fluxo.pista}`,
-        semApropriacaoOrcamento: e.semApropriacaoOrcamento,
+        pistaClasse: `${a.categoriaNome} ${fluxo.pista}`.trim(),
+        apropriacoes: e.apropriacoes,
       });
     });
   }
-  return { itens, avisos };
+  return { ...base, itens, avisos: [] };
 }
+
+const NAO = new Set(["N", "NAO", "NÃO", "NO", "FALSE", "0"]);
+
+/** "Documento de previsão": vem "S"/"N" ou, no contas a pagar, pode vir o próprio documento. */
+const ehPrevisao = (v: string | null | undefined) => {
+  const t = texto(v)?.toUpperCase();
+  return t !== undefined && !NAO.has(t);
+};
 
 const documentoDe = (id: string | null | undefined, numero: string | null | undefined) =>
   [texto(id), texto(numero)].filter(Boolean).join(" ") || null;
 
 /**
  * Parcela do contas a pagar → lançamentos de custo:
- *  - cada baixa (pagamento) vira um lançamento REALIZADO (valor líquido ou bruto, conforme a opção);
+ *  - cada PAGAMENTO vira um lançamento REALIZADO (valor líquido ou bruto, conforme a opção);
+ *    cancelamento, substituição e outras baixas sem dinheiro não entram;
  *  - o saldo em aberto vira um lançamento A REALIZAR, com o vencimento da parcela;
  *  - cada um é rateado entre centros de custo/planos financeiros pelos percentuais da apropriação
  *    (sem perder centavo);
  *  - título com documento de previsão marca o saldo como previsão;
- *  - parcela sem apropriação ao orçamento da obra é sinalizada (distorção).
+ *  - o rateio no orçamento (unidade construtiva, item, percentual) segue junto, em `apropriacoes`.
  */
-export function parcelaPagarParaLancamentos(p: ParcelaPagar, opcoes: OpcoesMapeamento = OPCOES_PADRAO) {
-  const fluxos: Corrente[] = [];
-  (p.payments ?? []).forEach((b, i) => {
-    const bruto = opcoes.valorPagamento === "bruto";
-    fluxos.push({
-      chave: `p${b.sequencialNumber ?? i + 1}`,
-      valorCentavos: paraCentavos(bruto ? b.grossAmount : b.netAmount),
-      situacao: "realizado",
-      liquidacao: dataISO(b.paymentDate) ?? dataISO(b.calculationDate),
-      pista: texto(b.operationTypeName) ?? "",
-    });
-  });
-  const saldo = paraCentavos(p.balanceAmount);
-  if (saldo > 0) fluxos.push({ chave: "saldo", valorCentavos: saldo, situacao: "a_realizar", liquidacao: null, pista: "" });
-
+export function parcelaPagarParaLancamentos(p: ParcelaPagar, opcoes: OpcoesMapeamento = OPCOES_PADRAO): ParcelaErp {
   return montarLancamentos({
-    prefixo: "out",
     tipo: "custo",
-    installmentId: p.installmentId,
-    billId: p.billId,
+    documento: { titulo: String(p.billId), parcela: String(p.installmentId) },
     contraparte: texto(p.creditorName),
-    documento: documentoDe(p.documentIdentificationId, p.documentNumber),
+    numeroDocumento: documentoDe(p.documentIdentificationId, p.documentNumber),
     competencia: dataISO(p.billDate) ?? dataISO(p.issueDate) ?? dataISO(p.dueDate),
     vencimento: dataISO(p.dueDate),
-    isPrevisao: texto(p.forecastDocument) !== null,
+    saldoCentavos: paraCentavos(p.balanceAmount),
+    isPrevisao: ehPrevisao(p.forecastDocument),
     alocacoes: alocacoesDe(p.paymentsCategories),
-    fluxos,
-    semApropriacaoOrcamento: (p.buildingsCosts ?? []).length === 0,
+    apropriacoes: apropriacoesDe(p.buildingsCosts),
+    baixas: fluxosDasBaixas(p.payments, "custo", opcoes),
   });
 }
 
-const SIM = new Set(["S", "SIM", "Y", "YES", "TRUE", "1"]);
-
-/** Parcela do contas a receber → lançamentos de receita (recibos realizados + saldo a receber). */
-export function parcelaReceberParaLancamentos(p: ParcelaReceber, opcoes: OpcoesMapeamento = OPCOES_PADRAO) {
-  const fluxos: Corrente[] = [];
-  (p.receipts ?? []).forEach((r, i) => {
-    const bruto = opcoes.valorPagamento === "bruto";
-    fluxos.push({
-      chave: `r${i + 1}-${texto(r.paymentDate)?.slice(0, 10) ?? "s"}`,
-      valorCentavos: paraCentavos(bruto ? r.grossAmount : r.netAmount),
-      situacao: "realizado",
-      liquidacao: dataISO(r.paymentDate) ?? dataISO(r.calculationDate),
-      pista: texto(r.operationTypeName) ?? "",
-    });
-  });
-  const saldo = paraCentavos(p.balanceAmount);
-  if (saldo > 0) fluxos.push({ chave: "saldo", valorCentavos: saldo, situacao: "a_realizar", liquidacao: null, pista: "" });
-
+/** Parcela do contas a receber → lançamentos de receita (recebimentos + saldo a receber). */
+export function parcelaReceberParaLancamentos(p: ParcelaReceber, opcoes: OpcoesMapeamento = OPCOES_PADRAO): ParcelaErp {
   return montarLancamentos({
-    prefixo: "inc",
     tipo: "receita",
-    installmentId: p.installmentId,
-    billId: p.billId,
+    documento: { titulo: String(p.billId), parcela: String(p.installmentId) },
     contraparte: texto(p.clientName),
-    documento: documentoDe(p.documentIdentificationId, p.documentNumber),
+    numeroDocumento: documentoDe(p.documentIdentificationId, p.documentNumber),
     competencia: dataISO(p.billDate) ?? dataISO(p.issueDate) ?? dataISO(p.dueDate),
     vencimento: dataISO(p.dueDate),
-    isPrevisao: SIM.has((texto(p.documentForecast) ?? "").toUpperCase()),
+    saldoCentavos: paraCentavos(p.balanceAmount),
+    isPrevisao: ehPrevisao(p.documentForecast),
     alocacoes: alocacoesDe(p.receiptsCategories),
-    fluxos,
     // O contas a receber do Sienge não traz apropriação a orçamento de obra.
-    semApropriacaoOrcamento: false,
+    apropriacoes: [],
+    baixas: fluxosDasBaixas(p.receipts, "receita", opcoes),
   });
 }
 
@@ -286,44 +336,59 @@ export function orcamentoDosItens(itens: ItemOrcamento[]): OrcamentoErp[] {
   return [...resultado.values()].sort((a, b) => a.idOrigem.localeCompare(b.idOrigem));
 }
 
+/** Itens da planilha orçamentária vigente, com unidade construtiva, posição na EDT e % de execução. */
+export function itensDoOrcamento(itens: ItemOrcamento[], escala: EscalaPercentual = "0-100"): ItemOrcamentoErp[] {
+  const resultado = new Map<string, ItemOrcamentoErp>();
+  for (const i of versaoVigente(itens.filter((i) => !i["api-error"]))) {
+    const codigo = texto(i.wbsCode);
+    if (!codigo) continue; // sem posição na EDT não dá para comparar nem ordenar
+    const versao = i.versionNumber ?? 1;
+    const unidadeCodigo = codigoDaUnidade(i.buildingId, i.buildingUnitId);
+    const itemOrigem = codigoTexto(i.id) || null;
+    const agrupador = i.workItemId === null || i.workItemId === undefined;
+    const idOrigem = `item:${i.buildingId}:v${versao}:${codigoTexto(i.buildingUnitId) || "-"}:${itemOrigem ?? codigo}`;
+    resultado.set(idOrigem, {
+      idOrigem,
+      obraOrigemId: String(i.buildingId),
+      versao,
+      unidadeCodigo,
+      unidadeNome: texto(i.buildingUnitName),
+      itemOrigem,
+      codigo,
+      descricao: texto(i.description),
+      agrupador,
+      unidadeMedida: texto(i.unitOfMeasure),
+      quantidade: i.quantity ?? null,
+      valorCentavos: Math.max(0, paraCentavos(i.totalPrice)),
+      planejadoBps: agrupador ? null : bpsDoItem(i.scheduledPercentComplete, escala),
+      medidoBps: agrupador ? null : bpsDoItem(i.percentComplete, escala),
+    });
+  }
+  return [...resultado.values()].sort((a, b) => a.idOrigem.localeCompare(b.idOrigem));
+}
+
 // ---------- Avanço físico ----------
 
 export type EscalaPercentual = "0-100" | "0-1";
 
+const fracao = (v: number | null | undefined, escala: EscalaPercentual) => Math.min(1, Math.max(0, (v ?? 0) / (escala === "0-100" ? 100 : 1)));
+const bpsDoItem = (v: number | null | undefined, escala: EscalaPercentual) => (v === null || v === undefined ? null : Math.round(fracao(v, escala) * 10_000));
+
 /**
- * % de execução da obra numa data de referência, ponderado pelo valor orçado dos itens-folha:
- * Σ(valor × %) / Σ(valor de TODOS os itens-folha). Item sem ligação com o planejamento conta como 0%.
- * Devolve frações (0–1) ou null se não houver orçamento.
+ * Avanço da obra numa data, em VALOR: soma, nos itens-folha, valor orçado × % planejado e × % medido.
+ * Item sem ligação com o planejamento conta como 0%. Nulo se não houver orçamento.
  */
-export function avancoDaObra(itens: ItemOrcamento[], escala: EscalaPercentual = "0-100"): { planejado: number; realizado: number } | null {
+export function avancoDaObra(
+  itens: ItemOrcamento[],
+  escala: EscalaPercentual = "0-100",
+): Pick<AvancoErp, "orcadoCentavos" | "planejadoCentavos" | "realizadoCentavos"> | null {
   const folhas = versaoVigente(itens.filter((i) => !i["api-error"])).filter((i) => i.workItemId !== null && i.workItemId !== undefined);
-  const total = folhas.reduce((s, i) => s + Math.max(0, i.totalPrice ?? 0), 0);
-  if (total <= 0) return null;
-
-  const divisor = escala === "0-100" ? 100 : 1;
-  const ponderado = (campo: "scheduledPercentComplete" | "percentComplete") =>
-    Math.min(1, Math.max(0, folhas.reduce((s, i) => s + Math.max(0, i.totalPrice ?? 0) * ((i[campo] ?? 0) / divisor), 0) / total));
-  return { planejado: ponderado("scheduledPercentComplete"), realizado: ponderado("percentComplete") };
-}
-
-/**
- * Série mensal a partir dos acumulados lidos em cada fim de mês: o "no mês" é a diferença para o
- * mês anterior (nunca negativo). O planejamento do Sienge entra como versão 1 (a 0 fica para a
- * linha de base importada por planilha).
- */
-export function serieDeAvanco(obraOrigemId: string, acumulados: { competencia: string; planejado: number; realizado: number }[]): AvancoErp[] {
-  const ordenados = [...acumulados].sort((a, b) => a.competencia.localeCompare(b.competencia));
-  const bps = (f: number) => Math.round(f * 10_000);
-  const resultado: AvancoErp[] = [];
-  let anteriorPlan = 0;
-  let anteriorReal = 0;
-  for (const a of ordenados) {
-    resultado.push(
-      { obraOrigemId, competencia: a.competencia, tipo: "planejado", versao: 1, pctAcumBps: bps(a.planejado), pctMesBps: Math.max(0, bps(a.planejado) - bps(anteriorPlan)) },
-      { obraOrigemId, competencia: a.competencia, tipo: "realizado", versao: 0, pctAcumBps: bps(a.realizado), pctMesBps: Math.max(0, bps(a.realizado) - bps(anteriorReal)) },
-    );
-    anteriorPlan = a.planejado;
-    anteriorReal = a.realizado;
-  }
-  return resultado;
+  const valor = (i: ItemOrcamento) => Math.max(0, paraCentavos(i.totalPrice));
+  const orcadoCentavos = folhas.reduce((s, i) => s + valor(i), 0);
+  if (orcadoCentavos <= 0) return null;
+  return {
+    orcadoCentavos,
+    planejadoCentavos: Math.round(folhas.reduce((s, i) => s + valor(i) * fracao(i.scheduledPercentComplete, escala), 0)),
+    realizadoCentavos: Math.round(folhas.reduce((s, i) => s + valor(i) * fracao(i.percentComplete, escala), 0)),
+  };
 }

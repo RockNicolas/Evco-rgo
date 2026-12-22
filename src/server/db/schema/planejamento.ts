@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  numeric,
   pgTable,
   smallint,
   text,
@@ -107,6 +108,52 @@ export const orcamento = pgTable(
     index("orcamento_obra_idx").on(t.obraId, t.vigente),
     // Reimportar o mesmo item do ERP/planilha atualiza em vez de duplicar.
     uniqueIndex("orcamento_origem_uidx")
+      .on(t.empresaId, t.origem, t.idOrigem)
+      .where(sql`${t.idOrigem} is not null`),
+  ],
+);
+
+/**
+ * Itens do orçamento da obra, por unidade construtiva, na estrutura da EDT (01, 01.001...).
+ * `orcamento` guarda o resumo por etapa e grupo; aqui fica o detalhe que se compara com a
+ * apropriação de cada custo. Agrupadores só dão nome à estrutura: o valor deles não entra em somas.
+ */
+export const orcamentoItem = pgTable(
+  "orcamento_item",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    empresaId: text("empresa_id").notNull(),
+    obraId: uuid("obra_id").notNull(),
+    versao: integer("versao").notNull().default(1),
+    vigente: boolean("vigente").notNull().default(true),
+    /** Vazio = obra sem divisão em unidades. */
+    unidadeCodigo: text("unidade_codigo").notNull().default(""),
+    unidadeNome: text("unidade_nome"),
+    /** Posição na EDT, ex.: "01.02.003". */
+    codigo: text("codigo").notNull(),
+    descricao: text("descricao"),
+    agrupador: boolean("agrupador").notNull().default(false),
+    unidadeMedida: text("unidade_medida"),
+    quantidade: numeric("quantidade", { precision: 18, scale: 4, mode: "number" }),
+    valorOrcadoCentavos: bigint("valor_orcado_centavos", { mode: "number" }).notNull(),
+    /** Percentuais do item em pontos-base, na data da última leitura; nulos = sem planejamento/medição. */
+    planejadoBps: integer("planejado_bps"),
+    medidoBps: integer("medido_bps"),
+    origem: origem("origem").notNull().default("manual"),
+    /** Identificador do item na origem; casa com `lancamento_apropriacao.item_codigo`. */
+    itemOrigem: text("item_origem"),
+    idOrigem: text("id_origem"),
+    ...timestamps,
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.obraId, t.empresaId],
+      foreignColumns: [obra.id, obra.empresaId],
+      name: "orcamento_item_obra_empresa_fk",
+    }).onDelete("cascade"),
+    check("orcamento_item_valor_nao_negativo", sql`${t.valorOrcadoCentavos} >= 0`),
+    index("orcamento_item_obra_idx").on(t.obraId, t.vigente, t.unidadeCodigo),
+    uniqueIndex("orcamento_item_origem_uidx")
       .on(t.empresaId, t.origem, t.idOrigem)
       .where(sql`${t.idOrigem} is not null`),
   ],

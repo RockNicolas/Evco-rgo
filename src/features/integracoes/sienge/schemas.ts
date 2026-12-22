@@ -9,6 +9,8 @@ import { z } from "zod";
  */
 const n = z.number().nullish();
 const s = z.string().nullish();
+/** Código que a documentação ora declara como texto, ora como número. */
+const codigo = z.union([z.string(), z.number()]).nullish();
 
 export const empreendimentoSchema = z.looseObject({
   id: z.number(),
@@ -35,7 +37,16 @@ const apropriacaoFinanceira = z.looseObject({
   financialCategoryRate: n,
 });
 
-const apropriacaoObra = z.looseObject({ buildingId: n, buildingName: s, rate: n });
+/** Apropriação ao orçamento: obra, unidade construtiva, item e o percentual (0–100) da parcela. */
+const apropriacaoObra = z.looseObject({
+  buildingId: n,
+  buildingName: s,
+  buildingUnitId: codigo,
+  buildingUnitName: s,
+  costEstimationSheetId: codigo,
+  costEstimationSheetName: s,
+  rate: n,
+});
 
 const baixa = z.looseObject({
   operationTypeId: n,
@@ -71,6 +82,7 @@ export type ParcelaPagar = z.infer<typeof parcelaPagarSchema>;
 const recibo = z.looseObject({
   operationTypeId: n,
   operationTypeName: s,
+  sequencialNumber: n,
   grossAmount: n,
   netAmount: n,
   paymentDate: s,
@@ -105,11 +117,17 @@ export const itemOrcamentoSchema = z.looseObject({
   buildingId: z.number(),
   buildingName: s,
   versionNumber: n,
+  buildingUnitId: codigo,
+  buildingUnitName: s,
+  /** Identificador imutável do item dentro da planilha da unidade construtiva. */
+  id: codigo,
   /** Posição na EDT, ex.: "01.02.003". */
   wbsCode: s,
   /** Nulo nos itens agrupadores (etapas/subetapas). */
   workItemId: n,
   description: s,
+  unitOfMeasure: s,
+  quantity: n,
   totalPrice: n,
   pricesByCategory: z.array(precoPorTipo).nullish(),
   scheduledPercentComplete: n,

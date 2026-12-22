@@ -3,9 +3,8 @@ import {
   type ErpAdapter,
   type LoteLancamentos,
   type ObraErp,
-  type OrcamentoErp,
+  type PlanejamentoErp,
   type ResultadoConexao,
-  iterableQueFalha,
 } from "../erp/tipos";
 
 const ROTULO = "Lumia";
@@ -22,15 +21,11 @@ export class LumiaAdapter implements ErpAdapter {
     throw new ErpNaoImplementado(ROTULO, "listar obras");
   }
 
-  listarCustos(): AsyncIterable<LoteLancamentos> {
-    return iterableQueFalha(new ErpNaoImplementado(ROTULO, "listar custos"));
+  async lerLancamentos(): Promise<LoteLancamentos> {
+    throw new ErpNaoImplementado(ROTULO, "ler contas a pagar e a receber");
   }
 
-  listarReceitas(): AsyncIterable<LoteLancamentos> {
-    return iterableQueFalha(new ErpNaoImplementado(ROTULO, "listar receitas"));
-  }
-
-  async listarOrcamento(): Promise<OrcamentoErp[]> {
-    throw new ErpNaoImplementado(ROTULO, "listar orçamento");
+  async lerPlanejamento(): Promise<PlanejamentoErp> {
+    throw new ErpNaoImplementado(ROTULO, "ler orçamento e avanço");
   }
 }

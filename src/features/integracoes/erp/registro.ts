@@ -4,6 +4,7 @@ import { LumiaAdapter } from "../lumia/adapter";
 import type { Limitadores } from "../sienge/client";
 import { SiengeAdapter } from "../sienge/adapter";
 import { UauAdapter } from "../uau/adapter";
+import type { ContadorChamadas } from "./contador";
 import type { OpcoesHttp } from "./http";
 import type { ErpAdapter } from "./tipos";
 
@@ -19,6 +20,7 @@ export type AmbienteAdapter = {
   permitirCustom?: boolean;
   http?: OpcoesHttp;
   limitadores?: Limitadores;
+  contador?: ContadorChamadas;
   hoje?: () => string;
 };
 
@@ -33,11 +35,12 @@ export const criarAdapter: FabricaAdapter = (i, ambiente = {}) => {
         usuario: i.credenciais.usuario,
         senha: i.credenciais.senha,
         indexadorCorrecaoId: i.config.indexadorCorrecaoId,
-        mapeamento: { valorPagamento: i.config.valorPagamento },
+        mapeamento: { valorPagamento: i.config.valorPagamento, tiposBaixaPagos: i.config.tiposBaixaPagos },
         escalaPercentual: i.config.escalaPercentual,
         permitirCustom: ambiente.permitirCustom,
         http: ambiente.http,
         limitadores: ambiente.limitadores,
+        contador: ambiente.contador,
         hoje: ambiente.hoje,
       });
     case "uau":

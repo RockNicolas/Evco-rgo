@@ -1,14 +1,17 @@
+import type { LancamentoTipo } from "@/lib/domain";
+import type { ContadorChamadas } from "../erp/contador";
 import { ErroCredenciais, ErroHttp, ErroRede, type OpcoesHttp } from "../erp/http";
-import { dividirEmMeses, hojeISO, ultimoDiaDoMes } from "../erp/periodos";
+import { hojeISO, ultimoDiaDoMes } from "../erp/periodos";
 import {
   type AvancoErp,
+  type ConsultaLancamentos,
+  type CriterioPeriodo,
   ErroConfiguracaoErp,
   type ErpAdapter,
-  type Janela,
-  type LancamentoErp,
   type LoteLancamentos,
   type ObraErp,
-  type OrcamentoErp,
+  type ParcelaErp,
+  type PlanejamentoErp,
   type ResultadoConexao,
 } from "../erp/tipos";
 import { SiengeClient, type Limitadores } from "./client";
@@ -16,12 +19,15 @@ import {
   type EscalaPercentual,
   type OpcoesMapeamento,
   avancoDaObra,
+  itensDoOrcamento,
   orcamentoDosItens,
   parcelaPagarParaLancamentos,
   parcelaReceberParaLancamentos,
-  serieDeAvanco,
 } from "./mappers";
 import {
+  type ItemOrcamento,
+  type ParcelaPagar,
+  type ParcelaReceber,
   empreendimentoSchema,
   itemOrcamentoSchema,
   parcelaPagarSchema,
@@ -40,6 +46,7 @@ export type ConfigSiengeAdapter = {
   permitirCustom?: boolean;
   http?: OpcoesHttp;
   limitadores?: Limitadores;
+  contador?: ContadorChamadas;
   /** Para teste. */
   hoje?: () => string;
 };
@@ -50,6 +57,9 @@ const TIPO_ROTULO: Record<string, string> = {
   "3": "Centro de custo",
   "4": "Centro de custo associado a obra",
 };
+
+/** `selectionType` do Sienge: por qual data a parcela é procurada. */
+const SELECAO: Record<CriterioPeriodo, string> = { competencia: "B", vencimento: "D", pagamento: "P" };
 
 /** Mensagem curta de por que um item da resposta foi descartado. */
 const motivo = (erro: { issues: { path: PropertyKey[]; message: string }[] }) =>
@@ -76,6 +86,7 @@ export class SiengeAdapter implements ErpAdapter {
       permitirCustom: this.cfg.permitirCustom,
       http: this.cfg.http,
       limitadores: this.cfg.limitadores,
+      contador: this.cfg.contador,
     });
     return this.clienteCache;
   }
@@ -118,57 +129,40 @@ export class SiengeAdapter implements ErpAdapter {
     }
   }
 
-  async *listarCustos(janela: Janela): AsyncGenerator<LoteLancamentos> {
-    if (!this.cfg.indexadorCorrecaoId) {
-      throw new ErroConfiguracaoErp("Informe o indexador de correção do Sienge: o contas a pagar exige esse parâmetro.");
-    }
-    for (const periodo of dividirEmMeses(janela)) {
-      const brutos = await this.bulkLista("/outcome", {
-        startDate: periodo.inicio,
-        endDate: periodo.fim,
-        selectionType: "B", // data de competência
+  async lerLancamentos(tipo: LancamentoTipo, consulta: ConsultaLancamentos): Promise<LoteLancamentos> {
+    const pagar = tipo === "custo";
+    const filtro: Record<string, string | number | boolean> =
+      consulta.criterio === "titulo"
+        ? { billsIds: consulta.titulos.join(",") }
+        : { startDate: consulta.periodo.inicio, endDate: consulta.periodo.fim, selectionType: SELECAO[consulta.criterio] };
+    if (pagar) {
+      if (!this.cfg.indexadorCorrecaoId) {
+        throw new ErroConfiguracaoErp("Informe o indexador de correção do Sienge: o contas a pagar exige esse parâmetro.");
+      }
+      Object.assign(filtro, {
         correctionIndexerId: this.cfg.indexadorCorrecaoId,
         correctionDate: this.hoje(),
         withBankMovements: false,
         withAuthorizations: false,
       });
-      yield this.converter(periodo, brutos, parcelaPagarSchema, (p) => parcelaPagarParaLancamentos(p, this.cfg.mapeamento));
     }
-  }
+    const brutos = await this.bulkLista(`/${pagar ? "outcome" : "income"}${consulta.criterio === "titulo" ? "/by-bills" : ""}`, filtro);
 
-  async *listarReceitas(janela: Janela): AsyncGenerator<LoteLancamentos> {
-    for (const periodo of dividirEmMeses(janela)) {
-      const brutos = await this.bulkLista("/income", {
-        startDate: periodo.inicio,
-        endDate: periodo.fim,
-        selectionType: "B",
-      });
-      yield this.converter(periodo, brutos, parcelaReceberSchema, (p) => parcelaReceberParaLancamentos(p, this.cfg.mapeamento));
-    }
-  }
-
-  private converter<P>(
-    periodo: Janela,
-    brutos: unknown[],
-    schema: { safeParse: (v: unknown) => { success: true; data: P } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } },
-    mapear: (p: P) => { itens: LancamentoErp[]; avisos: string[] },
-  ): LoteLancamentos {
-    const itens: LancamentoErp[] = [];
-    const avisos: string[] = [];
+    const parcelas: ParcelaErp[] = [];
+    const descartadas: string[] = [];
+    const origem = consulta.criterio === "titulo" ? "da conferência de títulos" : `do período ${consulta.periodo.inicio} a ${consulta.periodo.fim}`;
     brutos.forEach((bruto, i) => {
-      const r = schema.safeParse(bruto);
+      const r = pagar ? parcelaPagarSchema.safeParse(bruto) : parcelaReceberSchema.safeParse(bruto);
       if (!r.success) {
-        avisos.push(`Parcela na posição ${i + 1} do período ${periodo.inicio} descartada (dados inesperados): ${motivo(r.error)}`);
+        descartadas.push(`Parcela na posição ${i + 1} ${origem} descartada (dados inesperados): ${motivo(r.error)}`);
         return;
       }
-      const m = mapear(r.data);
-      itens.push(...m.itens);
-      avisos.push(...m.avisos);
+      parcelas.push(pagar ? parcelaPagarParaLancamentos(r.data as ParcelaPagar, this.cfg.mapeamento) : parcelaReceberParaLancamentos(r.data as ParcelaReceber, this.cfg.mapeamento));
     });
-    return { periodo, itens, lidos: brutos.length, avisos };
+    return { parcelas, descartadas };
   }
 
-  private async itensDaObra(obraOrigemId: string, dataDate?: string) {
+  private async itensDaObra(obraOrigemId: string, dataDate?: string): Promise<ItemOrcamento[]> {
     const brutos = await this.bulkLista("/building-cost-estimation-items", {
       buildingId: obraOrigemId,
       ...(dataDate ? { dataDate } : {}),
@@ -185,23 +179,24 @@ export class SiengeAdapter implements ErpAdapter {
     return { id: String(r.id ?? "") };
   }
 
-  async listarOrcamento(obraOrigemId: string): Promise<OrcamentoErp[]> {
-    return orcamentoDosItens(await this.itensDaObra(obraOrigemId));
-  }
-
-  async listarAvanco(obraOrigemId: string, meses: string[]): Promise<AvancoErp[]> {
-    if (meses.length === 0) return [];
+  /**
+   * Orçamento e avanço saem da mesma consulta (`dataDate` = data do % de execução), então a leitura mais
+   * recente serve para os dois. Do mês mais novo para o mais antigo: se a obra não tem orçamento, para
+   * na primeira.
+   */
+  async lerPlanejamento(obraOrigemId: string, meses: string[]): Promise<PlanejamentoErp> {
     const hoje = this.hoje();
-    const acumulados: { competencia: string; planejado: number; realizado: number }[] = [];
-    for (const mes of [...meses].sort()) {
-      const fim = ultimoDiaDoMes(mes);
-      const itens = await this.itensDaObra(obraOrigemId, fim > hoje ? hoje : fim);
-      const avanco = avancoDaObra(itens, this.cfg.escalaPercentual);
-      if (avanco) acumulados.push({ competencia: `${mes}-01`, ...avanco });
+    let atuais: ItemOrcamento[] | null = null;
+    const avanco: AvancoErp[] = [];
+    for (const mes of meses.length > 0 ? [...meses].sort().reverse() : [null]) {
+      const fim = mes ? ultimoDiaDoMes(mes) : null;
+      const itens = await this.itensDaObra(obraOrigemId, fim && fim > hoje ? hoje : (fim ?? undefined));
+      atuais ??= itens;
+      if (itens.length === 0) break;
+      const a = mes ? avancoDaObra(itens, this.cfg.escalaPercentual) : null;
+      if (a) avanco.unshift({ obraOrigemId, competencia: `${mes}-01`, ...a });
     }
-    const serie = serieDeAvanco(obraOrigemId, acumulados);
-    // O primeiro mês só serve de referência para calcular o "no mês" dos seguintes.
-    return acumulados.length > 1 ? serie.filter((s) => s.competencia !== acumulados[0]!.competencia) : serie;
+    return { orcamento: orcamentoDosItens(atuais ?? []), itens: itensDoOrcamento(atuais ?? [], this.cfg.escalaPercentual), avanco };
   }
 }
 
@@ -217,6 +212,9 @@ export function mensagemDeErro(erro: unknown): string {
       detalhe = j.clientMessage ?? j.userMessage?.[0] ?? j.developerMessage ?? "";
     } catch {
       detalhe = erro.corpo.slice(0, 160);
+    }
+    if (erro.status === 429) {
+      return "O ERP recusou novas consultas por excesso de uso (429). O limite por minuto é respeitado pelo EVCO, então deve ser a cota diária do pacote contratado no Sienge.";
     }
     return `${erro.message}${detalhe ? ` ${detalhe}` : ""}`.trim();
   }

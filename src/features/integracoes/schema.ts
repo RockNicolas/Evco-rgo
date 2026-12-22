@@ -20,7 +20,12 @@ const base = z.object({
   mesesHistorico: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(120, "Máximo 120"),
   mesesReprocessar: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(24, "Máximo 24"),
   mesesFuturos: z.number({ error: "Informe um número" }).int().min(0, "Mínimo 0").max(24, "Máximo 24"),
+  mesesPorConsulta: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(12, "Máximo 12"),
+  /** Vazio (nulo) = sem limite. */
+  limiteBulkDia: z.number({ error: "Informe um número" }).int().min(1, "Mínimo 1").max(100_000, "Máximo 100.000").nullable(),
   valorPagamento: z.enum(["liquido", "bruto"]),
+  /** Um por linha ou separados por vírgula. */
+  tiposBaixaPagos: z.string().trim().max(1000, "Máximo de 1.000 caracteres"),
   escalaPercentual: z.enum(["0-100", "0-1"]),
   sincronizarOrcamento: z.boolean(),
   sincronizarAvanco: z.boolean(),
@@ -58,18 +63,19 @@ export const atualizarIntegracaoSchema = base.superRefine(porErp);
 export type CriarIntegracaoInput = z.infer<typeof criarIntegracaoSchema>;
 export type AtualizarIntegracaoInput = z.infer<typeof atualizarIntegracaoSchema>;
 
+/** "Dação, Encontro de contas" → ["Dação", "Encontro de contas"], sem vazios nem repetidos. */
+export const separarTiposBaixa = (texto: string): string[] => [...new Set(texto.split(/[,;\n]/).map((t) => t.trim()).filter((t) => t !== ""))];
+
+/** Cada obra do ERP vai para uma obra só; a mesma obra do EVCO pode juntar várias do ERP. */
 export const vinculosSchema = z.object({
   integracaoId: z.uuid(),
   vinculos: z
     .array(z.object({ idOrigem: z.string().min(1).max(60), obraId: z.uuid() }))
     .superRefine((v, ctx) => {
       const origens = new Set<string>();
-      const obras = new Set<string>();
       v.forEach((x, i) => {
         if (origens.has(x.idOrigem)) ctx.addIssue({ code: "custom", path: [i, "idOrigem"], message: "Obra do ERP repetida" });
-        if (obras.has(x.obraId)) ctx.addIssue({ code: "custom", path: [i, "obraId"], message: "Obra do EVCO vinculada duas vezes" });
         origens.add(x.idOrigem);
-        obras.add(x.obraId);
       });
     }),
 });

@@ -15,11 +15,31 @@ export type ObraErp = {
   empresaOrigem: string | null;
 };
 
-export type LancamentoErp = {
+/**
+ * Documento de origem de um lançamento. O número da parcela se repete a cada título, então só os dois
+ * juntos identificam o documento. Serve para varrer linhas que deixaram de existir no ERP.
+ */
+export type DocumentoErp = { titulo: string; parcela: string };
+
+export const chaveDocumento = (d: DocumentoErp): string => `${d.titulo}/${d.parcela}`;
+
+/** Fatia de uma parcela apropriada a uma unidade construtiva e a um item do orçamento. */
+export type ApropriacaoErp = {
+  /** Obra (empreendimento) do ERP dona do orçamento. */
+  obraOrigemId: string;
+  /** Vazio = o ERP não informou. */
+  unidadeCodigo: string;
+  unidadeNome: string | null;
+  /** Item do orçamento, como veio do ERP. Vazio = não informado. */
+  itemCodigo: string;
+  itemNome: string | null;
+  /** Percentual (0–100) sobre a parcela inteira. */
+  percentual: number;
+};
+
+export type LancamentoErp = DocumentoErp & {
   /** Único dentro da integração; estável entre sincronizações (idempotência). */
   idOrigem: string;
-  /** Documento de origem (ex.: parcela). Serve para varrer linhas que deixaram de existir no ERP. */
-  grupoOrigem: string;
   obraOrigemId: string;
   tipo: LancamentoTipo;
   situacao: LancamentoSituacao;
@@ -31,12 +51,24 @@ export type LancamentoErp = {
   contraparte: string | null;
   documento: string | null;
   descricao: string | null;
+  /** Nome do tipo da baixa (Pagamento, Adiantamento...); nulo no saldo em aberto. */
+  tipoBaixa: string | null;
+  /** false = quitado sem dinheiro (abatimento de adiantamento já recebido). */
+  movimentaCaixa: boolean;
   /** Plano financeiro do ERP; vira categoria do EVCO. */
   categoria: { codigo: string; nome: string };
   /** Texto auxiliar para reconhecer aporte/adiantamento/devolução a sócios. */
   pistaClasse: string;
-  /** Lançado direto no financeiro, sem apropriação ao orçamento da obra ("distorção"). */
-  semApropriacaoOrcamento: boolean;
+  /** Rateio da parcela no orçamento das obras. Vazio = lançada direto no financeiro ("distorção"). */
+  apropriacoes: ApropriacaoErp[];
+};
+
+/** Baixa que NÃO é pagamento (cancelamento, substituição...): fica fora do pago e aparece no diário. */
+export type BaixaFora = {
+  tipo: string;
+  /** false = tipo que o EVCO não conhece: o administrador precisa dizer se é pagamento. */
+  conhecida: boolean;
+  valorCentavos: number;
 };
 
 export type OrcamentoErp = {
@@ -49,26 +81,69 @@ export type OrcamentoErp = {
   descricao: string | null;
 };
 
+/** Item do orçamento, por unidade construtiva (linha da planilha orçamentária do ERP). */
+export type ItemOrcamentoErp = {
+  idOrigem: string;
+  obraOrigemId: string;
+  versao: number;
+  unidadeCodigo: string;
+  unidadeNome: string | null;
+  /** Identificador do item no ERP. */
+  itemOrigem: string | null;
+  /** Posição na EDT, ex.: "01.02.003". */
+  codigo: string;
+  descricao: string | null;
+  /** Etapa ou subetapa: só dá nome à estrutura, o valor não entra em somas. */
+  agrupador: boolean;
+  unidadeMedida: string | null;
+  quantidade: number | null;
+  valorCentavos: number;
+  planejadoBps: number | null;
+  medidoBps: number | null;
+};
+
+/**
+ * Avanço físico acumulado de uma obra do ERP no fim de um mês, em VALOR (centavos do orçamento). Em
+ * valor, dá para somar as obras do ERP que formam a mesma obra no EVCO antes de virar percentual.
+ */
 export type AvancoErp = {
   obraOrigemId: string;
   /** Primeiro dia do mês. */
   competencia: string;
-  tipo: "planejado" | "realizado";
-  versao: number;
-  pctMesBps: number;
-  pctAcumBps: number;
+  orcadoCentavos: number;
+  planejadoCentavos: number;
+  realizadoCentavos: number;
+};
+
+export type PlanejamentoErp = {
+  orcamento: OrcamentoErp[];
+  itens: ItemOrcamentoErp[];
+  avanco: AvancoErp[];
 };
 
 /** Período inclusivo, em datas ISO. */
 export type Janela = { inicio: string; fim: string };
 
-export type LoteLancamentos = {
-  periodo: Janela;
+export type CriterioPeriodo = "competencia" | "vencimento" | "pagamento";
+
+/** Uma consulta de parcelas: por período (em uma das três datas) ou por número de título. */
+export type ConsultaLancamentos = { criterio: CriterioPeriodo; periodo: Janela } | { criterio: "titulo"; titulos: string[] };
+
+/** Uma parcela do ERP já convertida. Sem itens = existe, mas não gera lançamento (ex.: cancelada). */
+export type ParcelaErp = {
+  documento: DocumentoErp;
   itens: LancamentoErp[];
-  /** Quantos documentos (parcelas) o ERP devolveu neste período. */
-  lidos: number;
-  /** Parcelas ignoradas/problemas de dados, para o log. */
+  /** Problemas de dados desta parcela, para o diário. */
   avisos: string[];
+  baixasFora: BaixaFora[];
+  /** Baixas sem o nome do tipo: contam como pagamento. */
+  baixasSemTipo: number;
+};
+
+export type LoteLancamentos = {
+  parcelas: ParcelaErp[];
+  /** Um aviso por parcela que não deu para ler (dados inesperados). */
+  descartadas: string[];
 };
 
 export type ResultadoConexao = { ok: true; detalhe: string } | { ok: false; erro: string };
@@ -77,14 +152,17 @@ export interface ErpAdapter {
   readonly erp: Erp;
   testarConexao(): Promise<ResultadoConexao>;
   listarObras(): Promise<ObraErp[]>;
-  /** Custos (contas a pagar e pagas), um lote por período, para não carregar tudo de uma vez. */
-  listarCustos(janela: Janela): AsyncIterable<LoteLancamentos>;
-  /** Receitas (contas a receber e recebidas). */
-  listarReceitas(janela: Janela): AsyncIterable<LoteLancamentos>;
-  /** Orçamento (previsto) da obra, na versão vigente. */
-  listarOrcamento(obraOrigemId: string): Promise<OrcamentoErp[]>;
-  /** Avanço físico mensal (planejado e realizado). Opcional: nem todo ERP expõe. */
-  listarAvanco?(obraOrigemId: string, meses: string[]): Promise<AvancoErp[]>;
+  /**
+   * Contas a pagar e pagas (custo) ou a receber e recebidas (receita), uma consulta por vez. Por
+   * competência, vencimento ou título a parcela vem inteira; por pagamento, o ERP pode trazer só as
+   * baixas do período.
+   */
+  lerLancamentos(tipo: LancamentoTipo, consulta: ConsultaLancamentos): Promise<LoteLancamentos>;
+  /**
+   * Orçamento vigente da obra (resumo e itens) e avanço físico acumulado no fim de cada mês pedido.
+   * Tudo junto porque, no Sienge, uma consulta só traz as duas coisas.
+   */
+  lerPlanejamento(obraOrigemId: string, meses: string[]): Promise<PlanejamentoErp>;
   /** Registra no ERP o endereço que receberá os eventos (webhook). Opcional. */
   registrarWebhook?(entrada: { url: string; token: string; eventos: string[] }): Promise<{ id: string }>;
 }
@@ -103,9 +181,4 @@ export class ErroConfiguracaoErp extends Error {
     super(mensagem);
     this.name = "ErroConfiguracaoErp";
   }
-}
-
-/** AsyncIterable que falha ao ser percorrido (para adaptadores ainda não implementados). */
-export function iterableQueFalha<T>(erro: Error): AsyncIterable<T> {
-  return { [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(erro) }) };
 }

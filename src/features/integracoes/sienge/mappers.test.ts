@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   avancoDaObra,
   grupoDoInsumo,
+  itensDoOrcamento,
   orcamentoDosItens,
   paraCentavos,
   parcelaPagarParaLancamentos,
   parcelaReceberParaLancamentos,
-  ratear,
-  serieDeAvanco,
 } from "./mappers";
 import { itemOrcamentoSchema, parcelaPagarSchema, parcelaReceberSchema } from "./schemas";
 
@@ -20,42 +19,6 @@ describe("paraCentavos", () => {
     expect(paraCentavos(null)).toBe(0);
     expect(paraCentavos(undefined)).toBe(0);
     expect(paraCentavos(Number.NaN)).toBe(0);
-  });
-});
-
-describe("ratear", () => {
-  it("a soma das partes é sempre exatamente o total (maior resto)", () => {
-    expect(ratear(100, [1, 1, 1])).toEqual([34, 33, 33]);
-    expect(ratear(1, [1, 1])).toEqual([1, 0]);
-    expect(ratear(1000, [60, 40])).toEqual([600, 400]);
-    expect(ratear(0, [1, 2])).toEqual([0, 0]);
-  });
-
-  it("propriedade: para totais e pesos aleatórios a soma bate e nada fica negativo", () => {
-    let semente = 12345;
-    const aleatorio = () => ((semente = (semente * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-    for (let i = 0; i < 500; i++) {
-      const total = Math.floor(aleatorio() * 10_000_000);
-      const pesos = Array.from({ length: 1 + Math.floor(aleatorio() * 6) }, () => Math.round(aleatorio() * 10000) / 100);
-      const partes = ratear(total, pesos);
-      expect(partes.reduce((a, b) => a + b, 0)).toBe(total);
-      expect(partes.every((p) => p >= 0)).toBe(true);
-    }
-  });
-
-  it("valores negativos mantêm o sinal e a soma", () => {
-    const partes = ratear(-100, [1, 1, 1]);
-    expect(partes.reduce((a, b) => a + b, 0)).toBe(-100);
-    expect(partes.every((p) => p <= 0)).toBe(true);
-  });
-
-  it("pesos zerados dividem por igual; lista vazia dá lista vazia", () => {
-    expect(ratear(10, [0, 0])).toEqual([5, 5]);
-    expect(ratear(10, [])).toEqual([]);
-  });
-
-  it("peso zero em meio a outros recebe zero", () => {
-    expect(ratear(100, [0, 50, 50])).toEqual([0, 50, 50]);
   });
 });
 
@@ -78,8 +41,11 @@ const parcelaPagar = (extra: Record<string, unknown> = {}) =>
       { costCenterId: 101, financialCategoryId: "2.01.01", financialCategoryName: "Materiais de construção", financialCategoryRate: 60 },
       { costCenterId: 102, financialCategoryId: "2.01.01", financialCategoryName: "Materiais de construção", financialCategoryRate: 40 },
     ],
-    buildingsCosts: [{ buildingId: 101, rate: 60 }, { buildingId: 102, rate: 40 }],
-    payments: [{ sequencialNumber: 1, grossAmount: 6000, netAmount: 5900, paymentDate: "2026-03-18" }],
+    buildingsCosts: [
+      { buildingId: 101, buildingUnitId: 1, buildingUnitName: "Torre A", costEstimationSheetId: "7001", costEstimationSheetName: "Concreto usinado", rate: 60 },
+      { buildingId: 102, buildingUnitId: 1, buildingUnitName: "Bloco único", costEstimationSheetId: 8001, costEstimationSheetName: "Concreto", rate: 40 },
+    ],
+    payments: [{ sequencialNumber: 1, operationTypeName: "Pagamento", grossAmount: 6000, netAmount: 5900, paymentDate: "2026-03-18" }],
     ...extra,
   });
 
@@ -105,13 +71,15 @@ describe("parcelaPagarParaLancamentos", () => {
     expect(realizado).toBe(600_000);
   });
 
-  it("os ids de origem são estáveis e únicos", () => {
-    const { itens } = parcelaPagarParaLancamentos(parcelaPagar());
+  it("os ids de origem são estáveis, únicos e levam título e parcela", () => {
+    const { itens, documento } = parcelaPagarParaLancamentos(parcelaPagar());
     const ids = itens.map((i) => i.idOrigem);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toContain("out:9001:p1:101:2.01.01");
-    expect(ids).toContain("out:9001:saldo:102:2.01.01");
-    expect(new Set(itens.map((i) => i.grupoOrigem))).toEqual(new Set(["out:9001"]));
+    expect(ids).toContain("out:5001/9001:p1:101:2.01.01");
+    expect(ids).toContain("out:5001/9001:saldo:102:2.01.01");
+    expect(documento).toEqual({ titulo: "5001", parcela: "9001" });
+    expect(itens.every((i) => i.titulo === "5001" && i.parcela === "9001")).toBe(true);
+    expect(itens[0]!.descricao).toBe("Título 5001, parcela 9001: pagamento");
     // Mesma parcela, mesmo resultado.
     expect(parcelaPagarParaLancamentos(parcelaPagar()).itens.map((i) => i.idOrigem)).toEqual(ids);
   });
@@ -132,10 +100,78 @@ describe("parcelaPagarParaLancamentos", () => {
     expect(parcelaPagarParaLancamentos(parcelaPagar()).itens.some((i) => i.isPrevisao)).toBe(false);
   });
 
-  it("sinaliza parcela sem apropriação ao orçamento da obra (distorção)", () => {
-    expect(parcelaPagarParaLancamentos(parcelaPagar()).itens.every((i) => !i.semApropriacaoOrcamento)).toBe(true);
-    expect(parcelaPagarParaLancamentos(parcelaPagar({ buildingsCosts: [] })).itens.every((i) => i.semApropriacaoOrcamento)).toBe(true);
-    expect(parcelaPagarParaLancamentos(parcelaPagar({ buildingsCosts: null })).itens.every((i) => i.semApropriacaoOrcamento)).toBe(true);
+  it("documento de previsão igual a 'N' não é previsão", () => {
+    for (const nao of ["N", "n", "Não", "", null]) {
+      expect(parcelaPagarParaLancamentos(parcelaPagar({ forecastDocument: nao })).itens.some((i) => i.isPrevisao)).toBe(false);
+    }
+    expect(parcelaPagarParaLancamentos(parcelaPagar({ forecastDocument: "S" })).itens.some((i) => i.isPrevisao)).toBe(true);
+  });
+
+  it("a parcela 1 de dois títulos diferentes não se confunde (o número da parcela se repete no Sienge)", () => {
+    const a = parcelaPagarParaLancamentos(parcelaPagar({ billId: 10, installmentId: 1 })).itens.map((i) => i.idOrigem);
+    const b = parcelaPagarParaLancamentos(parcelaPagar({ billId: 20, installmentId: 1 })).itens.map((i) => i.idOrigem);
+    expect(a.filter((id) => b.includes(id))).toEqual([]);
+  });
+
+  it("leva a apropriação ao orçamento: obra, unidade construtiva, item e percentual", () => {
+    const { itens } = parcelaPagarParaLancamentos(parcelaPagar());
+    expect(itens[0]!.apropriacoes).toEqual([
+      { obraOrigemId: "101", unidadeCodigo: "101/1", unidadeNome: "Torre A", itemCodigo: "7001", itemNome: "Concreto usinado", percentual: 60 },
+      { obraOrigemId: "102", unidadeCodigo: "102/1", unidadeNome: "Bloco único", itemCodigo: "8001", itemNome: "Concreto", percentual: 40 },
+    ]);
+  });
+
+  it("apropriação: soma fatias repetidas do mesmo item; sem ela, a lista vem vazia (distorção)", () => {
+    const repetida = parcelaPagar({ buildingsCosts: [{ buildingId: 101, costEstimationSheetId: "7", rate: 25 }, { buildingId: 101, costEstimationSheetId: 7, rate: 75 }] });
+    expect(parcelaPagarParaLancamentos(repetida).itens[0]!.apropriacoes).toEqual([
+      { obraOrigemId: "101", unidadeCodigo: "", unidadeNome: null, itemCodigo: "7", itemNome: null, percentual: 100 },
+    ]);
+    for (const sem of [[], null]) {
+      expect(parcelaPagarParaLancamentos(parcelaPagar({ buildingsCosts: sem })).itens.every((i) => i.apropriacoes.length === 0)).toBe(true);
+    }
+  });
+
+  it("cancelamento e substituição quitam a parcela mas não são pagamento", () => {
+    const r = parcelaPagarParaLancamentos(
+      parcelaPagar({
+        balanceAmount: 0,
+        payments: [
+          { sequencialNumber: 1, operationTypeName: "Pagamento", netAmount: 6000, paymentDate: "2026-03-18" },
+          { sequencialNumber: 2, operationTypeName: "Cancelamento", netAmount: 3000, paymentDate: "2026-03-19" },
+          { sequencialNumber: 3, operationTypeName: "Permuta de lote", netAmount: 1000, paymentDate: "2026-03-20" },
+        ],
+      }),
+    );
+    expect(r.itens.reduce((s, i) => s + i.valorCentavos, 0)).toBe(600_000);
+    expect(r.baixasFora).toEqual([
+      { tipo: "Cancelamento", conhecida: true, valorCentavos: 300_000 },
+      { tipo: "Permuta de lote", conhecida: false, valorCentavos: 100_000 },
+    ]);
+  });
+
+  it("um tipo desconhecido passa a contar quando o administrador o inclui na configuração", () => {
+    const p = parcelaPagar({ balanceAmount: 0, payments: [{ sequencialNumber: 1, operationTypeName: "Encontro de Contas", netAmount: 10000, paymentDate: "2026-03-18" }] });
+    expect(parcelaPagarParaLancamentos(p).itens).toEqual([]);
+    const r = parcelaPagarParaLancamentos(p, { valorPagamento: "liquido", tiposBaixaPagos: ["encontro de contas"] });
+    expect(r.itens.reduce((s, i) => s + i.valorCentavos, 0)).toBe(1_000_000);
+    expect(r.itens[0]).toMatchObject({ tipoBaixa: "Encontro de Contas", movimentaCaixa: true });
+  });
+
+  it("baixa sem o nome do tipo conta como pagamento e é sinalizada", () => {
+    const r = parcelaPagarParaLancamentos(parcelaPagar({ balanceAmount: 0, payments: [{ sequencialNumber: 1, netAmount: 10000, paymentDate: "2026-03-18" }] }));
+    expect(r.itens.reduce((s, i) => s + i.valorCentavos, 0)).toBe(1_000_000);
+    expect(r.baixasSemTipo).toBe(1);
+  });
+
+  it("baixas sem número (ou com número repetido) não se sobrescrevem", () => {
+    const pagamentos = [
+      { operationTypeName: "Pagamento", netAmount: 10, paymentDate: "2026-03-18" },
+      { operationTypeName: "Pagamento", netAmount: 20, paymentDate: "2026-03-18" },
+      { sequencialNumber: 4, operationTypeName: "Pagamento", netAmount: 30, paymentDate: "2026-03-19" },
+      { sequencialNumber: 4, operationTypeName: "Pagamento", netAmount: 40, paymentDate: "2026-03-20" },
+    ];
+    const { itens } = parcelaPagarParaLancamentos(parcelaPagar({ balanceAmount: 0, payments: pagamentos, paymentsCategories: [{ costCenterId: 101, financialCategoryId: "A", financialCategoryRate: 100 }] }));
+    expect(itens.map((i) => i.idOrigem.split(":")[2])).toEqual(["p-2026-03-18", "p-2026-03-18.2", "p4", "p4.2"]);
   });
 
   it("somas repetidas do mesmo centro de custo/plano são agrupadas", () => {
@@ -176,10 +212,10 @@ describe("parcelaPagarParaLancamentos", () => {
   });
 
   it("monta contraparte, documento e pista de classificação", () => {
-    const { itens } = parcelaPagarParaLancamentos(parcelaPagar({ payments: [{ sequencialNumber: 1, netAmount: 100, paymentDate: "2026-03-18", operationTypeName: "Devolução de sócio" }] }));
+    const { itens } = parcelaPagarParaLancamentos(parcelaPagar({ payments: [{ sequencialNumber: 1, netAmount: 100, paymentDate: "2026-03-18", operationTypeName: "Adiantamento a sócio" }] }));
     const pago = itens.find((i) => i.situacao === "realizado")!;
     expect(pago).toMatchObject({ contraparte: "Cimento Forte Ltda", documento: "NF 1234" });
-    expect(pago.pistaClasse).toContain("Devolução de sócio");
+    expect(pago.pistaClasse).toBe("Materiais de construção Adiantamento a sócio");
   });
 });
 
@@ -196,7 +232,7 @@ const parcelaReceber = (extra: Record<string, unknown> = {}) =>
     dueDate: "2026-04-10",
     billDate: "2026-03-31",
     receiptsCategories: [{ costCenterId: 101, financialCategoryId: "1.01", financialCategoryName: "Medições", financialCategoryRate: 100 }],
-    receipts: [{ operationTypeName: "Recebimento", grossAmount: 30000, netAmount: 29500, paymentDate: "2026-04-05" }],
+    receipts: [{ sequencialNumber: 1, operationTypeName: "Recebimento", grossAmount: 30000, netAmount: 29500, paymentDate: "2026-04-05" }],
     ...extra,
   });
 
@@ -206,8 +242,26 @@ describe("parcelaReceberParaLancamentos", () => {
     expect(itens).toHaveLength(2);
     expect(itens.find((i) => i.situacao === "realizado")).toMatchObject({ tipo: "receita", valorCentavos: 2_950_000, dataLiquidacao: "2026-04-05", contraparte: "Condomínio Sol", obraOrigemId: "101" });
     expect(itens.find((i) => i.situacao === "a_realizar")).toMatchObject({ valorCentavos: 2_000_000, dataVencimento: "2026-04-10", isPrevisao: false });
-    expect(itens.map((i) => i.idOrigem).every((id) => id.startsWith("inc:8001:"))).toBe(true);
-    expect(itens.every((i) => i.semApropriacaoOrcamento === false)).toBe(true);
+    expect(itens.map((i) => i.idOrigem)).toEqual(["inc:7001/8001:r1:101:1.01", "inc:7001/8001:saldo:101:1.01"]);
+  });
+
+  it("abatimento de adiantamento conta como receita recebida, mas sem entrada de dinheiro", () => {
+    const { itens, baixasFora } = parcelaReceberParaLancamentos(
+      parcelaReceber({
+        balanceAmount: 0,
+        receipts: [
+          { sequencialNumber: 1, operationTypeName: "Recebimento", netAmount: 40000, paymentDate: "2026-04-05" },
+          { sequencialNumber: 2, operationTypeName: "Abatimento de adiantamento", netAmount: 10000, paymentDate: "2026-04-05" },
+        ],
+      }),
+    );
+    expect(itens.map((i) => [i.valorCentavos, i.movimentaCaixa, i.tipoBaixa])).toEqual([
+      [4_000_000, true, "Recebimento"],
+      [1_000_000, false, "Abatimento de adiantamento"],
+    ]);
+    // Sem a palavra "adiantamento" na pista: senão a receita sairia da margem.
+    expect(itens[1]!.pistaClasse).toBe("Medições");
+    expect(baixasFora).toEqual([]);
   });
 
   it("documentForecast = S marca a previsão no saldo", () => {
@@ -267,49 +321,46 @@ describe("orçamento", () => {
   });
 });
 
+describe("itens do orçamento", () => {
+  const item = (extra: Record<string, unknown>) => itemOrcamentoSchema.parse({ buildingId: 101, versionNumber: 2, buildingUnitId: 1, buildingUnitName: "Torre A", ...extra });
+
+  it("guarda unidade, posição na EDT, medida, quantidade e percentuais, só da versão vigente", () => {
+    const linhas = itensDoOrcamento([
+      item({ id: 10, wbsCode: "01", workItemId: null, description: "Fundação", totalPrice: 5000 }),
+      item({ id: 11, wbsCode: "01.001", workItemId: 900, description: "Estaca", unitOfMeasure: "m", quantity: 120.5, totalPrice: 5000, scheduledPercentComplete: 80, percentComplete: 62.5 }),
+      item({ id: 11, versionNumber: 1, wbsCode: "01.001", workItemId: 900, totalPrice: 1 }),
+      item({ id: 12, wbsCode: null, workItemId: 901, totalPrice: 1 }), // sem posição: fora
+    ]);
+    expect(linhas).toEqual([
+      { idOrigem: "item:101:v2:1:10", obraOrigemId: "101", versao: 2, unidadeCodigo: "101/1", unidadeNome: "Torre A", itemOrigem: "10", codigo: "01", descricao: "Fundação", agrupador: true, unidadeMedida: null, quantidade: null, valorCentavos: 500_000, planejadoBps: null, medidoBps: null },
+      { idOrigem: "item:101:v2:1:11", obraOrigemId: "101", versao: 2, unidadeCodigo: "101/1", unidadeNome: "Torre A", itemOrigem: "11", codigo: "01.001", descricao: "Estaca", agrupador: false, unidadeMedida: "m", quantidade: 120.5, valorCentavos: 500_000, planejadoBps: 8000, medidoBps: 6250 },
+    ]);
+  });
+
+  it("sem o id do item, a posição na EDT identifica a linha", () => {
+    expect(itensDoOrcamento([item({ buildingUnitId: null, wbsCode: "02.001", workItemId: 5, totalPrice: 10 })])[0]).toMatchObject({ idOrigem: "item:101:v2:-:02.001", unidadeCodigo: "", itemOrigem: null });
+  });
+});
+
 describe("avanço físico", () => {
   const f = (totalPrice: number, plan: number | null, real: number | null) =>
     itemOrcamentoSchema.parse({ buildingId: 1, versionNumber: 1, workItemId: 1, wbsCode: "01.001", totalPrice, scheduledPercentComplete: plan, percentComplete: real });
 
-  it("pondera pelo valor orçado dos itens-folha (escala 0–100)", () => {
-    // 1000 a 50%/40% e 3000 a 100%/80% → (500+3000)/4000 = 87,5% planejado; (400+2400)/4000 = 70% realizado
-    const r = avancoDaObra([f(1000, 50, 40), f(3000, 100, 80)])!;
-    expect(r.planejado).toBeCloseTo(0.875, 10);
-    expect(r.realizado).toBeCloseTo(0.7, 10);
+  it("soma o valor executado dos itens-folha (escala 0–100)", () => {
+    // 1000 a 50%/40% e 3000 a 100%/80% → 3500 planejado e 2800 realizado, de 4000
+    expect(avancoDaObra([f(1000, 50, 40), f(3000, 100, 80)])).toEqual({ orcadoCentavos: 400_000, planejadoCentavos: 350_000, realizadoCentavos: 280_000 });
   });
 
   it("item sem ligação com o planejamento conta 0% (denominador é o orçamento todo)", () => {
-    const r = avancoDaObra([f(1000, 100, 100), f(1000, null, null)])!;
-    expect(r.planejado).toBeCloseTo(0.5, 10);
+    expect(avancoDaObra([f(1000, 100, 100), f(1000, null, null)])).toEqual({ orcadoCentavos: 200_000, planejadoCentavos: 100_000, realizadoCentavos: 100_000 });
   });
 
   it("escala 0–1 e proteção contra passar de 100%", () => {
-    expect(avancoDaObra([f(1000, 0.25, 0.1)], "0-1")!.planejado).toBeCloseTo(0.25, 10);
-    expect(avancoDaObra([f(1000, 250, 250)], "0-100")!.realizado).toBe(1);
+    expect(avancoDaObra([f(1000, 0.25, 0.1)], "0-1")!.planejadoCentavos).toBe(25_000);
+    expect(avancoDaObra([f(1000, 250, 250)], "0-100")!.realizadoCentavos).toBe(100_000);
   });
 
   it("sem orçamento não há avanço", () => {
     expect(avancoDaObra([])).toBeNull();
-  });
-
-  it("série mensal: 'no mês' é a diferença dos acumulados; planejado do ERP é versão 1", () => {
-    const serie = serieDeAvanco("101", [
-      { competencia: "2026-02-01", planejado: 0.2, realizado: 0.15 },
-      { competencia: "2026-01-01", planejado: 0.1, realizado: 0.1 },
-    ]);
-    expect(serie.filter((s) => s.tipo === "realizado").map((s) => [s.competencia, s.pctMesBps, s.pctAcumBps])).toEqual([
-      ["2026-01-01", 1000, 1000],
-      ["2026-02-01", 500, 1500],
-    ]);
-    expect(serie.filter((s) => s.tipo === "planejado").every((s) => s.versao === 1)).toBe(true);
-    expect(serie.filter((s) => s.tipo === "realizado").every((s) => s.versao === 0)).toBe(true);
-  });
-
-  it("nunca produz 'no mês' negativo (ajuste para baixo no ERP)", () => {
-    const serie = serieDeAvanco("1", [
-      { competencia: "2026-01-01", planejado: 0.3, realizado: 0.3 },
-      { competencia: "2026-02-01", planejado: 0.3, realizado: 0.25 },
-    ]);
-    expect(serie.every((s) => s.pctMesBps >= 0)).toBe(true);
   });
 });

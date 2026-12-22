@@ -65,7 +65,7 @@ async function criarAtiva(extra: Record<string, unknown> = {}) {
   const { id } = await criarIntegracao(admin(), {
     empresaId: fx.ids.empresaA, erp: "sienge", nome: `Sienge ${crypto.randomUUID().slice(0, 6)}`, endereco: fake.url,
     usuario: CREDENCIAIS_FAKE.usuario, senha: CREDENCIAIS_FAKE.senha, agendamento: "manual", indexadorCorrecaoId: 1,
-    mesesHistorico: 24, mesesReprocessar: 3, mesesFuturos: 6, valorPagamento: "liquido", escalaPercentual: "0-100",
+    mesesHistorico: 24, mesesReprocessar: 3, mesesFuturos: 6, mesesPorConsulta: 6, limiteBulkDia: null, tiposBaixaPagos: "", valorPagamento: "liquido", escalaPercentual: "0-100",
     sincronizarOrcamento: false, sincronizarAvanco: false, ...extra,
   });
   await getDb().update(integracao).set({ status: "ativa" }).where(eq(integracao.id, id));

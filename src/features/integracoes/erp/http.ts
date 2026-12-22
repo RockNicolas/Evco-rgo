@@ -36,6 +36,8 @@ export type OpcoesHttp = {
   /** Base do backoff exponencial. */
   baseBackoffMs?: number;
   maxBackoffMs?: number;
+  /** Chamado antes de cada tentativa (contagem da cota diária). Se lançar, a chamada não é feita. */
+  aoTentar?: () => void;
   /** Injetáveis para teste. */
   dormir?: (ms: number) => Promise<void>;
   aleatorio?: () => number;
@@ -80,6 +82,7 @@ export async function requisitar(
 
   let ultimoErro: unknown;
   for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+    opcoes.aoTentar?.();
     await limitador.adquirir();
 
     let resposta: Response | undefined;

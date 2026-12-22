@@ -11,7 +11,9 @@ import {
   etapa,
   integracao,
   lancamento,
+  lancamentoApropriacao,
   orcamento,
+  orcamentoItem,
 } from "./schema";
 import { withScope } from "./scope";
 
@@ -90,6 +92,65 @@ describe("RLS: lançamentos (ligados a obra)", () => {
         .returning({ id: lancamento.id }),
     );
     expect(alterados).toEqual([]);
+  });
+});
+
+describe("RLS: apropriação e itens do orçamento (ligados a obra)", () => {
+  const OBRAS = ["A-1", "A-2", "B-1"] as const;
+  const empresaDa = (codigo: (typeof OBRAS)[number]) => (codigo === "B-1" ? fx.ids.empresaB : fx.ids.empresaA);
+
+  beforeAll(async () => {
+    await getDb().insert(lancamentoApropriacao).values(
+      OBRAS.map((c) => ({ empresaId: empresaDa(c), obraId: fx.obraId[c], lancamentoId: fx.lancamentoId[c], itemCodigo: `item ${c}`, percentualBps: 10_000, valorCentavos: 100_000 })),
+    );
+    await getDb().insert(orcamentoItem).values(OBRAS.map((c) => ({ empresaId: empresaDa(c), obraId: fx.obraId[c], codigo: "01.001", descricao: `item ${c}`, valorOrcadoCentavos: 500_000 })));
+  });
+
+  const visiveis = (ctx: AppContext) =>
+    withScope(ctx, async (tx) => {
+      // Sem filtro por empresa de propósito (só o da fixture): quem isola aqui é o banco.
+      const a = await tx.select({ n: lancamentoApropriacao.itemCodigo }).from(lancamentoApropriacao).where(inArray(lancamentoApropriacao.obraId, fx.todasObras));
+      const i = await tx.select({ n: orcamentoItem.descricao }).from(orcamentoItem).where(inArray(orcamentoItem.obraId, fx.todasObras));
+      return { apropriacoes: a.map((r) => r.n).sort(), itens: i.map((r) => r.n).sort() };
+    });
+
+  it.each([
+    ["admin", ["item A-1", "item A-2", "item B-1"]],
+    ["empresaA", ["item A-1", "item A-2"]],
+    ["clienteA", ["item A-1"]],
+    ["empresaB", ["item B-1"]],
+    ["semVinculo", []],
+  ] as const)("%s vê só o que lhe cabe", async (quem, esperado) => {
+    expect(await visiveis(fx.ctx[quem])).toEqual({ apropriacoes: esperado, itens: esperado });
+  });
+
+  it("empresa e cliente não escrevem", async () => {
+    for (const quem of ["empresaA", "clienteA"] as const) {
+      await falhaCom(
+        withScope(fx.ctx[quem], (tx) =>
+          tx.insert(lancamentoApropriacao).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], lancamentoId: fx.lancamentoId["A-1"], itemCodigo: "x", valorCentavos: 1 }),
+        ),
+        /row-level security/,
+      );
+      await falhaCom(
+        withScope(fx.ctx[quem], (tx) => tx.insert(orcamentoItem).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], codigo: "99", valorOrcadoCentavos: 1 })),
+        /row-level security/,
+      );
+    }
+  });
+
+  it("a apropriação é sempre da mesma obra do lançamento, e sai junto com ele", async () => {
+    await falhaCom(
+      getDb().insert(lancamentoApropriacao).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-2"], lancamentoId: fx.lancamentoId["A-1"], itemCodigo: "x", valorCentavos: 1 }),
+      /apropriacao_lancamento_fk/,
+    );
+    const [novo] = await getDb()
+      .insert(lancamento)
+      .values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], categoriaId: fx.categoriaId.A, tipo: "custo", valorCentavos: 10, dataCompetencia: "2026-03-01" })
+      .returning({ id: lancamento.id });
+    await getDb().insert(lancamentoApropriacao).values({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], lancamentoId: novo!.id, itemCodigo: "x", valorCentavos: 10 });
+    await getDb().delete(lancamento).where(eq(lancamento.id, novo!.id));
+    expect(await getDb().select().from(lancamentoApropriacao).where(eq(lancamentoApropriacao.lancamentoId, novo!.id))).toEqual([]);
   });
 });
 

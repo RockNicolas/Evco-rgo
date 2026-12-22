@@ -5,10 +5,6 @@ import { lerConfig } from "../config";
 import { LumiaAdapter } from "../lumia/adapter";
 import { UauAdapter, validarEndereco } from "./adapter";
 
-const coletar = async (it: AsyncIterable<unknown>) => {
-  for await (const _ of it) void _;
-};
-
 describe("UauAdapter (esqueleto)", () => {
   const uau = (endereco = "https://uau.exemplo.com.br") => new UauAdapter({ endereco, usuario: "tecnico", senha: "x" });
 
@@ -33,9 +29,8 @@ describe("UauAdapter (esqueleto)", () => {
 
   it("as demais operações falham com 'não implementado'", async () => {
     await expect(uau().listarObras()).rejects.toBeInstanceOf(ErpNaoImplementado);
-    await expect(uau().listarOrcamento()).rejects.toBeInstanceOf(ErpNaoImplementado);
-    await expect(coletar(uau().listarCustos())).rejects.toBeInstanceOf(ErpNaoImplementado);
-    await expect(coletar(uau().listarReceitas())).rejects.toThrow(/aguardando a documentação/i);
+    await expect(uau().lerPlanejamento()).rejects.toBeInstanceOf(ErpNaoImplementado);
+    await expect(uau().lerLancamentos()).rejects.toThrow(/aguardando a documentação/i);
   });
 });
 
@@ -44,7 +39,7 @@ describe("LumiaAdapter (stub)", () => {
     const l = new LumiaAdapter();
     expect(await l.testarConexao()).toEqual({ ok: false, erro: expect.stringContaining("ainda não foi implementada") });
     await expect(l.listarObras()).rejects.toBeInstanceOf(ErpNaoImplementado);
-    await expect(coletar(l.listarCustos())).rejects.toBeInstanceOf(ErpNaoImplementado);
+    await expect(l.lerLancamentos()).rejects.toBeInstanceOf(ErpNaoImplementado);
   });
 });
 

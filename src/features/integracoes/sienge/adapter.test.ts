@@ -8,8 +8,9 @@ import {
   parcelaPagarFake,
   parcelaReceberFake,
 } from "@/test/fake-sienge";
+import { ContadorChamadas, ErroLimiteDiario } from "../erp/contador";
 import { LimitadorTaxa } from "../erp/rate-limit";
-import { SiengeAdapter } from "./adapter";
+import { SiengeAdapter, mensagemDeErro } from "./adapter";
 import { resolverBase } from "./client";
 
 let fake: FakeSienge;
@@ -42,11 +43,8 @@ const adapter = (extra: Partial<ConstructorParameters<typeof SiengeAdapter>[0]> 
     ...extra,
   });
 
-const coletar = async <T>(it: AsyncIterable<T>) => {
-  const r: T[] = [];
-  for await (const x of it) r.push(x);
-  return r;
-};
+const marco = { inicio: "2026-03-01", fim: "2026-03-31" };
+const competencia = (periodo = marco) => ({ criterio: "competencia" as const, periodo });
 
 describe("resolverBase (anti-SSRF)", () => {
   it("monta as URLs do Sienge a partir do subdomínio", () => {
@@ -106,67 +104,112 @@ describe("listarObras", () => {
   });
 });
 
-describe("listarCustos / listarReceitas", () => {
-  it("consulta um mês por vez, por competência, com os parâmetros obrigatórios do Sienge", async () => {
+describe("lerLancamentos", () => {
+  const itens = (lote: Awaited<ReturnType<SiengeAdapter["lerLancamentos"]>>) => lote.parcelas.flatMap((p) => p.itens);
+
+  it("contas a pagar por competência, com os parâmetros obrigatórios do Sienge", async () => {
     fake.dados.parcelasPagar = [
       parcelaPagarFake(1, { billDate: "2026-01-10" }),
       parcelaPagarFake(2, { billDate: "2026-03-10", balanceAmount: 500, payments: [] }),
     ];
-    const lotes = await coletar(adapter().listarCustos({ inicio: "2026-01-01", fim: "2026-03-31" }));
-    expect(lotes.map((l) => [l.periodo.inicio, l.lidos])).toEqual([
-      ["2026-01-01", 1],
-      ["2026-02-01", 0], // 404 do Sienge = nenhuma parcela, não é erro
-      ["2026-03-01", 1],
+    const lote = await adapter().lerLancamentos("custo", competencia({ inicio: "2026-01-01", fim: "2026-03-31" }));
+    expect(itens(lote).map((i) => [i.titulo, i.parcela, i.situacao])).toEqual([
+      ["10", "1", "realizado"],
+      ["20", "2", "a_realizar"],
     ]);
     const chamada = fake.log[0]!.query;
+    expect(chamada.get("startDate")).toBe("2026-01-01");
+    expect(chamada.get("endDate")).toBe("2026-03-31");
     expect(chamada.get("selectionType")).toBe("B");
     expect(chamada.get("correctionIndexerId")).toBe("1");
     expect(chamada.get("correctionDate")).toBe("2026-10-04");
     expect(chamada.get("withBankMovements")).toBe("false");
-
-    const todos = lotes.flatMap((l) => l.itens);
-    expect(todos.map((i) => [i.grupoOrigem, i.situacao])).toEqual([
-      ["out:1", "realizado"],
-      ["out:2", "a_realizar"],
-    ]);
+    expect(fake.log).toHaveLength(1); // uma consulta só, seja qual for o tamanho do período
   });
 
-  it("recibos e saldos viram receitas", async () => {
+  it("período sem parcelas (404 do Sienge) é lote vazio, não erro", async () => {
+    expect(await adapter().lerLancamentos("custo", competencia())).toEqual({ parcelas: [], descartadas: [] });
+  });
+
+  it("por vencimento e por pagamento acha a conta que está fora da competência", async () => {
+    fake.dados.parcelasPagar = [
+      parcelaPagarFake(1, { billDate: "2025-06-10", dueDate: "2026-03-20", balanceAmount: 100, payments: [] }),
+      parcelaPagarFake(2, { billDate: "2025-06-10", dueDate: "2025-07-10", payments: [{ sequencialNumber: 1, operationTypeName: "Pagamento", netAmount: 100, paymentDate: "2026-03-05" }] }),
+    ];
+    const titulos = async (criterio: "competencia" | "vencimento" | "pagamento") =>
+      (await adapter().lerLancamentos("custo", { criterio, periodo: marco })).parcelas.map((p) => p.documento.titulo);
+    expect(await titulos("competencia")).toEqual([]);
+    expect(await titulos("vencimento")).toEqual(["10"]);
+    expect(await titulos("pagamento")).toEqual(["20"]);
+    expect(fake.log.map((l) => l.query.get("selectionType"))).toEqual(["B", "D", "P"]);
+  });
+
+  it("por número de título, sem período", async () => {
+    fake.dados.parcelasPagar = [parcelaPagarFake(1), parcelaPagarFake(2), parcelaPagarFake(3)];
+    const lote = await adapter().lerLancamentos("custo", { criterio: "titulo", titulos: ["10", "30", "999"] });
+    expect(lote.parcelas.map((p) => p.documento)).toEqual([{ titulo: "10", parcela: "1" }, { titulo: "30", parcela: "3" }]);
+    expect(fake.log[0]!.caminho).toBe("/bulk-data/v1/outcome/by-bills");
+    expect(fake.log[0]!.query.get("billsIds")).toBe("10,30,999");
+    expect(fake.log[0]!.query.get("startDate")).toBeNull();
+  });
+
+  it("contas a receber: recibos e saldos viram receitas", async () => {
     fake.dados.parcelasReceber = [parcelaReceberFake(9, { balanceAmount: 1000, billDate: "2026-03-31" })];
-    const [lote] = await coletar(adapter().listarReceitas({ inicio: "2026-03-01", fim: "2026-03-31" }));
-    expect(lote!.itens.map((i) => [i.tipo, i.situacao, i.valorCentavos])).toEqual([
+    const lote = await adapter().lerLancamentos("receita", competencia());
+    expect(itens(lote).map((i) => [i.tipo, i.situacao, i.valorCentavos])).toEqual([
       ["receita", "realizado", 500_000],
       ["receita", "a_realizar", 100_000],
     ]);
+    expect(fake.log[0]!.caminho).toBe("/bulk-data/v1/income");
     expect(fake.log[0]!.query.get("correctionIndexerId")).toBeNull(); // opcional no /income
+  });
+
+  it("parcela cancelada vem no lote sem lançamentos (para o saldo antigo ser retirado)", async () => {
+    fake.dados.parcelasPagar = [parcelaPagarFake(1, { payments: [{ sequencialNumber: 1, operationTypeName: "Cancelamento", netAmount: 1000, paymentDate: "2026-03-18" }] })];
+    const { parcelas } = await adapter().lerLancamentos("custo", competencia());
+    expect(parcelas).toHaveLength(1);
+    expect(parcelas[0]).toMatchObject({ documento: { titulo: "10", parcela: "1" }, itens: [], baixasFora: [{ tipo: "Cancelamento", conhecida: true }] });
   });
 
   it("parcela com dados inesperados é descartada com aviso; as demais seguem", async () => {
     fake.dados.parcelasPagar = [parcelaPagarFake(1), { billId: "texto-no-lugar-de-numero", installmentId: 2, billDate: "2026-03-05" }, parcelaPagarFake(3)];
-    const [lote] = await coletar(adapter().listarCustos({ inicio: "2026-03-01", fim: "2026-03-31" }));
-    expect(lote!.lidos).toBe(3);
-    expect(lote!.itens.map((i) => i.grupoOrigem)).toEqual(["out:1", "out:3"]);
-    expect(lote!.avisos).toHaveLength(1);
-    expect(lote!.avisos[0]).toMatch(/posição 2.*descartada/);
+    const lote = await adapter().lerLancamentos("custo", competencia());
+    expect(lote.parcelas.map((p) => p.documento.titulo)).toEqual(["10", "30"]);
+    expect(lote.descartadas).toHaveLength(1);
+    expect(lote.descartadas[0]).toMatch(/posição 2.*descartada/);
   });
 
-  it("repete em 429 (respeitando Retry-After) e em 500, e termina com sucesso", async () => {
+  it("repete em 429 (respeitando Retry-After) e em 500, termina com sucesso e conta cada tentativa", async () => {
     fake.dados.parcelasPagar = [parcelaPagarFake(1)];
     fake.falhas = { http429: 2, http500: 1, retryAfter: 0 };
-    const [lote] = await coletar(adapter().listarCustos({ inicio: "2026-03-01", fim: "2026-03-31" }));
-    expect(lote!.itens).toHaveLength(1);
+    const contador = new ContadorChamadas();
+    const lote = await adapter({ contador }).lerLancamentos("custo", competencia());
+    expect(lote.parcelas).toHaveLength(1);
     expect(fake.chamadas.get("/bulk-data/v1/outcome")).toBe(4); // 2×429 + 1×500 + sucesso
+    expect([contador.bulk, contador.rest]).toEqual([4, 0]);
   });
 
-  it("credenciais erradas no bulk interrompem com erro claro", async () => {
-    await expect(coletar(adapter({ senha: "x" }).listarCustos({ inicio: "2026-03-01", fim: "2026-03-31" }))).rejects.toThrow(/recusou o usuário\/senha/);
+  it("limite diário atingido: a consulta nem é enviada", async () => {
+    const a = adapter({ contador: new ContadorChamadas(5, 5) });
+    await expect(a.lerLancamentos("custo", competencia())).rejects.toBeInstanceOf(ErroLimiteDiario);
+    expect(fake.log).toHaveLength(0);
+  });
+
+  it("429 que não passa vira uma explicação sobre a cota do pacote", async () => {
+    fake.falhas = { http429: 99, retryAfter: 0 };
+    const erro = await adapter().lerLancamentos("custo", competencia()).catch((e) => e);
+    expect(mensagemDeErro(erro)).toMatch(/cota diária do pacote contratado no Sienge/);
+  });
+
+  it("credenciais erradas no bulk interrompem com erro claro; sem indexador, explica o que falta", async () => {
+    await expect(adapter({ senha: "x" }).lerLancamentos("custo", competencia())).rejects.toThrow(/recusou o usuário\/senha/);
+    await expect(adapter({ indexadorCorrecaoId: undefined }).lerLancamentos("custo", competencia())).rejects.toThrow(/indexador de correção/);
   });
 
   it("o limitador BULK espaça as chamadas (20/min ⇒ ~3 s entre elas)", async () => {
-    fake.dados.parcelasPagar = [parcelaPagarFake(1)];
     const bulk = new LimitadorTaxa(1, 600); // 600/min = 1 a cada 100 ms (para o teste ser rápido)
     const a = adapter({ limitadores: { rest: new LimitadorTaxa(100, 6000), bulk } });
-    await coletar(a.listarCustos({ inicio: "2026-01-01", fim: "2026-03-31" }));
+    for (const criterio of ["competencia", "vencimento", "pagamento"] as const) await a.lerLancamentos("custo", { criterio, periodo: marco });
     const instantes = fake.log.map((l) => l.em);
     expect(instantes).toHaveLength(3);
     expect(instantes[2]! - instantes[0]!).toBeGreaterThanOrEqual(180);
@@ -181,35 +224,42 @@ describe("orçamento e avanço", () => {
     itemOrcamentoFake({ buildingId: 202, wbsCode: "01.001", workItemId: 1, totalPrice: 777, pricesByCategory: [{ category: "MATERIAL", totalPrice: 777 }] }),
   ];
 
-  it("filtra por obra e agrega por etapa × grupo", async () => {
+  it("filtra por obra e traz o resumo por etapa × grupo e os itens", async () => {
     fake.dados.itensOrcamento = itens;
-    const linhas = await adapter().listarOrcamento("101");
-    expect(linhas.map((l) => [l.etapa?.codigo, l.grupo, l.valorCentavos])).toEqual([
+    const { orcamento, itens: linhas, avanco } = await adapter().lerPlanejamento("101", []);
+    expect(orcamento.map((l) => [l.etapa?.codigo, l.grupo, l.valorCentavos])).toEqual([
       ["01", "mao_obra_direta", 300_000],
       ["01", "material", 100_000],
     ]);
-    expect(linhas[0]!.etapa?.nome).toBe("Fundação");
+    expect(orcamento[0]!.etapa?.nome).toBe("Fundação");
+    expect(linhas.map((i) => [i.codigo, i.agrupador, i.valorCentavos, i.medidoBps])).toEqual([
+      ["01", true, 999_900, null],
+      ["01.001", false, 100_000, 4000],
+      ["01.002", false, 300_000, 8000],
+    ]);
+    expect(avanco).toEqual([]);
+    expect(fake.log).toHaveLength(1);
     expect(fake.log[0]!.query.get("buildingId")).toBe("101");
+    expect(fake.log[0]!.query.get("dataDate")).toBeNull();
   });
 
-  it("avanço: acumulado por fim de mês (limitado a hoje) e 'no mês' pela diferença", async () => {
+  it("orçamento e avanço de hoje saem de uma consulta só", async () => {
     fake.dados.itensOrcamento = itens;
-    const meses = ["2026-08", "2026-09", "2026-10"];
-    const serie = await adapter().listarAvanco!("101", meses);
-
-    // Mesmos percentuais em todas as datas (o fake não varia por dataDate): acumulado 0,875/0,7;
-    // o 1º mês é só referência (não é devolvido) e o "no mês" dos seguintes é 0.
-    expect(serie.map((s) => s.competencia).sort()).toEqual(["2026-09-01", "2026-09-01", "2026-10-01", "2026-10-01"]);
-    const real = serie.find((s) => s.tipo === "realizado" && s.competencia === "2026-09-01")!;
-    expect(real).toMatchObject({ pctAcumBps: 7000, pctMesBps: 0, versao: 0 });
-    expect(serie.find((s) => s.tipo === "planejado")).toMatchObject({ pctAcumBps: 8750, versao: 1 });
-
-    const datas = fake.log.map((l) => l.query.get("dataDate"));
-    expect(datas).toEqual(["2026-08-31", "2026-09-30", "2026-10-04"]); // o mês corrente é cortado em "hoje"
+    const { orcamento, avanco } = await adapter().lerPlanejamento("101", ["2026-10"]);
+    expect(orcamento).toHaveLength(2);
+    expect(avanco).toEqual([{ obraOrigemId: "101", competencia: "2026-10-01", orcadoCentavos: 400_000, planejadoCentavos: 350_000, realizadoCentavos: 280_000 }]);
+    expect(fake.log.map((l) => l.query.get("dataDate"))).toEqual(["2026-10-04"]); // o mês corrente é cortado em "hoje"
   });
 
-  it("obra sem orçamento: listas vazias, sem erro", async () => {
-    expect(await adapter().listarOrcamento("999")).toEqual([]);
-    expect(await adapter().listarAvanco!("999", ["2026-09"])).toEqual([]);
+  it("vários meses: uma consulta por fim de mês, resultado em ordem", async () => {
+    fake.dados.itensOrcamento = itens;
+    const { avanco } = await adapter().lerPlanejamento("101", ["2026-08", "2026-09", "2026-10"]);
+    expect(avanco.map((a) => a.competencia)).toEqual(["2026-08-01", "2026-09-01", "2026-10-01"]);
+    expect(fake.log.map((l) => l.query.get("dataDate"))).toEqual(["2026-10-04", "2026-09-30", "2026-08-31"]);
+  });
+
+  it("obra sem orçamento: tudo vazio e não gasta consultas com os outros meses", async () => {
+    expect(await adapter().lerPlanejamento("999", ["2026-08", "2026-09"])).toEqual({ orcamento: [], itens: [], avanco: [] });
+    expect(fake.log).toHaveLength(1);
   });
 });

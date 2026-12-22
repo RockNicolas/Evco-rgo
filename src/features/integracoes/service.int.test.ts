@@ -8,7 +8,7 @@ import { auditoria, integracao, integracaoObra, lancamento, obra, sincronizacao 
 import { CREDENCIAIS_FAKE, type FakeSienge, empreendimento, iniciarFakeSienge } from "@/test/fake-sienge";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { descriptografar } from "./crypto";
-import { type CriarIntegracaoInput } from "./schema";
+import { type CriarIntegracaoInput, vinculosSchema } from "./schema";
 import {
   atualizarIntegracao,
   autenticarWebhook,
@@ -63,7 +63,10 @@ const entrada = (extra: Partial<CriarIntegracaoInput> = {}): CriarIntegracaoInpu
   mesesHistorico: 24,
   mesesReprocessar: 3,
   mesesFuturos: 6,
+  mesesPorConsulta: 6,
+  limiteBulkDia: null,
   valorPagamento: "liquido",
+  tiposBaixaPagos: "",
   escalaPercentual: "0-100",
   sincronizarOrcamento: true,
   sincronizarAvanco: true,
@@ -83,6 +86,11 @@ describe("cadastro", () => {
     expect(JSON.stringify(r)).not.toContain(CREDENCIAIS_FAKE.senha);
     expect(JSON.parse(descriptografar(r.credenciaisEnc!, `integracao:${id}`))).toEqual(CREDENCIAIS_FAKE);
     expect(lerConfig(r.config)).toMatchObject({ indexadorCorrecaoId: 1, mesesFuturos: 6 });
+  });
+
+  it("guarda o limite diário e os tipos de baixa extras (um por vírgula, sem repetir)", async () => {
+    const id = await criar({ limiteBulkDia: 100, mesesPorConsulta: 12, tiposBaixaPagos: "Encontro de contas, Dação ,, Encontro de contas" });
+    expect(lerConfig((await linha(id)).config)).toMatchObject({ limiteBulkDia: 100, mesesPorConsulta: 12, tiposBaixaPagos: ["Encontro de contas", "Dação"] });
   });
 
   it("os dados lidos para a tela nunca trazem a senha, só o usuário mascarado", async () => {
@@ -245,6 +253,19 @@ describe("vínculo de obras", () => {
     expect(alheia).toBeInstanceOf(ActionError);
     expect((alheia as Error).message).toMatch(/não pertence à empresa/);
     expect((await obterIntegracao(admin(), id))!.vinculos).toHaveLength(1); // nada mudou
+  });
+
+  it("vários cadastros do ERP podem formar a mesma obra (obra + centros de custo)", async () => {
+    const vinculos = [
+      { idOrigem: "101", obraId: fx.obraId["A-1"] },
+      { idOrigem: "103", obraId: fx.obraId["A-1"] },
+    ];
+    const id = await criar();
+    expect(vinculosSchema.safeParse({ integracaoId: id, vinculos }).success).toBe(true);
+    await salvarVinculos(admin(), id, vinculos);
+    expect((await obterIntegracao(admin(), id))!.vinculos.map((v) => [v.idOrigem, v.obraCodigo])).toEqual([["101", "A-1"], ["103", "A-1"]]);
+    // O contrário não: o mesmo cadastro do ERP em duas obras somaria o valor duas vezes.
+    expect(vinculosSchema.safeParse({ integracaoId: id, vinculos: [vinculos[0], { idOrigem: "101", obraId: fx.obraId["A-2"] }] }).success).toBe(false);
   });
 
   it("a mesma obra do ERP não pode apontar para duas obras (índice único)", async () => {

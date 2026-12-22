@@ -47,7 +47,10 @@ export const integracao = pgTable(
   ],
 );
 
-/** Mapa obra do ERP ↔ obra do EVCO. */
+/**
+ * Mapa obra do ERP ↔ obra do EVCO. Uma obra do EVCO pode juntar vários cadastros do ERP (ex.: a obra
+ * e o centro de custo dela); cada cadastro do ERP vai para uma obra só.
+ */
 export const integracaoObra = pgTable(
   "integracao_obra",
   {
@@ -56,6 +59,8 @@ export const integracaoObra = pgTable(
     integracaoId: uuid("integracao_id").notNull(),
     obraId: uuid("obra_id").notNull(),
     idOrigem: text("id_origem").notNull(),
+    /** Última leitura de orçamento e avanço desta obra: basta uma por dia (custa uma consulta BULK). */
+    planejamentoLidoEm: timestamp("planejamento_lido_em", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -70,7 +75,7 @@ export const integracaoObra = pgTable(
       name: "integracao_obra_obra_fk",
     }).onDelete("cascade"),
     uniqueIndex("integracao_obra_origem_uidx").on(t.integracaoId, t.idOrigem),
-    uniqueIndex("integracao_obra_obra_uidx").on(t.integracaoId, t.obraId),
+    index("integracao_obra_obra_idx").on(t.integracaoId, t.obraId),
   ],
 );
 
@@ -90,6 +95,9 @@ export const sincronizacao = pgTable(
     gravados: integer("gravados").notNull().default(0),
     ignorados: integer("ignorados").notNull().default(0),
     erros: integer("erros").notNull().default(0),
+    /** Consultas feitas ao ERP nesta execução (o pacote do Sienge tem cota diária). */
+    chamadasRest: integer("chamadas_rest").notNull().default(0),
+    chamadasBulk: integer("chamadas_bulk").notNull().default(0),
     log: jsonb("log").notNull().default([]),
     ...timestamps,
   },

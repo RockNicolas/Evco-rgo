@@ -18,6 +18,8 @@ import type { IntegracaoRow } from "../service";
 
 /** Campo numérico: vazio vira NaN (o schema responde "Informe um número"). */
 const numero = { valueAsNumber: true } as const;
+/** Campo numérico que pode ficar vazio. */
+const numeroOpcional = { setValueAs: (v: unknown) => (v === "" || v === null || v === undefined ? null : Number(v)) } as const;
 
 export function IntegracaoFormDialog({
   integracao,
@@ -44,7 +46,10 @@ export function IntegracaoFormDialog({
       mesesHistorico: integracao?.config.mesesHistorico ?? 24,
       mesesReprocessar: integracao?.config.mesesReprocessar ?? 3,
       mesesFuturos: integracao?.config.mesesFuturos ?? 6,
+      mesesPorConsulta: integracao?.config.mesesPorConsulta ?? 6,
+      limiteBulkDia: integracao?.config.limiteBulkDia ?? null,
       valorPagamento: integracao?.config.valorPagamento ?? "liquido",
+      tiposBaixaPagos: integracao?.config.tiposBaixaPagos.join(", ") ?? "",
       escalaPercentual: integracao?.config.escalaPercentual ?? "0-100",
       sincronizarOrcamento: integracao?.config.sincronizarOrcamento ?? true,
       sincronizarAvanco: integracao?.config.sincronizarAvanco ?? true,
@@ -153,7 +158,7 @@ export function IntegracaoFormDialog({
             type="number"
             inputMode="numeric"
             min={1}
-            {...register("indexadorCorrecaoId", { setValueAs: (v) => (v === "" || v === null || v === undefined ? null : Number(v)) })}
+            {...register("indexadorCorrecaoId", numeroOpcional)}
           />
         </Field>
       )}
@@ -171,6 +176,16 @@ export function IntegracaoFormDialog({
             <Input id="integ-futuros" type="number" inputMode="numeric" {...register("mesesFuturos", numero)} />
           </Field>
         </div>
+        {sienge && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Meses por consulta" htmlFor="integ-bloco" error={erros.mesesPorConsulta?.message} hint="Quanto maior, menos consultas gastas. Diminua se o Sienge demorar a responder.">
+              <Input id="integ-bloco" type="number" inputMode="numeric" min={1} max={12} {...register("mesesPorConsulta", numero)} />
+            </Field>
+            <Field label="Limite de consultas BULK por dia" htmlFor="integ-limite" error={erros.limiteBulkDia?.message} hint="Conforme o pacote contratado no Sienge. Em branco = sem limite.">
+              <Input id="integ-limite" type="number" inputMode="numeric" min={1} {...register("limiteBulkDia", numeroOpcional)} />
+            </Field>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Valor do pagamento" htmlFor="integ-valor" hint="Líquido = o que saiu do caixa; bruto inclui descontos e acréscimos.">
             <Controller
@@ -207,6 +222,14 @@ export function IntegracaoFormDialog({
             />
           </Field>
         </div>
+        <Field
+          label="Outros tipos de baixa que são pagamento"
+          htmlFor="integ-baixas"
+          error={erros.tiposBaixaPagos?.message}
+          hint="Pagamento, recebimento e adiantamento já contam. Cancelamento, substituição e parecidos ficam fora do valor pago. Separe por vírgula."
+        >
+          <Input id="integ-baixas" autoComplete="off" placeholder="Ex.: Encontro de contas" {...register("tiposBaixaPagos")} />
+        </Field>
         <div className="grid gap-3">
           <label className="flex items-center justify-between gap-3 text-sm">
             Sincronizar orçamento

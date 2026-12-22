@@ -85,7 +85,6 @@ export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoI
     }
   }
 
-  const usadas = new Set(Object.values(escolhas).filter((v) => v && v !== NENHUMA));
   const semVinculo = obrasErp?.filter((o) => !escolhas[o.idOrigem] || escolhas[o.idOrigem] === NENHUMA).length ?? 0;
 
   return (
@@ -93,7 +92,8 @@ export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoI
       <CardHeader>
         <CardTitle>Obras vinculadas</CardTitle>
         <CardDescription>
-          Só as obras vinculadas são sincronizadas. Cada obra do ERP corresponde a uma obra do EVCO (o mesmo centro de custo / empreendimento).
+          Só as obras vinculadas são sincronizadas. Se uma obra tem mais de um cadastro no ERP (a obra e os centros de custo dela), vincule todos à mesma
+          obra do EVCO: os valores se somam.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -148,9 +148,7 @@ export function VinculosCard({ integracaoId, vinculos, obrasRgo }: { integracaoI
                       onChange={(v) => setEscolhas((atual) => ({ ...atual, [o.idOrigem]: v }))}
                       options={[
                         { value: NENHUMA, label: "— Não vincular —" },
-                        ...obrasRgo
-                          .filter((r) => !usadas.has(r.id) || escolhas[o.idOrigem] === r.id)
-                          .map((r) => ({ value: r.id, label: `${r.codigo} — ${r.nome}` })),
+                        ...obrasRgo.map((r) => ({ value: r.id, label: `${r.codigo} — ${r.nome}` })),
                       ]}
                     />
                   </div>

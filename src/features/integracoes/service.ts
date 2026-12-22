@@ -12,7 +12,7 @@ import { criptografar, descriptografar, gerarSegredoWebhook, hashSegredo, segred
 import { type FabricaAdapter, criarAdapter } from "./erp/registro";
 import { type ObraErp } from "./erp/tipos";
 import { enviarJobSync } from "./fila";
-import type { AtualizarIntegracaoInput, CriarIntegracaoInput } from "./schema";
+import { type AtualizarIntegracaoInput, type CriarIntegracaoInput, separarTiposBaixa } from "./schema";
 import { mensagemDeErro } from "./sienge/adapter";
 
 const ROTULO_ERP: Record<Erp, string> = { sienge: "Sienge", uau: "UAU (Senior)", lumia: "Lumia" };
@@ -53,7 +53,10 @@ function montarConfig(entrada: AtualizarIntegracaoInput | CriarIntegracaoInput, 
     mesesHistorico: entrada.mesesHistorico,
     mesesReprocessar: entrada.mesesReprocessar,
     mesesFuturos: entrada.mesesFuturos,
+    mesesPorConsulta: entrada.mesesPorConsulta,
+    limiteBulkDia: entrada.limiteBulkDia,
     valorPagamento: entrada.valorPagamento,
+    tiposBaixaPagos: separarTiposBaixa(entrada.tiposBaixaPagos),
     escalaPercentual: entrada.escalaPercentual,
     sincronizarOrcamento: entrada.sincronizarOrcamento,
     sincronizarAvanco: entrada.sincronizarAvanco,
@@ -123,6 +126,9 @@ export type ExecucaoRow = {
   gravados: number;
   ignorados: number;
   erros: number;
+  /** Consultas feitas ao ERP. */
+  chamadasBulk: number;
+  chamadasRest: number;
   log: { em: string; nivel: "info" | "aviso" | "erro"; msg: string }[];
   criadaEm: string;
 };
@@ -155,7 +161,7 @@ export async function obterIntegracao(ctx: AppContext, id: string): Promise<Deta
       .from(integracaoObra)
       .innerJoin(obra, eq(obra.id, integracaoObra.obraId))
       .where(eq(integracaoObra.integracaoId, id))
-      .orderBy(asc(obra.codigo));
+      .orderBy(asc(obra.codigo), asc(integracaoObra.idOrigem));
     const execucoes = await tx.select().from(sincronizacao).where(eq(sincronizacao.integracaoId, id)).orderBy(desc(sincronizacao.createdAt)).limit(20);
 
     return {
@@ -173,6 +179,8 @@ export async function obterIntegracao(ctx: AppContext, id: string): Promise<Deta
         gravados: e.gravados,
         ignorados: e.ignorados,
         erros: e.erros,
+        chamadasBulk: e.chamadasBulk,
+        chamadasRest: e.chamadasRest,
         log: (e.log as ExecucaoRow["log"]) ?? [],
         criadaEm: e.createdAt.toISOString(),
       })),

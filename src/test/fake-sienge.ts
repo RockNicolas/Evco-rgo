@@ -11,6 +11,8 @@ export type DadosFakeSienge = {
   parcelasPagar: Record<string, unknown>[];
   parcelasReceber: Record<string, unknown>[];
   itensOrcamento: Record<string, unknown>[];
+  /** true = na leitura por pagamento, devolve só as baixas do período (a documentação não esclarece). */
+  baixasSoDoPeriodo?: boolean;
 };
 
 export type FakeSienge = {
@@ -87,10 +89,25 @@ export async function iniciarFakeSienge(subdominio = "demo"): Promise<FakeSienge
       for (const obrigatorio of pagar ? ["startDate", "endDate", "selectionType", "correctionIndexerId", "correctionDate"] : ["startDate", "endDate", "selectionType"]) {
         if (!q.get(obrigatorio)) return json(res, 400, { status: 400, developerMessage: `parâmetro obrigatório ausente: ${obrigatorio}` });
       }
-      const campoData = ({ I: "issueDate", D: "dueDate", B: "billDate" } as Record<string, string>)[q.get("selectionType")!.toUpperCase()] ?? "billDate";
-      const lista = (pagar ? dados.parcelasPagar : dados.parcelasReceber).filter((p) => dentro(p[campoData], q.get("startDate")!, q.get("endDate")!));
+      const [inicio, fim] = [q.get("startDate")!, q.get("endDate")!];
+      const parcelas = pagar ? dados.parcelasPagar : dados.parcelasReceber;
+      const selecao = q.get("selectionType")!.toUpperCase();
+      const campoBaixas = pagar ? "payments" : "receipts";
+      const baixasNoPeriodo = (p: Record<string, unknown>) => ((p[campoBaixas] as { paymentDate?: string }[] | undefined) ?? []).filter((b) => dentro(b.paymentDate, inicio, fim));
+      const lista =
+        selecao === "P"
+          ? parcelas.filter((p) => baixasNoPeriodo(p).length > 0).map((p) => (dados.baixasSoDoPeriodo ? { ...p, [campoBaixas]: baixasNoPeriodo(p) } : p))
+          : parcelas.filter((p) => dentro(p[({ I: "issueDate", D: "dueDate" } as Record<string, string>)[selecao] ?? "billDate"], inicio, fim));
       // Como o Sienge real: nenhuma parcela => 404.
       if (lista.length === 0) return json(res, 404, { status: 404, developerMessage: "Parcelas não encontradas", clientMessage: "Nenhuma parcela encontrada." });
+      return json(res, 200, { data: lista });
+    }
+
+    if (req.method === "GET" && (caminho === "/bulk-data/v1/outcome/by-bills" || caminho === "/bulk-data/v1/income/by-bills")) {
+      const titulos = (url.searchParams.get("billsIds") ?? "").split(",").filter(Boolean);
+      if (titulos.length === 0) return json(res, 400, { status: 400, developerMessage: "parâmetro obrigatório ausente: billsIds" });
+      const lista = (caminho.includes("outcome") ? dados.parcelasPagar : dados.parcelasReceber).filter((p) => titulos.includes(String(p.billId)));
+      if (lista.length === 0) return json(res, 404, { status: 404, developerMessage: "Parcelas não encontradas" });
       return json(res, 200, { data: lista });
     }
 
@@ -158,7 +175,7 @@ export const parcelaPagarFake = (installmentId: number, extra: Record<string, un
   billDate: "2026-03-01",
   paymentsCategories: [{ costCenterId: 101, financialCategoryId: "2.01.01", financialCategoryName: "Materiais de construção", financialCategoryRate: 100 }],
   buildingsCosts: [{ buildingId: 101, rate: 100 }],
-  payments: [{ sequencialNumber: 1, grossAmount: 1000, netAmount: 1000, paymentDate: "2026-03-18" }],
+  payments: [{ sequencialNumber: 1, operationTypeName: "Pagamento", grossAmount: 1000, netAmount: 1000, paymentDate: "2026-03-18" }],
   ...extra,
 });
 
@@ -175,7 +192,7 @@ export const parcelaReceberFake = (installmentId: number, extra: Record<string, 
   dueDate: "2026-04-10",
   billDate: "2026-03-31",
   receiptsCategories: [{ costCenterId: 101, financialCategoryId: "1.01.01", financialCategoryName: "Medições", financialCategoryRate: 100 }],
-  receipts: [{ operationTypeName: "Recebimento", grossAmount: 5000, netAmount: 5000, paymentDate: "2026-04-05" }],
+  receipts: [{ sequencialNumber: 1, operationTypeName: "Recebimento", grossAmount: 5000, netAmount: 5000, paymentDate: "2026-04-05" }],
   ...extra,
 });
 

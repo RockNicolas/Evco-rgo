@@ -13,13 +13,19 @@ export const configIntegracaoSchema = z.object({
   mesesReprocessar: z.number().int().min(1).max(24).default(3),
   /** Meses à frente (contas a pagar/receber projetadas). */
   mesesFuturos: z.number().int().min(0).max(24).default(6),
+  /** Meses em cada consulta: quanto mais, menos consultas gastas da cota diária do ERP. */
+  mesesPorConsulta: z.number().int().min(1).max(12).default(6),
+  /** Teto de consultas em massa (BULK) por dia, conforme o pacote contratado no Sienge. Nulo = sem teto. */
+  limiteBulkDia: z.number().int().min(1).max(100_000).nullable().default(null),
   /** Valor da baixa considerado realizado: líquido (desembolsado) ou bruto. */
   valorPagamento: z.enum(["liquido", "bruto"]).default("liquido"),
+  /** Tipos de baixa do ERP que também são pagamento, além dos que o EVCO já reconhece. */
+  tiposBaixaPagos: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   /** Escala dos percentuais de execução que o ERP devolve. */
   escalaPercentual: z.enum(["0-100", "0-1"]).default("0-100"),
   sincronizarOrcamento: z.boolean().default(true),
   sincronizarAvanco: z.boolean().default(true),
-  /** Quantos meses de avanço físico buscar (um chamada por mês e por obra). */
+  /** Carga histórica: quantos meses de avanço físico buscar (uma consulta BULK por mês e por obra). */
   mesesAvanco: z.number().int().min(1).max(24).default(3),
   /** Cria no EVCO as categorias que o ERP usa (plano financeiro) e que ainda não existem. */
   criarCategoriasAutomaticamente: z.boolean().default(true),
