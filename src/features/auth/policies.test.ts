@@ -38,9 +38,11 @@ describe("can", () => {
 
     expect(can({ perfil }, "ver", "usuario")).toBe(false);
     expect(can({ perfil }, "ver", "empresa")).toBe(false);
-    expect(can({ perfil }, "ver", "importacao")).toBe(false);
-    expect(can({ perfil }, "ver", "integracao")).toBe(false);
+    expect(can({ perfil }, "ver", "importacao")).toBe(true);
+    expect(can({ perfil }, "ver", "integracao")).toBe(true);
     expect(can({ perfil }, "ver", "auditoria")).toBe(false);
+    expect(can({ perfil }, "importar", "importacao")).toBe(false);
+    expect(can({ perfil }, "sincronizar", "integracao")).toBe(false);
     expect(can({ perfil }, "exportar", "lancamento")).toBe(false);
   });
 

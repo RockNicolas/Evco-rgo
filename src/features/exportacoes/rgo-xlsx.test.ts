@@ -20,19 +20,24 @@ async function abrir(r: RgoDoMes) {
 
 it("mês fechado: os dois quadros com os valores cheios, a diferença como fórmula e o comentário", async () => {
   const { wb, linhas, linha } = await abrir(rgoExemplo());
-  expect(wb.worksheets.map((w) => w.name)).toEqual(["RGO", "Por etapa", "Por tipo de insumo", "A pagar por prazo"]);
-  expect(linhas("RGO").slice(0, 4).map((l) => l[0])).toEqual([
+  expect(wb.worksheets.map((w) => w.name)).toEqual(["RGO", "Por etapa", "Apropriação e suprimentos", "Por tipo de insumo", "A pagar por prazo"]);
+  expect(linhas("RGO").slice(0, 5).map((l) => l[0])).toEqual([
     "RGO de novembro de 2026",
     "Edifício Horizonte (OB-1), Construtora Exemplo",
     "Fechado em 04/12/2026 por Marina Alves. Sienge lido em 04/12/2026, 7h40.",
     "Gerado em 22/12/2026 12:30 por Ana Admin",
+    "Início 01/03/2026, término previsto 31/12/2027.",
   ]);
+  expect(linha("RGO", "Retrato da obra")).toEqual(["Retrato da obra", "Valor", "Observação"]);
+  expect(linha("RGO", "Receita contratada")!.slice(0, 2).map((c) => String(c).replace(/\s/g, " "))).toEqual(["Receita contratada", "R$ 6.000.000,00"]);
   expect(linha("RGO", "Gestão técnica")).toEqual(["Gestão técnica", "Outubro", "Novembro", "No mês", "Observação"]);
-  expect(linha("RGO", "Executado")).toEqual(["Executado", 0.44, 0.48, { formula: "(C7-B7)*100", result: 4 }]);
-  expect(linha("RGO", "Comprometido")).toEqual(["Comprometido", 1_900_000, 2_750_000, { formula: "C10-B10", result: 850_000 }]);
+  expect(linha("RGO", "Executado")).toEqual(["Executado", 0.44, 0.48, { formula: "(C14-B14)*100", result: 4 }]);
+  expect(linha("RGO", "Comprometido")).toEqual(["Comprometido", 1_900_000, 2_750_000, { formula: "C17-B17", result: 850_000 }]);
+  expect(linha("RGO", "Pago do orçado")).toEqual(["Pago do orçado", 0.2, 0.3, { formula: "(C19-B19)*100", result: 10 }]);
   expect(linha("RGO", "Contas a pagar")!.slice(1, 3)).toEqual([0, 550_000]);
-  expect(String(linha("RGO", "Contas a pagar")![4]).replace(/\s/g, " ")).toBe("R$ 250 mil sem nota");
-  expect(linha("RGO", "Saldo em caixa")).toEqual(["Saldo em caixa", 500_000, 400_000, { formula: "C20-B20", result: -100_000 }]);
+  expect(String(linha("RGO", "Contas a pagar")![4]).replace(/\s/g, " ")).toBe("R$ 250.000,00 sem nota");
+  expect(linha("RGO", "Saldo em caixa")).toEqual(["Saldo em caixa", 500_000, 400_000, { formula: "C28-B28", result: -100_000 }]);
+  expect(linha("Apropriação e suprimentos", "Entra no comprometido")!.slice(0, 2)).toEqual(["Entra no comprometido", 700_000]);
   expect(linhas("RGO").flat()).toContain("A estrutura chegou ao sétimo pavimento.\nA chuva parou a concretagem por seis dias.");
 });
 

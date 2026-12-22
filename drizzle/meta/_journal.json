@@ -120,6 +120,13 @@
       "when": 1797961787451,
       "tag": "0016_rls_rgo",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797970000000,
+      "tag": "0017_rls_leitura_empresa",
+      "breakpoints": true
     }
   ]
 }

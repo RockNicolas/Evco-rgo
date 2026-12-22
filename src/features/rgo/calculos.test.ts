@@ -59,6 +59,15 @@ describe("montarFoto", () => {
   it("volta igual depois de guardada", () => {
     const guardado = { versao: 1, foto, anterior: { mes: "2026-10", foto } };
     expect(guardadoSchema.parse(JSON.parse(JSON.stringify(guardado)))).toEqual(guardado);
+    const retrato = {
+      ...foto,
+      obra: { dataInicio: "2026-03-01", dataFimPrevista: "2027-12-31", status: "ativa" as const },
+      receita: { contratada: 6_000_00, recebida: 1_500_00, aReceber: 5_000_00 },
+      apropriacao: { semEtapa: 0, semItem: 0 },
+      suprimentos: null,
+    };
+    const v2 = { versao: 2, foto: retrato, anterior: { mes: "2026-10", foto: retrato } };
+    expect(guardadoSchema.parse(JSON.parse(JSON.stringify(v2)))).toEqual(v2);
   });
 
   it("custo sem etapa e em categoria de receita continua na soma", () => {
@@ -96,6 +105,7 @@ describe("quadros do mês", () => {
       orcado: [5_000_00, 5_000_00, 0],
       comprometido: [1_500_00, 2_750_00, 1_250_00],
       doOrcado: [3000, 5500, 2500],
+      financeiro: [1600, 2200, 600],
     });
     expect(resumo(quadroFinanceiro(foto, anterior))).toEqual({
       pago: [800_00, 1_100_00, 300_00],
@@ -112,7 +122,7 @@ describe("quadros do mês", () => {
     const aberto = { ...anterior, fechado: false };
     const tecnico = resumo(quadroTecnico("2026-11", foto, aberto));
     expect(tecnico.executado).toEqual([4400, 4800, 400]);
-    for (const chave of ["orcado", "comprometido", "doOrcado"]) expect(tecnico[chave]!.filter((v) => v === null), chave).toHaveLength(2);
+    for (const chave of ["orcado", "comprometido", "doOrcado", "financeiro"]) expect(tecnico[chave]!.filter((v) => v === null), chave).toHaveLength(2);
     const financeiro = resumo(quadroFinanceiro(foto, aberto));
     expect(financeiro).toMatchObject({ pago: [800_00, 1_100_00, 300_00], aPagar: [null, 950_00, null], pedidos: [null, 700_00, null], saldo: [200_00, 700_00, 500_00] });
   });
@@ -131,7 +141,7 @@ describe("quadros do mês", () => {
   it("o que falta não vira zero", () => {
     const vazia = montar([{ ...CAIXA, natureza: "direto", parte: "pago", grupo: "material", valor: 10_00 }], { fisico: null, comPedidos: false }).foto;
     const tecnico = quadroTecnico("2026-11", vazia, null);
-    expect(tecnico.filter((l) => l.atual === null).map((l) => [l.chave, l.falta])).toEqual([["executado", "sem medição"], ["previsto", "sem previsto"], ["orcado", "sem orçado"], ["doOrcado", "sem orçado"]]);
+    expect(tecnico.filter((l) => l.atual === null).map((l) => [l.chave, l.falta])).toEqual([["executado", "sem medição"], ["previsto", "sem previsto"], ["orcado", "sem orçado"], ["doOrcado", "sem orçado"], ["financeiro", "sem orçado"]]);
     expect(tecnico.some((l) => l.alerta)).toBe(false);
     const financeiro = quadroFinanceiro(vazia, null);
     expect(financeiro.map((l) => l.chave)).not.toContain("pedidos");
@@ -189,7 +199,7 @@ describe("foto guardada (versão 1)", () => {
     const { foto: f } = guardadoSchema.parse(GUARDADA);
     const valores = [...quadroTecnico("2026-11", f, null), ...quadroFinanceiro(f, null)].map((l) => [l.rotulo, l.atual]);
     expect(valores).toEqual([
-      ["Executado", 4800], ["Previsto", 5000], ["Orçado", 1490000000], ["Comprometido", 849500000], ["Do orçado", 5701],
+      ["Executado", 4800], ["Previsto", 5000], ["Orçado", 1490000000], ["Comprometido", 849500000], ["Do orçado", 5701], ["Pago do orçado", 4282],
       ["Contas pagas", 638000000], ["Contas a pagar", 121500000], ["Pedidos e contratos", 90000000], ["Recebido", 700000000],
       ["Aportes dos sócios", 50000000], ["Devolução aos sócios", 10000000], ["Saldo em caixa", 102000000],
     ]);

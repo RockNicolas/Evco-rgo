@@ -90,5 +90,9 @@ describe("descreverFiltrosContas", () => {
     expect(descreverFiltrosContas({ obra: "o1", unidade: "101/1", etapa: "et", q: "cimento" }, op).map((f) => f.valor)).toEqual(["Aurora", "OB-1 Obra 1", "Torre A", "Fundação", "cimento"]);
     expect(descreverFiltrosContas({ etapa: "sem" }, op).at(-1)).toEqual({ rotulo: "Etapa", valor: "Sem etapa" });
     expect(descreverFiltrosContas({ empresa: "x", obra: "y" }, op).map((f) => f.valor)).toEqual(["(não disponível)", "(não disponível)"]);
+    expect(descreverFiltrosContas({ fornecedor: ["(não informado)", "Aço"], referente: ["Cimento"] }, op).slice(-2)).toEqual([
+      { rotulo: "Fornecedor", valor: "Não informado e Aço" },
+      { rotulo: "Referente a", valor: "Cimento" },
+    ]);
   });
 });

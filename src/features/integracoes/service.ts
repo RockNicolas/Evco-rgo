@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { esquecerDesvinculadas, marcarLeitura, recalcularCompromissos } from "@/features/suprimentos/recalcular";
@@ -6,13 +6,16 @@ import { ActionError } from "@/lib/action-result";
 import type { Erp, IntegracaoStatus, SyncGatilho, SyncStatus } from "@/lib/domain";
 import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
-import { compromisso, integracao, integracaoObra, lancamento, obra, organization, sincronizacao, solicitacaoCompra } from "@/server/db/schema";
+import { compromisso, integracao, integracaoObra, lancamento, obra, orcamentoItem, organization, sincronizacao, solicitacaoCompra } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
 import { AGENDAMENTOS, type ConfigIntegracao, lerConfig } from "./config";
+import { cotasDoDia } from "./cota";
 import { criptografar, descriptografar, gerarSegredoWebhook, hashSegredo, segredoConfere } from "./crypto";
+import type { CotaDiaria } from "./erp/contador";
 import { type FabricaAdapter, criarAdapter } from "./erp/registro";
 import { type ObraErp } from "./erp/tipos";
 import { enviarJobSync } from "./fila";
+import type { ObraVinculada } from "./leitura";
 import { type AtualizarIntegracaoInput, type CriarIntegracaoInput, separarTiposBaixa } from "./schema";
 import { mensagemDeErro } from "./sienge/adapter";
 
@@ -36,7 +39,8 @@ export type IntegracaoRow = {
   /** O webhook está ligado (há segredo gerado). */
   webhookAtivo: boolean;
   ultimaExecucao: { status: SyncStatus; lidos: number; gravados: number; erros: number; em: string } | null;
-  totalVinculos: number;
+  /** Obras do EVCO ligadas ao ERP, das que este usuário enxerga. */
+  totalObras: number;
 };
 
 const agendamentoDe = (cron: string | null) => AGENDAMENTOS.find((a) => a.cron === cron)?.value ?? "manual";
@@ -79,46 +83,56 @@ const colunas = {
   ultimoErro: integracao.ultimoErro,
   cron: integracao.agendamentoCron,
   config: integracao.config,
-  webhookHash: integracao.webhookSecretHash,
 };
 
 type Tx = Parameters<Parameters<typeof withScope>[1]>[0];
 
-async function paraRow(tx: Tx, r: Awaited<ReturnType<typeof consultar>>[number]): Promise<IntegracaoRow> {
+/** O cliente contratado só enxerga as obras liberadas para ele; o administrador e a empresa, todas. */
+const veTudo = (ctx: AppContext, empresaId: string) => ctx.isAdmin || ctx.empresaIds.includes(empresaId);
+const obraVisivel = (ctx: AppContext, empresaId: string) => (veTudo(ctx, empresaId) ? undefined : inArray(integracaoObra.obraId, [...ctx.obraIds]));
+
+async function paraRow(tx: Tx, ctx: AppContext, r: Awaited<ReturnType<typeof consultar>>[number]): Promise<IntegracaoRow> {
   const [ultima] = await tx
     .select({ status: sincronizacao.status, lidos: sincronizacao.lidos, gravados: sincronizacao.gravados, erros: sincronizacao.erros, em: sincronizacao.createdAt })
     .from(sincronizacao)
     .where(eq(sincronizacao.integracaoId, r.id))
     .orderBy(desc(sincronizacao.createdAt))
     .limit(1);
-  const [vinculos] = await tx.select({ n: count() }).from(integracaoObra).where(eq(integracaoObra.integracaoId, r.id));
-  const { webhookHash, ...resto } = r;
+  const [obras] = await tx
+    .select({ n: countDistinct(integracaoObra.obraId) })
+    .from(integracaoObra)
+    .where(and(eq(integracaoObra.integracaoId, r.id), obraVisivel(ctx, r.empresaId)));
   return {
-    ...resto,
+    ...r,
     ultimaSyncEm: r.ultimaSyncEm?.toISOString() ?? null,
     agendamento: agendamentoDe(r.cron),
     config: lerConfig(r.config),
-    webhookAtivo: webhookHash !== null,
+    webhookAtivo: false,
     ultimaExecucao: ultima ? { ...ultima, em: ultima.em.toISOString() } : null,
-    totalVinculos: vinculos?.n ?? 0,
+    totalObras: obras?.n ?? 0,
   };
 }
 
-const consultar = (tx: Tx, id?: string) => {
-  const q = tx.select(colunas).from(integracao).innerJoin(organization, eq(organization.id, integracao.empresaId)).orderBy(asc(organization.name), asc(integracao.nome));
-  return id ? q.where(eq(integracao.id, id)) : q;
-};
+const daEmpresa = (ctx: AppContext) => (ctx.isAdmin ? undefined : inArray(integracao.empresaId, [...ctx.membroEmpresaIds]));
+
+const consultar = (tx: Tx, ctx: AppContext, id?: string) =>
+  tx
+    .select(colunas)
+    .from(integracao)
+    .innerJoin(organization, eq(organization.id, integracao.empresaId))
+    .where(and(id ? eq(integracao.id, id) : undefined, daEmpresa(ctx)))
+    .orderBy(asc(organization.name), asc(integracao.nome));
 
 export async function listarIntegracoes(ctx: AppContext): Promise<IntegracaoRow[]> {
+  if (!ctx.isAdmin && ctx.membroEmpresaIds.length === 0) return [];
   return withScope(ctx, async (tx) => {
-    const rows = await consultar(tx);
+    const rows = await consultar(tx, ctx);
     const resultado: IntegracaoRow[] = [];
-    for (const r of rows) resultado.push(await paraRow(tx, r));
+    for (const r of rows) resultado.push(await paraRow(tx, ctx, r));
     return resultado;
   });
 }
 
-export type VinculoRow = { idOrigem: string; obraId: string; obraCodigo: string; obraNome: string };
 export type ExecucaoRow = {
   id: string;
   gatilho: SyncGatilho;
@@ -139,60 +153,96 @@ export type ExecucaoRow = {
 
 export type DetalheIntegracao = IntegracaoRow & {
   usuarioAtual: string;
-  vinculos: VinculoRow[];
+  /** As obras ligadas ao ERP que este usuário enxerga. */
+  obras: ObraVinculada[];
+  /** Vazio para o cliente contratado: as mensagens citam obras e contratos que não são dele. */
   execucoes: ExecucaoRow[];
   urlWebhook: string;
   sincronizavel: boolean;
+  /** Consultas gastas hoje (Brasília) em todas as integrações do mesmo endereço do ERP. */
+  cotaHoje: Record<"rest" | "bulk", CotaDiaria>;
 };
 
 export async function obterIntegracao(ctx: AppContext, id: string): Promise<DetalheIntegracao | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  return withScope(ctx, async (tx) => {
-    const [r] = await consultar(tx, id);
+  if (!ctx.isAdmin && ctx.membroEmpresaIds.length === 0) return null;
+  const d = await withScope(ctx, async (tx) => {
+    const [r] = await consultar(tx, ctx, id);
     if (!r) return null;
-    const row = await paraRow(tx, r);
-
-    const [cred] = await tx.select({ enc: integracao.credenciaisEnc }).from(integracao).where(eq(integracao.id, id));
-    let usuarioAtual = "";
-    try {
-      if (cred?.enc) usuarioAtual = mascarar((JSON.parse(descriptografar(cred.enc, `integracao:${id}`)) as { usuario: string }).usuario);
-    } catch {
-      usuarioAtual = "(não foi possível ler)";
-    }
-
-    const vinculos = await tx
-      .select({ idOrigem: integracaoObra.idOrigem, obraId: integracaoObra.obraId, obraCodigo: obra.codigo, obraNome: obra.nome })
-      .from(integracaoObra)
-      .innerJoin(obra, eq(obra.id, integracaoObra.obraId))
-      .where(eq(integracaoObra.integracaoId, id))
-      .orderBy(asc(obra.codigo), asc(integracaoObra.idOrigem));
-    const execucoes = await tx.select().from(sincronizacao).where(eq(sincronizacao.integracaoId, id)).orderBy(desc(sincronizacao.createdAt)).limit(20);
-
-    return {
-      ...row,
-      usuarioAtual,
-      vinculos,
-      execucoes: execucoes.map((e) => ({
-        id: e.id,
-        gatilho: e.gatilho,
-        status: e.status,
-        escopo: e.escopo,
-        iniciadaEm: e.iniciadaEm?.toISOString() ?? null,
-        finalizadaEm: e.finalizadaEm?.toISOString() ?? null,
-        lidos: e.lidos,
-        gravados: e.gravados,
-        ignorados: e.ignorados,
-        erros: e.erros,
-        chamadasBulk: e.chamadasBulk,
-        chamadasRest: e.chamadasRest,
-        log: (e.log as ExecucaoRow["log"]) ?? [],
-        criadaEm: e.createdAt.toISOString(),
-      })),
-      urlWebhook: urlDoWebhook(row.erp, id),
-      sincronizavel: ERPS_SINCRONIZAVEIS.includes(row.erp),
-    };
+    const row = await paraRow(tx, ctx, r);
+    const obras = await obrasVinculadasDe(tx, ctx, row);
+    const execucoes = veTudo(ctx, row.empresaId)
+      ? await tx.select().from(sincronizacao).where(eq(sincronizacao.integracaoId, id)).orderBy(desc(sincronizacao.createdAt)).limit(20)
+      : [];
+    return { ...row, obras, execucoes: execucoes.map(paraExecucao) };
   });
+  if (!d) return null;
+
+  // Daqui em diante é a conexão do sistema: só depois de confirmar que este usuário enxerga a integração.
+  return {
+    ...d,
+    ...(ctx.isAdmin ? await acessoAoErp(id) : { usuarioAtual: "", webhookAtivo: false }),
+    urlWebhook: ctx.isAdmin ? urlDoWebhook(d.erp, id) : "",
+    sincronizavel: ERPS_SINCRONIZAVEIS.includes(d.erp),
+    cotaHoje: await cotasDoDia(getDb(), d.erp, d.endereco, d.config),
+  };
 }
+
+/** O que o administrador vê das credenciais: o usuário mascarado e se o webhook tem segredo. */
+async function acessoAoErp(id: string): Promise<{ usuarioAtual: string; webhookAtivo: boolean }> {
+  const [segredos] = await getDb().select({ enc: integracao.credenciaisEnc, hash: integracao.webhookSecretHash }).from(integracao).where(eq(integracao.id, id));
+  const webhookAtivo = segredos?.hash != null;
+  try {
+    return { usuarioAtual: segredos?.enc ? mascarar((JSON.parse(descriptografar(segredos.enc, `integracao:${id}`)) as { usuario: string }).usuario) : "", webhookAtivo };
+  } catch {
+    return { usuarioAtual: "(não foi possível ler)", webhookAtivo };
+  }
+}
+
+/** Uma linha por obra do EVCO. A parte só conta como lida quando todos os cadastros do ERP que formam a obra foram lidos. */
+async function obrasVinculadasDe(tx: Tx, ctx: AppContext, integ: { id: string; empresaId: string }): Promise<ObraVinculada[]> {
+  const lidaEm = (coluna: typeof integracaoObra.planejamentoLidoEm | typeof integracaoObra.suprimentosLidoEm) =>
+    sql<Date | null>`case when bool_and(${coluna} is not null) then min(${coluna}) end`.mapWith(coluna);
+  const quantos = (tabela: typeof lancamento | typeof compromisso) =>
+    sql<number>`(select count(*)::int from ${tabela} where ${tabela.obraId} = ${obra.id} and ${tabela.integracaoId} = ${integ.id}::uuid)`;
+  const linhas = await tx
+    .select({
+      id: obra.id,
+      codigo: obra.codigo,
+      nome: obra.nome,
+      origens: sql<string[]>`array_agg(${integracaoObra.idOrigem} order by ${integracaoObra.idOrigem})`,
+      contasEm: obra.erpLidoEm,
+      planejamentoEm: lidaEm(integracaoObra.planejamentoLidoEm),
+      suprimentosEm: lidaEm(integracaoObra.suprimentosLidoEm),
+      lancamentos: quantos(lancamento),
+      compras: quantos(compromisso),
+      itens: sql<number>`(select count(*)::int from ${orcamentoItem} where ${orcamentoItem.obraId} = ${obra.id} and ${orcamentoItem.origem} = 'erp' and ${orcamentoItem.vigente} and not ${orcamentoItem.agrupador})`,
+    })
+    .from(integracaoObra)
+    .innerJoin(obra, eq(obra.id, integracaoObra.obraId))
+    .where(and(eq(integracaoObra.integracaoId, integ.id), obraVisivel(ctx, integ.empresaId)))
+    .groupBy(obra.id)
+    .orderBy(asc(obra.codigo));
+  const iso = (d: Date | null) => d?.toISOString() ?? null;
+  return linhas.map((l) => ({ ...l, contasEm: iso(l.contasEm), planejamentoEm: iso(l.planejamentoEm), suprimentosEm: iso(l.suprimentosEm) }));
+}
+
+const paraExecucao = (e: typeof sincronizacao.$inferSelect): ExecucaoRow => ({
+  id: e.id,
+  gatilho: e.gatilho,
+  status: e.status,
+  escopo: e.escopo,
+  iniciadaEm: e.iniciadaEm?.toISOString() ?? null,
+  finalizadaEm: e.finalizadaEm?.toISOString() ?? null,
+  lidos: e.lidos,
+  gravados: e.gravados,
+  ignorados: e.ignorados,
+  erros: e.erros,
+  chamadasBulk: e.chamadasBulk,
+  chamadasRest: e.chamadasRest,
+  log: (e.log as ExecucaoRow["log"]) ?? [],
+  criadaEm: e.createdAt.toISOString(),
+});
 
 // ---------- Cadastro ----------
 

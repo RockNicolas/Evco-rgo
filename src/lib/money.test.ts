@@ -34,16 +34,10 @@ describe("formatBRLCompact", () => {
 });
 
 describe("formatBRLCurto", () => {
-  it.each([
-    [2_400_000_000, "R$ 24,00 mi"],
-    [64_200_000, "R$ 642 mil"],
-    [81_240, "R$ 812,40"],
-    [0, "R$ 0,00"],
-    [99_960_000, "R$ 1,00 mi"], // arredondado já é um milhão
-    [99_940_000, "R$ 999 mil"],
-    [-38_400_000, "-R$ 384 mil"],
-  ])("%i centavos → %s", (centavos, esperado) => {
-    expect(formatBRLCurto(centavos).replaceAll("\u00a0", " ")).toBe(esperado);
+  it("mostra o valor cheio, com centavos", () => {
+    expect(formatBRLCurto(2_400_000_000).replaceAll("\u00a0", " ")).toBe("R$ 24.000.000,00");
+    expect(formatBRLCurto(64_200_000).replaceAll("\u00a0", " ")).toBe("R$ 642.000,00");
+    expect(formatBRLCurto(-38_400_000).replaceAll("\u00a0", " ")).toBe("-R$ 384.000,00");
   });
 });
 

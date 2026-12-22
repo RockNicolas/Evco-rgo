@@ -52,8 +52,8 @@ export function BarraDoOrcado({ soma, className }: { soma: Soma; className?: str
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <div aria-hidden className="relative h-3 min-w-24 flex-1">
-        <div className="absolute inset-y-0 left-0 bg-a-comprometer" style={{ width: `${MARCA * 100}%` }} />
-        <div className="absolute inset-0 flex gap-px overflow-hidden">
+        <div className="absolute inset-y-0 left-0 rounded-l-full bg-a-comprometer" style={{ width: `${MARCA * 100}%` }} />
+        <div className="absolute inset-0 flex gap-px overflow-hidden rounded-full">
           {p.pago > 0 && <div className="shrink-0 bg-pago" style={{ width: largura(p.pago) }} />}
           {p.comNota > 0 && <div className="shrink-0 bg-a-pagar" style={{ width: largura(p.comNota) }} />}
           {p.previsao > 0 && <div className="shrink-0 bg-previsao" style={{ width: largura(p.previsao) }} />}

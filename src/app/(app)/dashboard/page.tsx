@@ -16,7 +16,7 @@ import { legendaDoOrcado } from "@/features/resultado/components/barra-do-orcado
 import { oQueEhComprometido, textoDaLeitura } from "@/features/resultado/lido";
 import { formatDateBR } from "@/lib/dates";
 import type { ObraStatus } from "@/lib/domain";
-import { formatBRLCurto } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { umValorPorParam } from "@/lib/url";
 
@@ -59,9 +59,9 @@ export default async function PainelGeralPage({ searchParams }: PageProps<"/dash
       </BarraDaTela>
 
       {empresas.length === 0 ? (
-        <SemObra admin={ctx.isAdmin} temObras={false} rota="/dashboard" />
+        <SemObra admin={ctx.isAdmin} temObras={false} rota="/dashboard" perfil={ctx.perfil} />
       ) : p.obras.length === 0 ? (
-        <p className="rounded-md border bg-card px-4 py-6 text-sm text-muted-foreground">
+        <p className="rounded-2xl border border-linha bg-card shadow-bloco px-4 py-6 text-sm text-muted-foreground">
           Nenhuma obra com esses filtros.{" "}
           <Link href="/dashboard" className="underline underline-offset-4">
             Ver todas as obras
@@ -86,12 +86,12 @@ function Painel({ p }: { p: PainelGeral }) {
   const semContar = incompletas > 0 && `Sem contar ${quantas(incompletas)} sem receita ou sem orçamento`;
 
   const numeros: Numero[] = [
-    { rotulo: "Orçado", valor: formatBRLCurto(total.orcado), detalhe: `em ${quantas(comOrcado)}${comOrcado < obras.length ? `. ${quantas(obras.length - comOrcado)} sem orçamento` : ""}` },
-    { rotulo: "Comprometido", valor: formatBRLCurto(comprometido(total)), detalhe: doOrcado(comprometido), alerta: passouDoOrcado(comparavel) },
-    { rotulo: "Pago", valor: formatBRLCurto(total.pago), detalhe: doOrcado((s) => s.pago) },
+    { rotulo: "Orçado", valor: formatBRL(total.orcado), detalhe: `em ${quantas(comOrcado)}${comOrcado < obras.length ? `. ${quantas(obras.length - comOrcado)} sem orçamento` : ""}` },
+    { rotulo: "Comprometido", valor: formatBRL(comprometido(total)), detalhe: doOrcado(comprometido), alerta: passouDoOrcado(comparavel) },
+    { rotulo: "Pago", valor: formatBRL(total.pago), detalhe: doOrcado((s) => s.pago) },
     {
       rotulo: "Resultado previsto",
-      valor: resultado.resultado === null ? "Sem previsão" : formatBRLCurto(resultado.resultado),
+      valor: resultado.resultado === null ? "Sem previsão" : formatBRL(resultado.resultado),
       detalhe: [resultado.bps !== null && `${formatPct(resultado.bps, 1)} da receita`, semContar].filter(Boolean).join(". ") || undefined,
       alerta: resultado.resultado !== null && resultado.resultado < 0,
     },
@@ -111,7 +111,7 @@ function Painel({ p }: { p: PainelGeral }) {
         </Bloco>
       </div>
 
-      <Bloco titulo="Resultado por obra" nota="em milhares de reais">
+      <Bloco titulo="Resultado por obra" nota="em reais">
         <TabelaDeObras obras={obras} total={total} resultado={resultado} comEmpresa={new Set(obras.map((o) => o.obra.empresaId)).size > 1} />
         <p className="text-xs text-muted-foreground">
           Executado e previsto são do último mês medido de cada obra. {oQueEhComprometido(obras.map((o) => o.obra))} Custo no fim: em cada etapa, o maior entre o orçado e o comprometido; na obra concluída, o comprometido dela. Resultado

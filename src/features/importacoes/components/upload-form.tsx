@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Field } from "@/components/form/field";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { DATASETS, MODELO } from "../modelo";
+import { ModeloDownload } from "./modelo-download";
 
 const LIMITE_MB = 10;
 
@@ -61,6 +62,8 @@ export function UploadForm({ empresas }: { empresas: { id: string; nome: string 
   }
 
   return (
+    <div className="grid gap-4">
+      <ModeloDownload envioPeloAdmin />
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
@@ -72,23 +75,6 @@ export function UploadForm({ empresas }: { empresas: { id: string; nome: string 
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Button asChild variant="outline" size="sm">
-            <a href="/api/importacoes/modelo?formato=xlsx" download>
-              <Download />
-              Baixar modelo (.xlsx)
-            </a>
-          </Button>
-          <span className="text-muted-foreground">ou modelo .csv de:</span>
-          {DATASETS.map((d) => (
-            <Button key={d} asChild variant="ghost" size="sm">
-              <a href={`/api/importacoes/modelo?formato=csv&dataset=${d}`} download>
-                {MODELO[d].titulo.split(" (")[0]}
-              </a>
-            </Button>
-          ))}
-        </div>
-
         <form onSubmit={enviar} className="grid gap-4 sm:grid-cols-2" noValidate>
           {erroGeral && (
             <Alert variant="destructive" className="sm:col-span-2">
@@ -134,5 +120,6 @@ export function UploadForm({ empresas }: { empresas: { id: string; nome: string 
         </form>
       </CardContent>
     </Card>
+    </div>
   );
 }

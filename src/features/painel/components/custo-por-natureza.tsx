@@ -2,7 +2,7 @@ import { Legenda } from "@/components/painel/bloco";
 import { type LinhaEtapa, comprometido, porNatureza, somar } from "@/features/resultado/calculos";
 import { legendaDoOrcado, partesDaBarra } from "@/features/resultado/components/barra-do-orcado";
 import { CUSTO_NATUREZA_LABEL } from "@/lib/domain";
-import { formatBRL, formatBRLCurto } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 
 /**
@@ -36,10 +36,10 @@ export function CustoPorNatureza({ etapas, orcado }: { etapas: LinhaEtapa[]; orc
                   {orcado > 0 && <span className="ml-2.5 text-muted-foreground">{soma.orcado > 0 ? `${formatPct(Math.round((soma.orcado / orcado) * 10_000), 1)} do orçado` : "sem orçado"}</span>}
                 </span>
                 <strong className="font-semibold tabular-nums" title={formatBRL(valor)}>
-                  {formatBRLCurto(valor)}
+                  {formatBRL(valor)}
                 </strong>
               </div>
-              <div aria-hidden className="flex h-5 gap-px">
+              <div aria-hidden className="flex h-5 gap-px overflow-hidden rounded-full">
                 {barra.map(([cor, parte]) => parte > 0 && <span key={cor} className={cor} style={{ width: `${(parte / maior) * 100}%` }} />)}
               </div>
               <span className="sr-only">

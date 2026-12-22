@@ -22,6 +22,12 @@ const linha = (extra: Partial<LancamentoRow> = {}): LancamentoRow => ({
   documento: "NF 123",
   descricao: "Cimento",
   origem: "erp",
+  titulo: null,
+  parcela: null,
+  tipoBaixa: null,
+  movimentaCaixa: true,
+  moduloOrigem: null,
+  apropriacoes: [],
   ...extra,
 });
 

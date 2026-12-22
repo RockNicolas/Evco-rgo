@@ -16,7 +16,7 @@ import { comprometido, comprometidoBps, passouDoOrcado, somar } from "@/features
 import { filtrosOrcamentoSchema } from "@/features/resultado/filtros";
 import { textoDaLeitura } from "@/features/resultado/lido";
 import { formatDateBR } from "@/lib/dates";
-import { formatBRL, formatBRLCurto } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { comParams, umValorPorParam } from "@/lib/url";
 
@@ -44,7 +44,7 @@ export default async function PainelDaObraPage({ searchParams }: PageProps<"/pai
           </div>
         )}
       </BarraDaTela>
-      {d ? <Painel d={d} hoje={hoje} admin={ctx.isAdmin} /> : <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota="/painel-da-obra" />}
+      {d ? <Painel d={d} hoje={hoje} admin={ctx.isAdmin} /> : <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota="/painel-da-obra" perfil={ctx.perfil} />}
     </>
   );
 }
@@ -58,11 +58,11 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
 
   if (d.etapas.length === 0 && d.curva.length === 0 && (caixa === null || (caixa.saldoHoje === 0 && caixa.entra === 0 && caixa.sai === 0))) {
     return (
-      <p className="rounded-md border bg-card px-4 py-6 text-sm text-muted-foreground">
+      <p className="rounded-2xl border border-linha bg-card shadow-bloco px-4 py-6 text-sm text-muted-foreground">
         Esta obra ainda não tem orçamento, custos nem receitas.{" "}
         {admin && (
           <>
-            Importe uma planilha em <Link href="/importacoes" className="underline underline-offset-4">Importações</Link> ou vincule a obra ao ERP em <Link href="/admin/integracoes" className="underline underline-offset-4">Integrações</Link>.
+            Importe uma planilha em <Link href="/importacoes" className="underline underline-offset-4">Importações</Link> ou vincule a obra ao ERP em <Link href="/integracoes" className="underline underline-offset-4">Integrações</Link>.
           </>
         )}
       </p>
@@ -76,8 +76,8 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
       <div className="grid gap-4 lg:grid-cols-2">
         <Quadrante
           pergunta="Quanto a obra custa?"
-          numero={total.orcado > 0 ? formatBRLCurto(total.orcado) : "Sem orçado"}
-          frase={bps === null ? `${formatBRLCurto(comprometido(total))} já assumidos, sem orçamento para comparar.` : `orçado, com ${formatPct(bps, 0)} já assumido`}
+          numero={total.orcado > 0 ? formatBRL(total.orcado) : "Sem orçado"}
+          frase={bps === null ? `${formatBRL(comprometido(total))} já assumidos, sem orçamento para comparar.` : `orçado, com ${formatPct(bps, 0)} já assumido`}
           link={{ href: comParams("/orcamento", { obra }), texto: "Ver orçamento" }}
         >
           <CustoPorNatureza etapas={d.etapas} orcado={total.orcado} />
@@ -99,12 +99,12 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
 
         <Quadrante
           pergunta="Quanto já foi assumido?"
-          numero={bps === null ? formatBRLCurto(comprometido(total)) : formatPct(bps, 0)}
+          numero={bps === null ? formatBRL(comprometido(total)) : formatPct(bps, 0)}
           alerta={passouDoOrcado(total)}
           frase={
             <>
-              comprometido{bps === null ? "" : `, ${formatBRLCurto(comprometido(total))}`}. Já pago: {formatBRLCurto(total.pago)}.{" "}
-              {d.obra.suprimentosLidoEm === null ? "Esta obra não traz pedidos nem contratos." : `Em pedidos e contratos: ${formatBRLCurto(total.pedidos)}.`}
+              comprometido{bps === null ? "" : `, ${formatBRL(comprometido(total))}`}. Já pago: {formatBRL(total.pago)}.{" "}
+              {d.obra.suprimentosLidoEm === null ? "Esta obra não traz pedidos nem contratos." : `Em pedidos e contratos: ${formatBRL(total.pedidos)}.`}
             </>
           }
           link={{ href: comParams("/orcamento", { obra }), texto: "Ver por etapa" }}
@@ -114,9 +114,9 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
 
         <Quadrante
           pergunta="O dinheiro dá?"
-          numero={caixa ? formatBRLCurto(caixa.saldoHoje) : "Sem receita"}
+          numero={caixa ? formatBRL(caixa.saldoHoje) : "Sem receita"}
           alerta={caixa !== null && caixa.saldoHoje < 0}
-          frase={caixa ? `recebido menos pago até hoje. Em 120 dias entram ${formatBRLCurto(caixa.entra)} e saem ${formatBRLCurto(caixa.sai)}.` : "Nenhum recebimento foi lançado nesta obra."}
+          frase={caixa ? `recebido menos pago até hoje. Em 120 dias entram ${formatBRL(caixa.entra)} e saem ${formatBRL(caixa.sai)}.` : "Nenhum recebimento foi lançado nesta obra."}
           link={{ href: comParams("/contas-a-pagar", { obra }), texto: "Ver contas a pagar" }}
         >
           {caixa ? (
@@ -124,7 +124,7 @@ function Painel({ d, hoje, admin }: { d: DadosDaObra; hoje: string; admin: boole
               <ColunasDoCaixa caixa={caixa} />
               <p className="text-xs text-muted-foreground">
                 O saldo do banco ainda não é lido. O que está vencido conta para já.
-                {total.pedidos > 0 && ` Fora desta conta: ${formatBRLCurto(total.pedidos)} de pedidos e contratos, que ainda não têm data de pagamento.`}
+                {total.pedidos > 0 && ` Fora desta conta: ${formatBRL(total.pedidos)} de pedidos e contratos, que ainda não têm data de pagamento.`}
                 {(caixa.semVencimento.entra !== 0 || caixa.semVencimento.sai !== 0) && ` Sem data e fora da conta: ${formatBRL(caixa.semVencimento.entra)} a receber e ${formatBRL(caixa.semVencimento.sai)} a pagar.`}
               </p>
             </>

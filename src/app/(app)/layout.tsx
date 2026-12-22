@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { UserMenu } from "@/components/layout/user-menu";
+import { NavegacaoPendente } from "@/components/navegacao-pendente";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { requireContext } from "@/features/auth/session";
 import { SemAcesso } from "./sem-acesso";
@@ -21,7 +22,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <UserMenu nome={ctx.nome} email={ctx.email} perfil={ctx.perfil} />
           </div>
         </header>
-        <div className="flex min-w-0 flex-1 flex-col gap-[clamp(1rem,0.7rem+0.6vw,1.75rem)] p-[clamp(1rem,0.6rem+1vw,2.5rem)]">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col p-[clamp(1rem,0.6rem+1vw,2.5rem)]">
+          <NavegacaoPendente>{children}</NavegacaoPendente>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

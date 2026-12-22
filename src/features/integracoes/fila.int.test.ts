@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { POST as webhook } from "@/app/api/webhooks/[erp]/[integracaoId]/route";
 import { getDb, getPool } from "@/server/db/client";
 import { auditoria, integracao, lancamento, sincronizacao } from "@/server/db/schema";
+import { getEnv } from "@/server/env";
 import { FILA_SYNC_ERP, fecharBoss, garantirFilas, getBoss } from "@/server/queue/boss";
 import { CREDENCIAIS_FAKE, type FakeSienge, empreendimento, iniciarFakeSienge, parcelaPagarFake } from "@/test/fake-sienge";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
@@ -35,7 +36,11 @@ beforeAll(async () => {
   fake.dados.parcelasPagar = [parcelaPagarFake(1, { billDate: "2026-02-10" })];
 
   // Worker em processo (o mesmo que `pnpm worker` faz, com o ambiente de teste injetado).
-  worker = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 3 });
+  const { DATABASE_URL, PGBOSS_SCHEMA } = getEnv();
+  // Daqui para baixo tudo é apagado: nunca na fila do app.
+  if (PGBOSS_SCHEMA === "pgboss") throw new Error("Os testes da fila precisam de um PGBOSS_SCHEMA próprio (veja vitest.config.mts).");
+  // Sem cron: os agendamentos só são conferidos, e a reconciliação enxerga as integrações reais do banco.
+  worker = new PgBoss({ connectionString: DATABASE_URL, schema: PGBOSS_SCHEMA, schedule: false, max: 3 });
   worker.on("error", () => undefined);
   await worker.start();
   await garantirFilas(worker);

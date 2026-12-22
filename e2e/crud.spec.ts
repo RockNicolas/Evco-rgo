@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { entrar, escolher, sufixo } from "./helpers";
+import { buscarObra, entrar, escolher, sufixo } from "./helpers";
 import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
 
@@ -40,6 +40,7 @@ test.describe("cadastros do administrador", () => {
     await page.getByLabel("Nome", { exact: true }).fill(obraNome);
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Obra criada.")).toBeVisible();
+    await buscarObra(page, obraNome);
     await page.getByRole("link", { name: obraNome }).click();
     await expect(page.getByRole("heading", { name: new RegExp(obraNome) })).toBeVisible();
 
@@ -93,6 +94,7 @@ test.describe("cadastros do administrador", () => {
 
     // --- A obra, agora sem lançamentos, pode ser excluída ---
     await page.goto("/obras");
+    await buscarObra(page, obraNome);
     await page.getByRole("button", { name: `Excluir ${obraNome}` }).click();
     await page.getByRole("button", { name: "Excluir", exact: true }).click();
     await expect(page.getByText("Obra excluída.")).toBeVisible();
@@ -111,6 +113,7 @@ test.describe("cadastros do administrador", () => {
     await page.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Obra criada.")).toBeVisible();
 
+    await buscarObra(page, obraNome);
     await page.getByRole("link", { name: obraNome }).click();
     await page.getByRole("link", { name: "Lançamentos" }).click();
     await page.getByRole("button", { name: "Novo lançamento" }).click();
@@ -122,6 +125,7 @@ test.describe("cadastros do administrador", () => {
     await expect(page.getByText("Lançamento criado.")).toBeVisible();
 
     await page.goto("/obras");
+    await buscarObra(page, obraNome);
     await page.getByRole("button", { name: `Excluir ${obraNome}` }).click();
     await page.getByRole("button", { name: "Excluir", exact: true }).click();
     await expect(page.getByText(/A obra tem 1 lançamento/)).toBeVisible();
@@ -151,6 +155,7 @@ test.describe("usuários", () => {
 
     // Descobre o id da obra reservada (A2) para provar o bloqueio por URL direta.
     await page.goto("/obras");
+    await buscarObra(page, E2E.obras.a2.nome);
     const hrefA2 = await page.getByRole("link", { name: E2E.obras.a2.nome }).getAttribute("href");
     expect(hrefA2).toMatch(/^\/obras\/[0-9a-f-]{36}$/);
 

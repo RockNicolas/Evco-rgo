@@ -9,7 +9,7 @@ const CONCORRENCIA_SYNC = 2;
 
 // Processo separado do Next: consome as filas do pg-boss e dispara os agendamentos.
 async function main() {
-  const boss = new PgBoss(getEnv().DATABASE_URL);
+  const boss = new PgBoss({ connectionString: getEnv().DATABASE_URL, schema: getEnv().PGBOSS_SCHEMA });
   boss.on("error", (error) => console.error("[worker] erro no pg-boss:", error));
 
   await boss.start();

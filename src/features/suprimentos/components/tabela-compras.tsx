@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { SEM_ETAPA } from "@/features/resultado/constantes";
 import { formatDateBR } from "@/lib/dates";
 import { COMPRA_SITUACAO_LABEL, type CompromissoTipo } from "@/lib/domain";
-import { formatBRL, formatReais } from "@/lib/money";
+import { formatBRL, formatDecimalBR } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { comParams } from "@/lib/url";
 import { cn } from "@/lib/utils";
@@ -68,9 +68,9 @@ export function TabelaDeCompras({ tipo, lista, resumo, aberta, params, hoje, fil
                 <td className="px-2 py-1.5">
                   <Feito bps={feitoBps(c)} />
                 </td>
-                <td className={cn(SO_COM_LARGURA, "px-2 py-1.5 text-right whitespace-nowrap tabular-nums")}>{formatReais(c.valor)}</td>
+                <td className={cn(SO_COM_LARGURA, "px-2 py-1.5 text-right whitespace-nowrap tabular-nums")}>{formatDecimalBR(c.valor)}</td>
                 <td className="px-2 py-1.5 text-right font-semibold whitespace-nowrap tabular-nums">
-                  {c.saldoConhecido || c.falta > 0 ? formatReais(c.falta) : <span className="text-xs font-normal text-muted-foreground">não informado</span>}
+                  {c.saldoConhecido || c.falta > 0 ? formatDecimalBR(c.falta) : <span className="text-xs font-normal text-muted-foreground">não informado</span>}
                 </td>
               </tr>,
               escolhida && (
@@ -92,8 +92,8 @@ export function TabelaDeCompras({ tipo, lista, resumo, aberta, params, hoje, fil
               {filtrado ? "Total do filtro" : "Total"}
               {resumo.quantidade > lista.linhas.length && ` (${resumo.quantidade})`}
             </th>
-            <td className={cn(SO_COM_LARGURA, "px-2 py-2 text-right whitespace-nowrap tabular-nums")}>{formatReais(resumo.valor)}</td>
-            <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatReais(resumo.falta)}</td>
+            <td className={cn(SO_COM_LARGURA, "px-2 py-2 text-right whitespace-nowrap tabular-nums")}>{formatDecimalBR(resumo.valor)}</td>
+            <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatDecimalBR(resumo.falta)}</td>
           </tr>
         </tfoot>
       </table>
@@ -124,7 +124,7 @@ function Feito({ bps }: { bps: number | null }) {
   if (bps === null) return <span className="text-xs text-muted-foreground">não informado</span>;
   return (
     <span className="flex items-center gap-2">
-      <span aria-hidden className="relative hidden h-2.5 w-16 shrink-0 bg-a-comprometer @md:block">
+      <span aria-hidden className="relative hidden h-2.5 w-16 shrink-0 overflow-hidden rounded-full bg-a-comprometer @md:block">
         <span className="absolute inset-y-0 left-0 bg-muted-foreground" style={{ width: `${bps / 100}%` }} />
       </span>
       <span className="w-9 text-right tabular-nums">{formatPct(bps, 0)}</span>

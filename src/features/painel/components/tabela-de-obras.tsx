@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { mesPorExtenso } from "@/features/dashboards/periodo";
 import { type Soma, comprometido, passouDoOrcado, somarComOrcado } from "@/features/resultado/calculos";
-import { formatMil } from "@/lib/money";
+import { formatDecimalBR } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { comParams } from "@/lib/url";
 import { cn } from "@/lib/utils";
@@ -32,17 +32,17 @@ function Valores({ obras, soma, resultado, semResultado }: Linha) {
   const comparavel = somarComOrcado(obras.map((o) => o.soma));
   return (
     <>
-      <td className={TD}>{soma.orcado > 0 ? formatMil(soma.orcado) : <Falta>sem orçado</Falta>}</td>
-      <td className={cn(TD, passouDoOrcado(comparavel) && "text-destructive")}>{formatMil(comprometido(soma))}</td>
-      <td className={TD}>{formatMil(soma.pago)}</td>
-      <td className={cn(TD, custoNoFim(comOrcado) > comparavel.orcado && "text-destructive")}>{obras.some((o) => o.resultado.custo !== null) ? formatMil(custoNoFim(obras)) : ""}</td>
-      <td className={cn(TD, "font-semibold", negativo && "text-destructive")}>{resultado.resultado === null ? <Falta>{semResultado}</Falta> : formatMil(resultado.resultado)}</td>
+      <td className={TD}>{soma.orcado > 0 ? formatDecimalBR(soma.orcado) : <Falta>sem orçado</Falta>}</td>
+      <td className={cn(TD, passouDoOrcado(comparavel) && "text-destructive")}>{formatDecimalBR(comprometido(soma))}</td>
+      <td className={TD}>{formatDecimalBR(soma.pago)}</td>
+      <td className={cn(TD, custoNoFim(comOrcado) > comparavel.orcado && "text-destructive")}>{obras.some((o) => o.resultado.custo !== null) ? formatDecimalBR(custoNoFim(obras)) : ""}</td>
+      <td className={cn(TD, "font-semibold", negativo && "text-destructive")}>{resultado.resultado === null ? <Falta>{semResultado}</Falta> : formatDecimalBR(resultado.resultado)}</td>
       <td className={cn(TD, "pr-0", negativo && "text-destructive")}>{resultado.bps === null ? "" : formatPct(resultado.bps, 1)}</td>
     </>
   );
 }
 
-/** Uma linha por obra, em milhares de reais. O nome abre o Painel da obra. */
+/** Uma linha por obra, em reais com centavos. O nome abre o Painel da obra. */
 export function TabelaDeObras({ obras, total, resultado, comEmpresa }: { obras: ObraNoPainel[]; total: Soma; resultado: ResultadoPrevisto; comEmpresa: boolean }) {
   return (
     <div className="-mx-4 overflow-x-auto px-4">

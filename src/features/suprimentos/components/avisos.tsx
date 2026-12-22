@@ -25,7 +25,7 @@ export function Avisos({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) 
   const { semSaldo, emDuvida } = d.resumo;
   if (duvida === 0 && semSaldo === 0) return null;
   return (
-    <ul aria-label="A conferir" className="rounded-md border bg-card">
+    <ul aria-label="A conferir" className="rounded-2xl border border-linha bg-card shadow-bloco">
       {duvida > 0 && (
         <Aviso titulo={`${formatBRL(duvida)} podem já estar no contas a pagar`}>
           Há previsões de {nomes(emDuvida)} que o Sienge não liga a nenhum pedido ou contrato. Para não contar a mesma compra duas vezes, esse valor não foi somado de novo.{" "}
@@ -36,7 +36,7 @@ export function Avisos({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) 
           {admin ? (
             <>
               Se forem outras compras, mude a regra na edição da integração, em{" "}
-              <Link href="/admin/integracoes" className={LINK}>
+              <Link href="/integracoes" className={LINK}>
                 Integrações
               </Link>
               .

@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "rec
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { mesPorExtenso, rotuloMes } from "@/features/dashboards/periodo";
 import { formatPct } from "@/lib/percent";
+import { cn } from "@/lib/utils";
 import type { PontoDaCurva } from "../calculos";
 
 const config = {
@@ -23,14 +24,14 @@ const Traco = ({ serie }: { serie: Serie }) => (
 );
 
 /** Curva da obra: previsto e executado (avanço físico) e pago (custo pago sobre o orçado), acumulados. */
-export function CurvaDaObra({ curva, mesAtual }: { curva: PontoDaCurva[]; mesAtual: string }) {
+export function CurvaDaObra({ curva, mesAtual, className }: { curva: PontoDaCurva[]; mesAtual: string; className?: string }) {
   const series = (Object.keys(config) as Serie[]).filter((s) => curva.some((p) => p[s] !== null));
   const maior = Math.max(10_000, ...curva.flatMap((p) => [p.previsto ?? 0, p.executado ?? 0, p.pago ?? 0]));
   const topo = Math.ceil(maior / 2_500) * 2_500;
   const ultimo = (s: Serie) => curva.findLastIndex((p) => p[s] !== null);
   return (
     <div className="grid flex-1 gap-2">
-      <ChartContainer config={config} className="aspect-auto h-56 w-full" role="img" aria-label="Previsto, executado e pago, acumulados mês a mês">
+      <ChartContainer config={config} className={cn("aspect-auto h-56 w-full", className)} role="img" aria-label="Previsto, executado e pago, acumulados mês a mês">
         <LineChart data={curva} margin={{ left: 0, right: 16, top: 22, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--linha)" />
           <XAxis dataKey="mes" tickFormatter={curto} tickLine={false} axisLine={{ stroke: "var(--border)" }} tickMargin={6} minTickGap={28} />

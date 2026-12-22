@@ -2,7 +2,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CUSTO_NATUREZA_LABEL } from "@/lib/domain";
-import { formatReais } from "@/lib/money";
+import { formatDecimalBR } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { comParams } from "@/lib/url";
 import { cn } from "@/lib/utils";
@@ -23,18 +23,18 @@ function Colunas({ soma, total }: { soma: Soma; total: Soma }) {
   if (!temOrcado(total)) {
     return (
       <>
-        <td className={n}>{formatReais(comprometido(soma))}</td>
-        <td className={cn(n, "pr-0")}>{formatReais(soma.pago)}</td>
+        <td className={n}>{formatDecimalBR(comprometido(soma))}</td>
+        <td className={cn(n, "pr-0")}>{formatDecimalBR(soma.pago)}</td>
       </>
     );
   }
   return (
     <>
       <td className={n}>{formatPct(Math.round((soma.orcado / total.orcado) * 10_000), 1)}</td>
-      <td className={n}>{formatReais(soma.orcado)}</td>
-      <td className={n}>{formatReais(comprometido(soma))}</td>
-      <td className={n}>{formatReais(soma.pago)}</td>
-      <td className={cn(n, saldo(soma) < 0 && "text-destructive")}>{formatReais(saldo(soma))}</td>
+      <td className={n}>{formatDecimalBR(soma.orcado)}</td>
+      <td className={n}>{formatDecimalBR(comprometido(soma))}</td>
+      <td className={n}>{formatDecimalBR(soma.pago)}</td>
+      <td className={cn(n, saldo(soma) < 0 && "text-destructive")}>{formatDecimalBR(saldo(soma))}</td>
       <td className="w-60 py-1.5 pl-4">
         <BarraDoOrcado soma={soma} />
       </td>

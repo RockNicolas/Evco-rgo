@@ -25,6 +25,8 @@ export function createAuth(db: Database) {
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
+      // Evita ir ao banco em toda troca de tela. O contexto (banido, empresa, obra) continua sendo lido a cada pedido.
+      cookieCache: { enabled: true, maxAge: 60 },
     },
     // Quem sai de uma empresa pela API perderia o acesso sem o Administrador saber.
     disabledPaths: ["/organization/leave"],

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { type Params, comParams } from "@/lib/url";
 
 /** Paginação por links (servidor), preservando os demais parâmetros da URL. `param` = nome dela na URL, quando há mais de uma na tela. */
 export function PaginationLinks({
@@ -11,19 +12,13 @@ export function PaginationLinks({
   param = "pagina",
 }: {
   basePath: string;
-  params: Record<string, string | undefined>;
+  params: Params;
   pagina: number;
   totalPaginas: number;
   total: number;
   param?: string;
 }) {
-  const href = (p: number) => {
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (v && k !== param) qs.set(k, v);
-    if (p > 1) qs.set(param, String(p));
-    const texto = qs.toString();
-    return texto ? `${basePath}?${texto}` : basePath;
-  };
+  const href = (p: number) => comParams(basePath, { ...params, [param]: p > 1 ? p : undefined });
 
   return (
     <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">

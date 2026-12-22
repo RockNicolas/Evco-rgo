@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { faixaDe } from "@/features/dashboards/faixas";
 import { diasEntre } from "@/features/dashboards/periodo";
 import { explicarBaixa } from "./baixas";
-import { PRAZOS, filtrosAPagarSchema, intervaloDoPrazo, mesesDoGrafico, resolverPagas } from "./filtros";
+import { PRAZOS, filtrosAPagarSchema, filtrosDaListaAPagar, filtrosDaListaPagas, intervaloDoPrazo, mesesDoGrafico, paramsAPagar, paramsPagas, resolverPagas } from "./filtros";
 
 const HOJE = "2026-12-21";
 const OBRA = "6f0b3f6e-2f55-4a51-9d0e-0c7b0c8c5b11";
@@ -19,6 +19,29 @@ describe("filtros da URL", () => {
     expect(resolverPagas({}, HOJE).mes).toBe("2026-12");
     expect(resolverPagas({ mes: "2026-13" }, HOJE).mes).toBe("2026-12");
     expect(resolverPagas({ mes: "2025-07" }, HOJE).mes).toBe("2025-07");
+  });
+  it("nomes repetidos na URL viram a lista, sem vazio nem repetição", () => {
+    expect(filtrosAPagarSchema.parse({ fornecedor: ["Aço", "Aço", " ", "Cimento"], referente: "Estacas", ordem: "lado" })).toMatchObject({
+      fornecedor: ["Aço", "Cimento"],
+      referente: ["Estacas"],
+      ordem: undefined,
+    });
+    expect(filtrosAPagarSchema.parse({ prazo: "2026-12-20..2026-12-01" }).prazo).toEqual({ de: "2026-12-01", ate: "2026-12-20" });
+    expect(filtrosAPagarSchema.parse({ prazo: "ontem..hoje" }).prazo).toBe("proximos");
+  });
+  it("datas escolhidas no alto da coluna voltam para a URL e para o aviso da lista", () => {
+    const pagar = filtrosAPagarSchema.parse({ prazo: "2026-12-01..2026-12-15", referente: ["Estacas"] });
+    expect(paramsAPagar(pagar)).toMatchObject({ prazo: "2026-12-01..2026-12-15", referente: ["Estacas"] });
+    expect(filtrosDaListaAPagar(pagar).map((f) => [f.coluna, f.escolha, f.sem])).toEqual([
+      ["Vencimento", "de 01/12/2026 a 15/12/2026", { prazo: null }],
+      ["Referente a", "Estacas", { referente: null }],
+    ]);
+    const pagas = resolverPagas({ mes: "..", fornecedor: ["(não informado)"] }, HOJE);
+    expect(pagas.periodo).toEqual({});
+    expect(paramsPagas(pagas, HOJE).mes).toBe("..");
+    expect(filtrosDaListaPagas(pagas, HOJE).map((f) => f.escolha)).toEqual(["Não informado"]);
+    const noMes = resolverPagas({ mes: "2026-12-01..2026-12-10", fornecedor: "Instaladora" }, HOJE);
+    expect(filtrosDaListaPagas(noMes, HOJE).map((f) => f.sem)).toEqual([{ mes: null }, { fornecedor: null }]);
   });
 });
 

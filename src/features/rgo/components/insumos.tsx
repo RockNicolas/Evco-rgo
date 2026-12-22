@@ -21,7 +21,7 @@ export function Insumos({ barras, unidade }: { barras: BarraDeInsumo[]; unidade:
                 {unidade.texto(b.valor)}
               </span>
             </span>
-            <span aria-hidden className="flex h-3 gap-px">
+            <span aria-hidden className="flex h-3 gap-px overflow-hidden rounded-full">
               {PARTES_DO_INSUMO.map(([cor, parte]) => b[parte] > 0 && <span key={parte} className={FUNDO[cor]} style={{ width: `${(b[parte] / maior) * 100}%` }} />)}
             </span>
           </li>

@@ -73,11 +73,13 @@ const colunas = {
 };
 
 export async function listarImportacoes(ctx: AppContext): Promise<ImportacaoRow[]> {
+  if (!ctx.isAdmin && ctx.empresaIds.length === 0) return [];
   const rows = await withScope(ctx, (tx) =>
     tx
       .select(colunas)
       .from(importacao)
       .innerJoin(organization, eq(organization.id, importacao.empresaId))
+      .where(ctx.isAdmin ? undefined : inArray(importacao.empresaId, [...ctx.empresaIds]))
       .orderBy(desc(importacao.createdAt))
       .limit(100),
   );
@@ -99,13 +101,14 @@ export type DetalheImportacao = ImportacaoRow & {
 
 export async function obterImportacao(ctx: AppContext, id: string): Promise<DetalheImportacao | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (!ctx.isAdmin && ctx.empresaIds.length === 0) return null;
 
   return withScope(ctx, async (tx) => {
     const [imp] = await tx
       .select({ ...colunas, hash: importacao.arquivoHash, payload: importacao.payload, resumo: importacao.resumo })
       .from(importacao)
       .innerJoin(organization, eq(organization.id, importacao.empresaId))
-      .where(eq(importacao.id, id));
+      .where(and(eq(importacao.id, id), ctx.isAdmin ? undefined : inArray(importacao.empresaId, [...ctx.empresaIds])));
     if (!imp) return null;
 
     const erros = await tx

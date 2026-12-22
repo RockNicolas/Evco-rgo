@@ -51,11 +51,11 @@ export default async function OrcamentoPage({ searchParams }: PageProps<"/orcame
       </BarraDaTela>
 
       {!d ? (
-        <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota="/orcamento" />
+        <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota="/orcamento" perfil={ctx.perfil} />
       ) : (
         <Bloco
           titulo={comparar ? "Orçado, comprometido e pago" : "Comprometido e pago"}
-          nota="em reais, sem centavos"
+          nota="em reais"
           acoes={comparar && <Legenda itens={legendaDoOrcado(d.total)} />}
         >
           {d.etapas.length === 0 ? (

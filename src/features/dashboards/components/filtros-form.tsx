@@ -21,7 +21,7 @@ export function FiltrosForm({ filtros, opcoes, action = "/dashboard/periodo" }: 
   const padrao = !filtros.empresaId && !filtros.obraId && !filtros.grupo;
 
   return (
-    <form method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" aria-label="Filtros do painel">
+    <form method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-2xl border border-linha bg-card shadow-bloco p-3" aria-label="Filtros do painel">
       {varias && (
         <NativeSelect name="empresa" label="Empresa" defaultValue={filtros.empresaId} options={[todos("Todas as empresas"), ...opcoes.empresas.map((e) => ({ value: e.id, label: e.nome }))]} />
       )}

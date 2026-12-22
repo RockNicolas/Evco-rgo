@@ -1,5 +1,6 @@
 import type { AppContext } from "@/features/auth/context";
-import { type FiltrosAPagar, type FiltrosPagas, PRAZO_ROTULO } from "@/features/contas/filtros";
+import { nomeNaTela, resumirNomes } from "@/features/contas/colunas";
+import { type FiltrosAPagar, type FiltrosPagas, periodoDasPagas, rotuloDoPrazo } from "@/features/contas/filtros";
 import { type Conta, type OpcoesContas, carregarContasAPagar, carregarContasPagas, contasParaExportar } from "@/features/contas/queries";
 import { mesPorExtenso } from "@/features/dashboards/periodo";
 import { SEM_ETAPA } from "@/features/resultado/constantes";
@@ -26,7 +27,10 @@ export type RelatorioContas = {
 };
 
 /** Os filtros em texto, com nomes (nunca ids) e só o que o usuário pode ver. */
-export function descreverFiltrosContas(f: { empresa?: string; obra?: string; unidade?: string; etapa?: string; q?: string }, op: OpcoesContas): MetaRelatorio["filtros"] {
+export function descreverFiltrosContas(
+  f: { empresa?: string; obra?: string; unidade?: string; etapa?: string; q?: string; fornecedor?: string[]; referente?: string[] },
+  op: OpcoesContas,
+): MetaRelatorio["filtros"] {
   const obra = op.obras.find((o) => o.id === f.obra);
   const empresa = obra?.empresaNome ?? op.empresas.find((e) => e.id === f.empresa)?.nome;
   const itens = [
@@ -36,6 +40,8 @@ export function descreverFiltrosContas(f: { empresa?: string; obra?: string; uni
   if (f.unidade) itens.push({ rotulo: "Unidade", valor: op.unidades.find((u) => u.codigo === f.unidade)?.nome ?? f.unidade });
   if (f.etapa) itens.push({ rotulo: "Etapa", valor: f.etapa === SEM_ETAPA ? "Sem etapa" : (op.etapas.find((e) => e.id === f.etapa)?.nome ?? "(não disponível)") });
   if (f.q) itens.push({ rotulo: "Busca", valor: f.q });
+  if (f.fornecedor) itens.push({ rotulo: "Fornecedor", valor: resumirNomes(f.fornecedor.map(nomeNaTela), 4) });
+  if (f.referente) itens.push({ rotulo: "Referente a", valor: resumirNomes(f.referente, 4) });
   return itens;
 }
 
@@ -57,11 +63,11 @@ export async function montarRelatorioDeContas(ctx: AppContext, pedido: PedidoDeC
         ...comum,
         tela: "a_pagar",
         titulo: "Contas a pagar",
-        filtroDaLista: PRAZO_ROTULO[d.filtros.prazo],
+        filtroDaLista: rotuloDoPrazo(d.filtros.prazo),
         filtros: [
           ...descreverFiltrosContas(d.filtros, d.opcoes),
           ...(d.filtros.tipo ? [{ rotulo: "Tipo", valor: d.filtros.tipo === "nota" ? "Com nota" : "Previsão, sem nota" }] : []),
-          { rotulo: "Contas listadas", valor: PRAZO_ROTULO[d.filtros.prazo] },
+          { rotulo: "Contas listadas", valor: rotuloDoPrazo(d.filtros.prazo) },
         ],
         resumo: [
           { rotulo: "Vencidas", valor: d.totais.vencidas },
@@ -87,14 +93,15 @@ export async function montarRelatorioDeContas(ctx: AppContext, pedido: PedidoDeC
 
   const d = await carregarContasPagas(ctx, pedido.filtros, hoje);
   const mes = mesPorExtenso(d.filtros.mes);
+  const periodo = periodoDasPagas(d.filtros);
   return {
     ok: true,
     relatorio: {
       ...comum,
       tela: "pagas",
       titulo: "Contas pagas",
-      filtroDaLista: `Pagamentos de ${mes}`,
-      filtros: [...descreverFiltrosContas(d.filtros, d.opcoes), { rotulo: "Mês do pagamento", valor: mes }],
+      filtroDaLista: `Pagamentos ${periodo}`,
+      filtros: [...descreverFiltrosContas(d.filtros, d.opcoes), { rotulo: "Pagamentos", valor: periodo }],
       resumo: [{ rotulo: `Pago em ${mes}`, valor: d.totais.doMes }, { rotulo: "Pago até hoje", valor: d.totais.pago }, ...foraDoCusto(d.totais.foraDoCusto), { rotulo: "Orçado", valor: d.totais.orcado }],
       quadro: { titulo: "Pago por mês", coluna: "Mês", series: ["Pago"], linhas: d.meses.map((m) => ({ rotulo: mesPorExtenso(m.mes), valores: [m.valor] })) },
       foraDaSoma: d.foraDaSoma,

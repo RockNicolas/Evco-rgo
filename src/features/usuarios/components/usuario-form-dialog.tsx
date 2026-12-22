@@ -135,6 +135,7 @@ function VinculoItem({
               )}
             />
           )}
+          {erro?.obraIds?.message && <p className="text-xs text-destructive">{erro.obraIds.message}</p>}
         </div>
       )}
     </div>

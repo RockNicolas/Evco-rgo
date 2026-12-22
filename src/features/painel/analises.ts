@@ -1,7 +1,7 @@
 import { mesDe, mesPorExtenso } from "@/features/dashboards/periodo";
 import { type LinhaEtapa, acimaDoOrcado, comprometido, passouDoOrcado, saldo, somar } from "@/features/resultado/calculos";
 import { formatDateBR } from "@/lib/dates";
-import { formatBRLCurto } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { formatPct } from "@/lib/percent";
 import { type CaixaPrevisto, type SituacaoFisica, estaAtrasada } from "./calculos";
 
@@ -45,7 +45,7 @@ export function analisarObra(e: {
 
   const total = somar(e.etapas);
   if (passouDoOrcado(total)) {
-    alertas.push({ tom: "alerta", titulo: "Obra acima do orçado", detalhe: `O comprometido passou ${formatBRLCurto(-saldo(total))}, ${formatPct(Math.round((-saldo(total) / total.orcado) * 10_000), 1)} do orçado.`, destino: "orcamento" });
+    alertas.push({ tom: "alerta", titulo: "Obra acima do orçado", detalhe: `O comprometido passou ${formatBRL(-saldo(total))}, ${formatPct(Math.round((-saldo(total) / total.orcado) * 10_000), 1)} do orçado.`, destino: "orcamento" });
   }
 
   const acima = acimaDoOrcado(e.etapas);
@@ -56,7 +56,7 @@ export function analisarObra(e: {
     alertas.push({
       tom: "alerta",
       titulo: `${pior.nome} acima do orçado`,
-      detalhe: `Passou ${formatBRLCurto(pior.excesso)}, ${formatPct(Math.round((pior.excesso / pior.orcado) * 10_000), 1)} da etapa.${outras > 0 ? ` Mais ${outras} ${outras === 1 ? "etapa passou" : "etapas passaram"}.` : ""}`,
+      detalhe: `Passou ${formatBRL(pior.excesso)}, ${formatPct(Math.round((pior.excesso / pior.orcado) * 10_000), 1)} da etapa.${outras > 0 ? ` Mais ${outras} ${outras === 1 ? "etapa passou" : "etapas passaram"}.` : ""}`,
       destino: "orcamento",
     });
   } else if (comOrcado) {
@@ -73,29 +73,29 @@ export function analisarObra(e: {
 
   const { negativo = null, saldoHoje = 0 } = e.caixa ?? {};
   if (negativo && saldoHoje < 0) {
-    const piora = negativo.pior < saldoHoje ? ` Chega a ${formatBRLCurto(-negativo.pior)} em ${formatDateBR(negativo.em)}.` : "";
-    alertas.push({ tom: "alerta", titulo: "Pagou mais do que recebeu", detalhe: `Faltam ${formatBRLCurto(-saldoHoje)} hoje.${piora}`, destino: "caixa" });
+    const piora = negativo.pior < saldoHoje ? ` Chega a ${formatBRL(-negativo.pior)} em ${formatDateBR(negativo.em)}.` : "";
+    alertas.push({ tom: "alerta", titulo: "Pagou mais do que recebeu", detalhe: `Faltam ${formatBRL(-saldoHoje)} hoje.${piora}`, destino: "caixa" });
   } else if (negativo) {
-    alertas.push({ tom: "alerta", titulo: `Caixa negativo em ${nomeDoMes(negativo.desde)}`, detalhe: `Faltam ${formatBRLCurto(-negativo.pior)} até ${formatDateBR(negativo.em)}.`, destino: "caixa" });
+    alertas.push({ tom: "alerta", titulo: `Caixa negativo em ${nomeDoMes(negativo.desde)}`, detalhe: `Faltam ${formatBRL(-negativo.pior)} até ${formatDateBR(negativo.em)}.`, destino: "caixa" });
   } else if (e.caixa && (saldoHoje !== 0 || e.caixa.entra !== 0 || e.caixa.sai !== 0)) {
     bons.push({ tom: "bom", titulo: "Caixa positivo por 120 dias", detalhe: "O que entra cobre o que vence no período.", destino: "caixa" });
   }
 
-  if (e.vencidas > 0) alertas.push({ tom: "alerta", titulo: "Contas vencidas em aberto", detalhe: `${formatBRLCurto(e.vencidas)} já passaram do vencimento.`, destino: "a_pagar" });
+  if (e.vencidas > 0) alertas.push({ tom: "alerta", titulo: "Contas vencidas em aberto", detalhe: `${formatBRL(e.vencidas)} já passaram do vencimento.`, destino: "a_pagar" });
 
   const { emDuvida, atrasados, porEntregar } = e.compras;
   if (atrasados > 0) {
-    alertas.push({ tom: "alerta", titulo: "Entregas atrasadas", detalhe: `${atrasados === 1 ? "1 pedido passou" : `${atrasados} pedidos passaram`} da data, com ${formatBRLCurto(porEntregar)} por entregar.`, destino: "suprimentos" });
+    alertas.push({ tom: "alerta", titulo: "Entregas atrasadas", detalhe: `${atrasados === 1 ? "1 pedido passou" : `${atrasados} pedidos passaram`} da data, com ${formatBRL(porEntregar)} por entregar.`, destino: "suprimentos" });
   }
 
   const soltas = e.etapas.filter((x) => x.etapaId === null);
   const semEtapa = soltas.reduce((s, x) => s + Math.max(0, comprometido(x) - x.orcado), 0);
   if (semEtapa > 0 && comOrcado) {
     const detalhe = soltas.some((x) => x.orcado > 0) ? "além do que foi orçado sem etapa" : "não têm etapa do orçamento";
-    alertas.push({ tom: "alerta", titulo: "Custo fora das etapas", detalhe: `${formatBRLCurto(semEtapa)} ${detalhe}.`, destino: "orcamento" });
+    alertas.push({ tom: "alerta", titulo: "Custo fora das etapas", detalhe: `${formatBRL(semEtapa)} ${detalhe}.`, destino: "orcamento" });
   }
   if (emDuvida > 0) {
-    alertas.push({ tom: "alerta", titulo: "Compras a conferir", detalhe: `${formatBRLCurto(emDuvida)} parecem já estar no contas a pagar e não foram somados de novo.`, destino: "suprimentos" });
+    alertas.push({ tom: "alerta", titulo: "Compras a conferir", detalhe: `${formatBRL(emDuvida)} parecem já estar no contas a pagar e não foram somados de novo.`, destino: "suprimentos" });
   }
 
   return [...alertas, ...bons.slice(0, Math.max(0, MINIMO_NA_FAIXA - alertas.length))];

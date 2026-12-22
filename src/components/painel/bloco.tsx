@@ -1,13 +1,13 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** Bloco branco das telas: a pergunta ou o assunto, uma nota curta ao lado e o conteúdo. */
 export function Bloco({ titulo, nota, acoes, children, className }: { titulo?: string; nota?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-3 rounded-md border bg-card px-4 py-3.5 text-card-foreground", className)}>
+    <section className={cn("flex min-w-0 flex-col gap-3 rounded-2xl border border-linha bg-card px-4 py-3.5 text-card-foreground shadow-bloco", className)}>
       {titulo && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-          <h2 className="text-base leading-snug font-semibold">
+        <div className="-mx-4 -mt-3.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-t-2xl border-b border-linha bg-gradient-to-r from-accent/70 to-transparent px-4 py-3">
+          <h2 className="text-base leading-snug font-semibold before:mr-2 before:inline-block before:h-[0.9em] before:w-1 before:rounded-full before:bg-sidebar-primary before:align-[-0.05em]">
             {titulo}
             {nota && <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">{nota}</span>}
           </h2>
@@ -21,20 +21,44 @@ export function Bloco({ titulo, nota, acoes, children, className }: { titulo?: s
 
 export type Numero = { rotulo: string; valor: string; detalhe?: ReactNode; alerta?: boolean };
 
-/** Faixa de números do alto da tela, em um bloco só. */
+/**
+ * Os números do alto da tela, cada um no seu cartão. O último, que resume a tela, vem em azul e ouro.
+ * Valor em reais nunca quebra no meio: a letra é a maior que cabe no cartão para o valor mais comprido, igual em todos.
+ */
 export function Numeros({ itens, rotulo }: { itens: Numero[]; rotulo: string }) {
+  const letras = Math.max(...itens.map((n) => n.valor.length));
   return (
-    <dl aria-label={rotulo} className="grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-linha xl:grid-cols-4">
-      {itens.map((n) => (
-        <div key={n.rotulo} className="bg-card px-3 py-3 sm:px-4">
-          <dt className="text-sm text-muted-foreground md:text-base">{n.rotulo}</dt>
-          <dd>
-            <span className={cn("block font-heading text-xl leading-tight font-semibold whitespace-nowrap tabular-nums sm:text-2xl xl:text-3xl", n.alerta && "text-destructive")}>{n.valor}</span>
-            {n.detalhe && <span className="mt-0.5 block text-xs text-muted-foreground">{n.detalhe}</span>}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="@container">
+      <dl aria-label={rotulo} className="grid grid-cols-2 gap-3 @2xl:grid-cols-4" style={{ "--letras": letras } as CSSProperties}>
+        {itens.map((n, i) => {
+          const resumo = i === itens.length - 1 && !n.alerta;
+          return (
+            <div
+              key={n.rotulo}
+              className={cn(
+                "@container rounded-2xl border px-4 py-3.5 shadow-bloco transition hover:-translate-y-0.5",
+                resumo ? "border-sidebar bg-gradient-to-br from-sidebar to-sidebar-accent text-white" : "border-linha bg-card",
+                n.alerta && "border-destructive/30 bg-destructive/5",
+              )}
+            >
+              <dt className={cn("text-sm md:text-base", resumo ? "text-white/80" : "text-muted-foreground")}>{n.rotulo}</dt>
+              <dd>
+                <span
+                  className={cn(
+                    "block font-heading text-[clamp(0.875rem,calc(100cqi/(var(--letras)*0.5)),1.5rem)] leading-tight font-semibold tabular-nums",
+                    resumo && "text-sidebar-primary",
+                    n.alerta && "text-destructive",
+                  )}
+                >
+                  {n.valor}
+                </span>
+                {n.detalhe && <span className={cn("mt-0.5 block text-xs", resumo ? "text-white/70" : "text-muted-foreground")}>{n.detalhe}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
   );
 }
 

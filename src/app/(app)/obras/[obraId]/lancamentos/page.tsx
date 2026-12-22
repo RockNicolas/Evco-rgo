@@ -53,7 +53,7 @@ export default async function LancamentosPage({
 
   return (
     <div className="grid gap-4">
-      <form method="get" action={base} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+      <form method="get" action={base} className="flex flex-wrap items-end gap-3 rounded-2xl border border-linha bg-card shadow-bloco p-3">
         <NativeSelect
           name="tipo"
           label="Tipo"

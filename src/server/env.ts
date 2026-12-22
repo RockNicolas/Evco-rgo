@@ -5,6 +5,11 @@ const envSchema = z.object({
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\//, "deve começar com postgres:// ou postgresql://"),
+  /** Schema do Postgres onde o pg-boss guarda as filas. Os testes usam outro, para não mexer na fila do app. */
+  PGBOSS_SCHEMA: z
+    .string()
+    .regex(/^[a-z_][a-z0-9_]*$/, "use só letras minúsculas, números e _")
+    .default("pgboss"),
   BETTER_AUTH_SECRET: z
     .string()
     .min(32, "mínimo de 32 caracteres (gere com: node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\")"),

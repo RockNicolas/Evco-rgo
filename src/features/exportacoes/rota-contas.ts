@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { can } from "@/features/auth/policies";
 import { getContextOrNull } from "@/features/auth/session";
+import { COLUNAS_COM_NOMES } from "@/features/contas/colunas";
 import { filtrosAPagarSchema, resolverPagas } from "@/features/contas/filtros";
 import { LIMITES_CONTAS } from "@/features/contas/queries";
 import { hojeEmSaoPaulo } from "@/features/dashboards/periodo";
+import { paramsDaUrl, umValorPorParam } from "@/lib/url";
 import { respostaArquivo, respostaErro } from "./arquivos";
 import { type PedidoDeContas, montarRelatorioDeContas } from "./contas";
 import { gerarContasPdf } from "./contas-pdf";
@@ -22,7 +24,8 @@ export async function exportarContas(request: Request, tela: PedidoDeContas["tel
   if (!ctx) return respostaErro(401, "Faça login para exportar.");
   if (!can(ctx, "exportar", "relatorio")) return respostaErro(403, "Você não tem permissão para exportar.");
 
-  const params = Object.fromEntries(new URL(request.url).searchParams);
+  // Fornecedor e "Referente a" repetem o parâmetro: ficar só com o último perderia os outros nomes.
+  const params = umValorPorParam(paramsDaUrl(request.url), COLUNAS_COM_NOMES);
   const formato = formatoSchema.safeParse(params.formato);
   if (!formato.success) return respostaErro(400, "Informe o formato: xlsx ou pdf.");
 

@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { adicionarMeses, hojeEmSaoPaulo, mesDe, mesPorExtenso } from "../src/features/dashboards/periodo";
-import { baixar, entrar, escolher } from "./helpers";
+import { baixar, buscarObra, entrar, escolher } from "./helpers";
 import { E2E } from "./users";
 
 const { obra, leitor } = E2E.rgo;
@@ -16,6 +16,7 @@ test("RGO mensal: fechar guarda os números, o que chega depois entra no mês se
 
   await entrar(page, E2E.admin.email);
   await page.goto("/obras");
+  await buscarObra(page, obra.nome);
   const id = (await page.getByRole("link", { name: obra.nome }).first().getAttribute("href"))!.split("/").pop()!;
   const abrir = (m: string, p = page) => p.goto(`/rgo-mensal?obra=${id}&mes=${m}`);
 
@@ -23,12 +24,15 @@ test("RGO mensal: fechar guarda os números, o que chega depois entra no mês se
   await page.goto(`/rgo-mensal?obra=${id}`);
   await expect(page.getByRole("heading", { name: `RGO de ${mes}` })).toBeVisible();
   await expect(page.getByText("Mês aberto: os números mudam até alguém fechar.")).toBeVisible();
-  await expect(linha(page, "Orçado")).toHaveText(["-", "100.000", "-"]);
-  await expect(linha(page, "Comprometido")).toHaveText(["-", "65.000", "-"]);
+  await expect(linha(page, "Orçado")).toHaveText(["-", "100.000,00", "-"]);
+  await expect(linha(page, "Comprometido")).toHaveText(["-", "65.000,00", "-"]);
   await expect(linha(page, "Do orçado")).toHaveText(["-", "65,0%", "-"]);
-  await expect(linha(page, "Contas pagas")).toHaveText(["20.000", "50.000", "+30.000"]);
-  await expect(linha(page, "Recebido")).toHaveText(["50.000", "75.000", "+25.000"]);
-  await expect(linha(page, "Saldo em caixa")).toHaveText(["30.000", "25.000", "-5.000"]);
+  await expect(linha(page, "Pago do orçado")).toHaveText(["-", "50,0%", "-"]);
+  await expect(page.getByRole("heading", { name: "Orçado × comprometido" })).toBeVisible();
+  await expect(page.getByLabel("Retrato da obra neste mês")).toBeVisible();
+  await expect(linha(page, "Contas pagas")).toHaveText(["20.000,00", "50.000,00", "+30.000,00"]);
+  await expect(linha(page, "Recebido")).toHaveText(["50.000,00", "75.000,00", "+25.000,00"]);
+  await expect(linha(page, "Saldo em caixa")).toHaveText(["30.000,00", "25.000,00", "-5.000,00"]);
   await expect(page.getByText(/^R\$\s7\.000,00 com data depois de .* ficaram de fora: entram no mês seguinte\.$/)).toBeVisible();
 
   await page.getByRole("button", { name: `Fechar ${nome}` }).click();
@@ -53,21 +57,21 @@ test("RGO mensal: fechar guarda os números, o que chega depois entra no mês se
   await expect(page.getByText("Lançamento criado.")).toBeVisible();
 
   await abrir(passado);
-  await expect(linha(page, "Comprometido")).toHaveText(["-", "65.000", "-"]);
-  await expect(linha(page, "Contas pagas")).toHaveText(["20.000", "50.000", "+30.000"]);
+  await expect(linha(page, "Comprometido")).toHaveText(["-", "65.000,00", "-"]);
+  await expect(linha(page, "Contas pagas")).toHaveText(["20.000,00", "50.000,00", "+30.000,00"]);
   await baixar(page, "Excel");
   await baixar(page, "PDF");
   await abrir(atual);
   await expect(page.getByText(/Mês em andamento: posição de /)).toBeVisible();
-  await expect(linha(page, "Comprometido")).toHaveText(["65.000", "76.000", "+11.000"]); // a nota de 7.000 e o atrasado de 4.000
-  await expect(linha(page, "Contas pagas")).toHaveText(["50.000", "54.000", "+4.000"]);
+  await expect(linha(page, "Comprometido")).toHaveText(["65.000,00", "76.000,00", "+11.000,00"]); // a nota de 7.000 e o atrasado de 4.000
+  await expect(linha(page, "Contas pagas")).toHaveText(["50.000,00", "54.000,00", "+4.000,00"]);
 
   // Quem é da empresa consulta e baixa o mês fechado, e só.
   const contexto = await browser.newContext();
   const outra = await contexto.newPage();
   await entrar(outra, leitor.email);
   await abrir(passado, outra);
-  await expect(linha(outra, "Comprometido")).toHaveText(["-", "65.000", "-"]);
+  await expect(linha(outra, "Comprometido")).toHaveText(["-", "65.000,00", "-"]);
   await expect(outra.getByText("Chuva parou a concretagem.", { exact: true })).toBeVisible();
   await expect(outra.getByRole("button", { name: /^(Fechar|Reabrir|Editar|Escrever) / })).toHaveCount(0);
   await baixar(outra, "PDF");
@@ -85,5 +89,5 @@ test("RGO mensal: fechar guarda os números, o que chega depois entra no mês se
   await page.getByRole("alertdialog", { name: `Reabrir ${mes}?` }).getByRole("button", { name: "Reabrir mês" }).click();
   await expect(page.getByText(`RGO de ${mes} reaberto.`)).toBeVisible();
   await expect(page.getByText("Mês aberto: os números mudam até alguém fechar.")).toBeVisible();
-  await expect(linha(page, "Comprometido")).toHaveText(["-", "69.000", "-"]);
+  await expect(linha(page, "Comprometido")).toHaveText(["-", "69.000,00", "-"]);
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
+import { useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { LANCAMENTO_CLASSE_LABEL, LANCAMENTO_SITUACAO_LABEL, LANCAMENTO_TIPO_LAB
 import { formatBRL } from "@/lib/money";
 import { excluirLancamentoAction } from "../actions";
 import type { LancamentoRow } from "../service";
+import { LancamentoDetalheDialog } from "./lancamento-detalhe-dialog";
 import { LancamentoFormDialog } from "./lancamento-form-dialog";
 
 type Opcao = { id: string; label: string };
@@ -28,8 +30,10 @@ export function LancamentosTable({
   categorias: Opcao[];
   isAdmin: boolean;
 }) {
+  const [aberto, setAberto] = useState<LancamentoRow | null>(null);
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-2xl border border-linha bg-card shadow-bloco">
+      <LancamentoDetalheDialog lancamento={aberto} open={aberto !== null} onOpenChange={(open) => !open && setAberto(null)} />
       <Table>
         <TableHeader>
           <TableRow>
@@ -53,7 +57,19 @@ export function LancamentosTable({
             </TableRow>
           ) : (
             rows.map((l) => (
-              <TableRow key={l.id}>
+              <TableRow
+                key={l.id}
+                className="cursor-pointer"
+                tabIndex={0}
+                aria-label={`Abrir lançamento de ${formatBRL(l.valorCentavos)}`}
+                onClick={() => setAberto(l)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setAberto(l);
+                  }
+                }}
+              >
                 <TableCell className="whitespace-nowrap">{data(l.dataCompetencia)}</TableCell>
                 <TableCell>
                   <Badge variant={l.tipo === "receita" ? "default" : "secondary"}>{LANCAMENTO_TIPO_LABEL[l.tipo]}</Badge>
@@ -79,7 +95,7 @@ export function LancamentosTable({
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{formatBRL(l.valorCentavos)}</TableCell>
                 <TableCell>{ORIGEM_LABEL[l.origem]}</TableCell>
                 {isAdmin && (
-                  <TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                     {l.origem === "manual" && (
                       <div className="flex justify-end gap-1">
                         <LancamentoFormDialog obraId={obraId} lancamento={l} etapas={etapas} categorias={categorias} />

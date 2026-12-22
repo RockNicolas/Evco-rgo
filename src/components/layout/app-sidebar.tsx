@@ -16,6 +16,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { LetrasEvco, SimboloEvco } from "@/components/logo-evco";
 import type { Perfil } from "@/features/auth/context";
 import { type NavGroup, type NavItem, navFor } from "./nav";
 
@@ -49,7 +50,7 @@ function Item({ item, obra }: { item: NavItem; obra: string | null }) {
 
 function Grupos({ grupos, obra }: { grupos: NavGroup[]; obra: string | null }) {
   return grupos.map((grupo) => (
-    <SidebarGroup key={grupo.id} className="px-3 py-1.5">
+    <SidebarGroup key={grupo.id} className="px-3 py-1.5 group-data-[collapsible=icon]:px-2">
       <SidebarGroupLabel className="h-7 px-3 text-xs font-medium tracking-wide text-sidebar-foreground/60">{grupo.label}</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu className="gap-1">
@@ -72,11 +73,14 @@ export function AppSidebar({ perfil, nome }: { perfil: Perfil; nome: string }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="gap-1 px-5 pt-5 pb-3 group-data-[collapsible=icon]:px-2">
-        <Link href="/dashboard" aria-label="EVCO, ir para o Painel geral" className="w-fit rounded-sm font-heading text-2xl leading-none font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:mx-auto">
-          E<span className="group-data-[collapsible=icon]:hidden">VCO</span>
+      <SidebarHeader className="px-6 pt-5 pb-3 group-data-[collapsible=icon]:px-2">
+        <Link href="/dashboard" aria-label="EVCO, ir para o Painel geral" className="flex w-fit items-center gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:mx-auto">
+          <SimboloEvco className="h-11 w-auto group-data-[collapsible=icon]:h-8" />
+          <span className="grid gap-1 group-data-[collapsible=icon]:hidden">
+            <LetrasEvco className="h-[1.55rem] w-auto justify-self-start" />
+            <span className="text-xs leading-tight whitespace-nowrap text-sidebar-foreground/70">Resultado por obra</span>
+          </span>
         </Link>
-        <p className="text-xs text-sidebar-foreground/65 group-data-[collapsible=icon]:hidden">Resultado por obra</p>
       </SidebarHeader>
       <SidebarContent className="gap-1">
         <Suspense fallback={<Grupos grupos={grupos} obra={null} />}>

@@ -1,5 +1,5 @@
 import { COMPRA_SITUACAO_LABEL } from "@/lib/domain";
-import { formatReais } from "@/lib/money";
+import { formatDecimalBR } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { DadosDeSuprimentos } from "../queries";
 
@@ -28,7 +28,7 @@ export function TabelaDeSolicitacoes({ s }: { s: DadosDeSuprimentos["solicitacoe
                 {i.quantidade !== null && <span className="block text-xs text-muted-foreground">{[quantidade.format(i.quantidade), i.unidadeMedida].filter(Boolean).join(" ")}</span>}
               </td>
               <td className="px-2 py-1.5 whitespace-nowrap">{COMPRA_SITUACAO_LABEL[i.situacao].replace(/o$/, "a")}</td>
-              <td className="py-1.5 pl-2 text-right whitespace-nowrap tabular-nums">{i.estimado === null ? <span className="text-xs text-muted-foreground">sem estimativa</span> : formatReais(i.estimado)}</td>
+              <td className="py-1.5 pl-2 text-right whitespace-nowrap tabular-nums">{i.estimado === null ? <span className="text-xs text-muted-foreground">sem estimativa</span> : formatDecimalBR(i.estimado)}</td>
             </tr>
           ))}
         </tbody>
@@ -37,7 +37,7 @@ export function TabelaDeSolicitacoes({ s }: { s: DadosDeSuprimentos["solicitacoe
             <th scope="row" colSpan={3} className="py-2 text-left font-semibold">
               Total{s.total > s.linhas.length && ` (${s.total})`}
             </th>
-            <td className="py-2 pl-2 text-right whitespace-nowrap tabular-nums">{formatReais(s.estimado)}</td>
+            <td className="py-2 pl-2 text-right whitespace-nowrap tabular-nums">{formatDecimalBR(s.estimado)}</td>
           </tr>
         </tfoot>
       </table>

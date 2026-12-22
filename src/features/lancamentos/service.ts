@@ -1,11 +1,11 @@
-import { and, count, desc, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { registrarAuditoria } from "@/features/auditoria/registrar";
 import type { AppContext } from "@/features/auth/context";
 import { visivelPorObra } from "@/features/auth/scope-filters";
 import { recalcularCompromissos } from "@/features/suprimentos/recalcular";
 import { ActionError } from "@/lib/action-result";
 import type { LancamentoClasse, LancamentoSituacao, LancamentoTipo, Origem } from "@/lib/domain";
-import { categoria, etapa, lancamento, obra } from "@/server/db/schema";
+import { categoria, etapa, lancamento, lancamentoApropriacao, obra } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
 import type { FiltrosLancamento, LancamentoInput } from "./schema";
 
@@ -29,6 +29,21 @@ export type LancamentoRow = {
   documento: string | null;
   descricao: string | null;
   origem: Origem;
+  titulo: string | null;
+  parcela: string | null;
+  tipoBaixa: string | null;
+  movimentaCaixa: boolean;
+  moduloOrigem: string | null;
+  apropriacoes: ApropriacaoDoLancamento[];
+};
+
+export type ApropriacaoDoLancamento = {
+  unidadeCodigo: string;
+  unidadeNome: string | null;
+  itemCodigo: string;
+  itemNome: string | null;
+  percentualBps: number | null;
+  valorCentavos: number;
 };
 
 export type PaginaLancamentos = {
@@ -82,10 +97,47 @@ const colunasDeLinha = {
   documento: lancamento.documento,
   descricao: lancamento.descricao,
   origem: lancamento.origem,
+  titulo: lancamento.titulo,
+  parcela: lancamento.parcela,
+  tipoBaixa: lancamento.tipoBaixa,
+  movimentaCaixa: lancamento.movimentaCaixa,
+  moduloOrigem: lancamento.moduloOrigem,
 };
 
-type LinhaBruta = { etapaCodigo: string | null; etapaNome: string | null } & Omit<LancamentoRow, "etapaLabel">;
-const paraRow = ({ etapaCodigo, etapaNome, ...r }: LinhaBruta): LancamentoRow => ({ ...r, etapaLabel: etapaCodigo ? `${etapaCodigo} — ${etapaNome}` : null });
+type LinhaBruta = { etapaCodigo: string | null; etapaNome: string | null } & Omit<LancamentoRow, "etapaLabel" | "apropriacoes">;
+const paraRow = ({ etapaCodigo, etapaNome, ...r }: LinhaBruta): LancamentoRow => ({
+  ...r,
+  etapaLabel: etapaCodigo ? `${etapaCodigo} — ${etapaNome}` : null,
+  apropriacoes: [],
+});
+
+async function comApropriacoes(tx: Parameters<Parameters<typeof withScope>[1]>[0], rows: LancamentoRow[]): Promise<LancamentoRow[]> {
+  if (rows.length === 0) return rows;
+  const fatias = await tx
+    .select({
+      lancamentoId: lancamentoApropriacao.lancamentoId,
+      unidadeCodigo: lancamentoApropriacao.unidadeCodigo,
+      unidadeNome: lancamentoApropriacao.unidadeNome,
+      itemCodigo: lancamentoApropriacao.itemCodigo,
+      itemNome: lancamentoApropriacao.itemNome,
+      percentualBps: lancamentoApropriacao.percentualBps,
+      valorCentavos: lancamentoApropriacao.valorCentavos,
+    })
+    .from(lancamentoApropriacao)
+    .where(inArray(lancamentoApropriacao.lancamentoId, rows.map((r) => r.id)));
+  const porId = Map.groupBy(fatias, (f) => f.lancamentoId);
+  return rows.map((r) => ({
+    ...r,
+    apropriacoes: (porId.get(r.id) ?? []).map((f) => ({
+      unidadeCodigo: f.unidadeCodigo,
+      unidadeNome: f.unidadeNome,
+      itemCodigo: f.itemCodigo,
+      itemNome: f.itemNome,
+      percentualBps: f.percentualBps,
+      valorCentavos: f.valorCentavos,
+    })),
+  }));
+}
 
 export async function listarLancamentos(
   ctx: AppContext,
@@ -119,7 +171,7 @@ export async function listarLancamentos(
       .offset((pagina - 1) * TAMANHO_PAGINA);
 
     return {
-      rows: rows.map(paraRow),
+      rows: await comApropriacoes(tx, rows.map(paraRow)),
       total,
       pagina,
       totalPaginas,

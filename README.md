@@ -101,6 +101,7 @@ ficam na URL, então o link é compartilhável.
   disso entra no comprometido.
 - **Contas a pagar**: o que vence e quando, separando o que já tem nota do que ainda é previsão.
 - **Contas pagas**: o que saiu do caixa em cada mês e, à parte, as baixas que não foram pagamento.
+  Nas duas, o alto das colunas ordena e filtra a lista por data, fornecedor, item e valor. Clicar no fornecedor ou no item de uma linha deixa só ele.
 - **Análise por período** (botão no Painel geral): receita, custo e margem mês a mês, por competência, por grupo, categoria e etapa.
 
 Como os números são calculados:
@@ -137,14 +138,16 @@ e com que filtros).
 
 ## Integração com o Sienge
 
-Administrador: menu **Integrações**. Cada integração liga **uma empresa** a **um ERP** (hoje só o Sienge sincroniza; UAU e Lumia
-ficam cadastráveis, aguardando a documentação da API).
+Menu **Integrações**. Cada integração liga **uma empresa** a **um ERP** (hoje só o Sienge sincroniza; UAU e Lumia ficam cadastráveis,
+aguardando a documentação da API). A empresa e o cliente contratado abrem a mesma tela só para consulta: situação, consultas do dia e a leitura
+de cada obra que enxergam. Os passos abaixo são do Administrador.
 
 1. **Nova integração**: empresa, subdomínio do Sienge (`minhaempresa` de `minhaempresa.sienge.com.br`), usuário e senha da API
    (criptografados com `ENCRYPTION_KEY`; a senha nunca é exibida de volta) e o **código do indexador de correção** do Sienge.
 2. **Testar conexão**: valida as credenciais e ativa a integração. Mudar endereço ou credenciais volta ao estado "Pausada".
-3. **Vincular obras**: "Buscar obras no ERP" lista os empreendimentos; escolha a obra do EVCO de cada um (ou crie as que faltam).
-   Só obras vinculadas são sincronizadas. Vários cadastros do Sienge (a obra e os centros de custo dela) podem formar **uma** obra do EVCO.
+3. **Escolher obras**: a janela busca os empreendimentos no Sienge; marque os que a empresa contratou e o EVCO cria as obras que faltam.
+   Só obras vinculadas são sincronizadas. Em "Vincular cadastros do ERP a obras já existentes", vários cadastros do Sienge (a obra e os
+   centros de custo dela) podem formar **uma** obra do EVCO.
 4. **Sincronizar agora** (incremental: reprocessa os últimos meses configurados) ou **Carga histórica** (todo o período).
    A sincronização automática (a cada 6 h, diária, dias úteis) e o webhook são opcionais.
 
@@ -165,7 +168,8 @@ O que entra:
 **Cota de consultas:** além do limite por minuto (200 REST, 20 BULK), o pacote do Sienge tem um limite **por dia**. Informe o seu em
 "Limite de consultas BULK por dia" e, se ele for pequeno, aumente "Meses por consulta". Pedidos e contratos usam a outra cota, "Limite de
 consultas REST por dia": a primeira leitura gasta uma consulta por pedido e mais duas por item dele; as seguintes, só o que mudou. Ao atingir
-um limite a sincronização para sem erro e a próxima continua de onde parou. O diário de cada execução mostra quantas consultas ela gastou.
+um limite a sincronização para sem erro e a próxima continua de onde parou. A tela da integração mostra em barras quanto de cada limite já foi
+usado no dia, e cada sincronização mostra quantas consultas gastou.
 
 **Antes de confiar nos números, valide com a sua conta Sienge** (o mapeamento segue a documentação oficial, mas ainda não foi
 conferido com dados reais): se as parcelas já quitadas chegam na consulta por competência; a escala dos percentuais (0–100 ou 0–1) e se o
@@ -179,7 +183,7 @@ solicitações; se o valor do contrato no Sienge já inclui os aditivos (o diár
 adiantamento aparece como baixa "Adiantamento" ou num plano financeiro com esse nome. No faturamento direto, o material já entregue só sai do
 saldo do contrato quando é descontado na medição: até lá, pode somar nos dois.
 
-**Webhook (opcional):** a tela da integração mostra a URL e gera um segredo (exibido uma única vez; guardamos só o hash). O ERP deve
+**Webhook (opcional):** o botão **Webhook** da integração mostra a URL e gera um segredo (exibido uma única vez; guardamos só o hash). O ERP deve
 chamar `POST /api/webhooks/sienge/<id>` com `Authorization: Bearer <segredo>`. O corpo é ignorado: o aviso só dispara uma sincronização
 incremental (no máximo uma por minuto por integração), que só relê pedidos e contratos no mesmo dia se chegou nota de compra ou de medição. A
 URL precisa ser pública: em desenvolvimento use um túnel.

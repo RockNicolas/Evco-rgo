@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LogoEvco } from "@/components/logo-evco";
 import { authClient } from "@/lib/auth-client";
 import { safeNextPath } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -70,8 +71,11 @@ export function LoginForm({ next, criado }: { next?: string; criado?: boolean })
   const ocupado = isSubmitting || navegando;
   return (
     <div className="relative rounded-sm border-2 border-foreground bg-card px-6 py-6 text-card-foreground shadow-[0_0_0_6px_var(--ceu)] sm:px-8 sm:py-8">
-      <h1 className="text-5xl leading-none font-bold">
-        <span className="sr-only">Entrar no </span>EVCO
+      <h1 className="flex items-center gap-3">
+        <LogoEvco tamanho={56} className="size-14 rounded-xl" />
+        <span className="font-heading text-4xl leading-none font-bold tracking-wide">
+          <span className="sr-only">Entrar no </span>EVCO
+        </span>
       </h1>
       <p className="mt-2 text-base text-muted-foreground">
         {criado ? "Login principal criado. Entre com o e-mail e a senha que você acabou de cadastrar." : "Entre com seu e-mail e senha."}

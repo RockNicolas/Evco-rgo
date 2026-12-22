@@ -263,10 +263,10 @@ export default async function globalSetup() {
     credenciaisEnc: credenciais.valor,
     chaveVersao: credenciais.versao,
     status: "pausada",
-    config: { indexadorCorrecaoId: 1 },
+    config: { indexadorCorrecaoId: 1, limiteRestDia: 1000, limiteBulkDia: 100 },
   });
-  // Uma execução antiga já concluída, para a tela de histórico ter o que mostrar sem precisar de worker.
-  const antes = new Date(Date.now() - 60 * 60 * 1000);
+  // Uma execução de hoje já concluída, para o histórico e as barras de consulta terem o que mostrar sem precisar de worker.
+  const antes = new Date(Date.now() - 80_000);
   await db.insert(sincronizacao).values({
     empresaId: E2E.empresa.id,
     integracaoId: E2E.integracao.id,
@@ -279,6 +279,8 @@ export default async function globalSetup() {
     gravados: 9,
     ignorados: 2,
     erros: 1,
+    chamadasRest: 118,
+    chamadasBulk: 12,
     log: [
       { em: antes.toISOString(), nivel: "info", msg: "Início da sincronização incremental" },
       { em: antes.toISOString(), nivel: "aviso", msg: "Parcela 77 sem rateio por obra: ignorada (e2e)" },
@@ -290,7 +292,7 @@ export default async function globalSetup() {
   // Aquece as rotas (compilação do dev server) para os testes não pagarem esse custo em paralelo.
   // O cookie é falso: só faz a requisição passar do proxy e chegar à página, que recusa a sessão.
   await fetch(`${ENDERECO}/login`).catch(() => undefined);
-  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/rgo-mensal", "/orcamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/admin/integracoes", "/api/auth/get-session", "/api/health"];
+  const telas = ["/dashboard", "/dashboard/periodo", "/painel-da-obra", "/rgo-mensal", "/orcamento", "/planejamento", "/suprimentos", "/contas-a-pagar", "/contas-pagas", "/obras", "/admin/empresas", "/integracoes", "/api/auth/get-session", "/api/health"];
   for (const rota of telas) {
     await fetch(ENDERECO + rota, { redirect: "manual", headers: { cookie: "better-auth.session_token=aquecimento" } }).catch(() => undefined);
   }

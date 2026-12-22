@@ -4,7 +4,7 @@ import { ActionError } from "@/lib/action-result";
 import { getDb, getPool } from "@/server/db/client";
 import { friendlyDbError } from "@/server/db/errors";
 import { fecharBoss } from "@/server/queue/boss";
-import { auditoria, integracao, integracaoObra, lancamento, obra, sincronizacao } from "@/server/db/schema";
+import { auditoria, compromisso, integracao, integracaoObra, lancamento, obra, orcamentoItem, sincronizacao } from "@/server/db/schema";
 import { CREDENCIAIS_FAKE, type FakeSienge, empreendimento, iniciarFakeSienge } from "@/test/fake-sienge";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { descriptografar } from "./crypto";
@@ -180,12 +180,17 @@ describe("cadastro", () => {
     expect((erro as Error).message).toMatch(/lançamento\(s\)/);
   });
 
-  it("empresa e cliente nunca veem integrações (RLS), e não conseguem criar", async () => {
+  it("empresa e cliente veem a integração da própria empresa, sem credencial nem webhook; outra empresa não vê; ninguém além do admin cria", async () => {
     const id = await criar();
-    for (const quem of ["empresaA", "clienteA", "empresaB"] as const) {
-      expect((await listarIntegracoes(fx.ctx[quem])).filter((i) => i.id === id), quem).toEqual([]);
-      expect(await obterIntegracao(fx.ctx[quem], id), quem).toBeNull();
+    for (const quem of ["empresaA", "clienteA"] as const) {
+      expect((await listarIntegracoes(fx.ctx[quem])).some((i) => i.id === id), quem).toBe(true);
+      const d = await obterIntegracao(fx.ctx[quem], id);
+      expect(d, quem).toMatchObject({ id, usuarioAtual: "", urlWebhook: "" });
+      expect(JSON.stringify(d), quem).not.toContain(CREDENCIAIS_FAKE.senha);
+      expect(d!.cotaHoje.bulk.limite).toBeNull();
     }
+    expect((await listarIntegracoes(fx.ctx.empresaB)).filter((i) => i.id === id)).toEqual([]);
+    expect(await obterIntegracao(fx.ctx.empresaB, id)).toBeNull();
     const erro = await criarIntegracao(fx.ctx.empresaA, entrada()).catch((e) => e);
     expect(friendlyDbError(erro)).toBe("Sem permissão para esta operação.");
   });
@@ -247,15 +252,15 @@ describe("vínculo de obras", () => {
       { idOrigem: "101", obraId: fx.obraId["A-1"] },
       { idOrigem: "102", obraId: fx.obraId["A-2"] },
     ]);
-    expect((await obterIntegracao(admin(), id))!.vinculos.map((v) => [v.idOrigem, v.obraCodigo])).toEqual([["101", "A-1"], ["102", "A-2"]]);
+    expect((await obterIntegracao(admin(), id))!.obras.map((o) => [o.codigo, o.origens])).toEqual([["A-1", ["101"]], ["A-2", ["102"]]]);
 
     await salvarVinculos(admin(), id, [{ idOrigem: "101", obraId: fx.obraId["A-1"] }]); // substitui
-    expect((await obterIntegracao(admin(), id))!.vinculos).toHaveLength(1);
+    expect((await obterIntegracao(admin(), id))!.obras).toHaveLength(1);
 
     const alheia = await salvarVinculos(admin(), id, [{ idOrigem: "999", obraId: fx.obraId["B-1"] }]).catch((e) => e);
     expect(alheia).toBeInstanceOf(ActionError);
     expect((alheia as Error).message).toMatch(/não pertence à empresa/);
-    expect((await obterIntegracao(admin(), id))!.vinculos).toHaveLength(1); // nada mudou
+    expect((await obterIntegracao(admin(), id))!.obras).toHaveLength(1); // nada mudou
   });
 
   it("vários cadastros do ERP podem formar a mesma obra (obra + centros de custo)", async () => {
@@ -266,7 +271,9 @@ describe("vínculo de obras", () => {
     const id = await criar();
     expect(vinculosSchema.safeParse({ integracaoId: id, vinculos }).success).toBe(true);
     await salvarVinculos(admin(), id, vinculos);
-    expect((await obterIntegracao(admin(), id))!.vinculos.map((v) => [v.idOrigem, v.obraCodigo])).toEqual([["101", "A-1"], ["103", "A-1"]]);
+    const d = (await obterIntegracao(admin(), id))!;
+    expect(d.obras.map((o) => [o.codigo, o.origens])).toEqual([["A-1", ["101", "103"]]]);
+    expect(d.totalObras).toBe(1); // dois cadastros do ERP, uma obra só
     // O contrário não: o mesmo cadastro do ERP em duas obras somaria o valor duas vezes.
     expect(vinculosSchema.safeParse({ integracaoId: id, vinculos: [vinculos[0], { idOrigem: "101", obraId: fx.obraId["A-2"] }] }).success).toBe(false);
   });
@@ -294,13 +301,91 @@ describe("vínculo de obras", () => {
     ]);
     expect(r.criadas).toBe(2);
     const d = (await obterIntegracao(admin(), id))!;
-    expect(d.vinculos.map((v) => [v.idOrigem, v.obraCodigo, v.obraNome]).sort()).toEqual([
+    expect(d.obras.map((o) => [...o.origens, o.codigo, o.nome])).toEqual([
       ["555", "555-2", "Obra do ERP 555"],
       ["556", "556", "Obra do ERP 556"],
     ]);
 
     // De novo: já vinculadas, não duplica.
     expect((await criarObrasDoErp(admin(), id, [{ idOrigem: "555", nome: "x" }])).criadas).toBe(0);
+  });
+});
+
+describe("ficha da integração", () => {
+  const CEDO = new Date("2026-03-01T09:00:00Z");
+  const TARDE = new Date("2026-03-01T15:00:00Z");
+
+  it("conta o que veio desta integração e só dá a obra por lida quando todos os cadastros dela foram lidos", async () => {
+    const id = await criar();
+    const outra = await criar();
+    const db = getDb();
+    const a1 = { empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"] };
+    await db.insert(integracaoObra).values([
+      { ...a1, integracaoId: id, idOrigem: "101", planejamentoLidoEm: CEDO, suprimentosLidoEm: TARDE },
+      { ...a1, integracaoId: id, idOrigem: "103", planejamentoLidoEm: null, suprimentosLidoEm: CEDO },
+      { ...a1, obraId: fx.obraId["A-2"], integracaoId: id, idOrigem: "102", planejamentoLidoEm: TARDE },
+    ]);
+    const custo = { categoriaId: fx.categoriaId.A, tipo: "custo" as const, valorCentavos: 100, dataCompetencia: "2026-01-01", origem: "erp" as const };
+    await db.insert(lancamento).values([
+      { ...a1, ...custo, integracaoId: id, idOrigem: "ficha:1" },
+      { ...a1, ...custo, integracaoId: id, idOrigem: "ficha:2" },
+      { ...a1, ...custo, integracaoId: outra, idOrigem: "ficha:3" }, // veio de outra integração
+    ]);
+    await db.insert(compromisso).values({ ...a1, integracaoId: id, obraOrigem: "101", tipo: "pedido", idOrigem: "ficha", numero: "PC 1", situacao: "autorizado", valorCentavos: 100, saldoCentavos: 100 });
+    const item = { ...a1, origem: "erp" as const, valorOrcadoCentavos: 100 };
+    const itens = await db
+      .insert(orcamentoItem)
+      .values([{ ...item, codigo: "01", agrupador: true }, { ...item, codigo: "01.001" }, { ...item, codigo: "01.002", vigente: false }, { ...item, codigo: "01.003", origem: "manual" }])
+      .returning({ id: orcamentoItem.id });
+
+    try {
+      const { obras } = (await obterIntegracao(fx.ctx.empresaA, id))!;
+      expect(obras).toMatchObject([
+        { codigo: "A-1", origens: ["101", "103"], planejamentoEm: null, suprimentosEm: CEDO.toISOString(), lancamentos: 2, compras: 1, itens: 1 },
+        { codigo: "A-2", origens: ["102"], planejamentoEm: TARDE.toISOString(), suprimentosEm: null, lancamentos: 0, compras: 0, itens: 0 },
+      ]);
+    } finally {
+      await db.delete(orcamentoItem).where(inArray(orcamentoItem.id, itens.map((i) => i.id)));
+    }
+  });
+
+  it("o cliente contratado vê só as obras dele, e nenhum registro que cite as outras", async () => {
+    const id = await criar();
+    await salvarVinculos(admin(), id, [
+      { idOrigem: "101", obraId: fx.obraId["A-1"] },
+      { idOrigem: "102", obraId: fx.obraId["A-2"] },
+    ]);
+    await getDb().insert(sincronizacao).values({ empresaId: fx.ids.empresaA, integracaoId: id, gatilho: "manual", status: "concluida", log: [{ nivel: "aviso", msg: "Contrato da Obra A2 sem item" }] });
+
+    const cliente = (await obterIntegracao(fx.ctx.clienteA, id))!;
+    expect(cliente.obras.map((o) => o.codigo)).toEqual(["A-1"]);
+    expect(cliente.totalObras).toBe(1);
+    expect(cliente.execucoes).toEqual([]);
+    expect(JSON.stringify(cliente)).not.toMatch(/Obra A2|A-2/);
+    expect((await listarIntegracoes(fx.ctx.clienteA)).find((i) => i.id === id)!.totalObras).toBe(1);
+
+    for (const quem of ["admin", "empresaA"] as const) {
+      const d = (await obterIntegracao(fx.ctx[quem], id))!;
+      expect([d.totalObras, d.obras.length, d.execucoes.length], quem).toEqual([2, 2, 1]);
+    }
+  });
+
+  it("a cota de hoje soma todas as integrações do mesmo endereço, de qualquer empresa, e é a mesma para todos os perfis", async () => {
+    const [daA, daB] = await getDb()
+      .insert(integracao)
+      .values([fx.ids.empresaA, fx.ids.empresaB].map((empresaId, i) => ({ empresaId, erp: "sienge" as const, nome: `Cota ${i}`, endereco: i === 0 ? `cota-${fx.tag}` : `COTA-${fx.tag}`, config: { limiteBulkDia: 20, limiteRestDia: 1000 } })))
+      .returning({ id: integracao.id });
+    const ontem = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await getDb()
+      .insert(sincronizacao)
+      .values([
+        { empresaId: fx.ids.empresaA, integracaoId: daA!.id, gatilho: "manual", iniciadaEm: new Date(), chamadasRest: 90, chamadasBulk: 7 },
+        { empresaId: fx.ids.empresaB, integracaoId: daB!.id, gatilho: "agendada", iniciadaEm: new Date(), chamadasRest: 28, chamadasBulk: 5 },
+        { empresaId: fx.ids.empresaA, integracaoId: daA!.id, gatilho: "agendada", iniciadaEm: ontem, chamadasRest: 500, chamadasBulk: 20 },
+      ]);
+    for (const quem of ["admin", "empresaA", "clienteA"] as const) {
+      expect((await obterIntegracao(fx.ctx[quem], daA!.id))!.cotaHoje, quem).toEqual({ rest: { limite: 1000, usadasHoje: 118 }, bulk: { limite: 20, usadasHoje: 12 } });
+    }
   });
 });
 

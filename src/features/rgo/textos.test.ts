@@ -11,31 +11,29 @@ it("nomeDoMes tem inicial maiúscula", () => {
 });
 
 describe("unidadeDoRgo", () => {
-  it("usa milhares só quando algum valor do mês ou do anterior chega a 1 milhão", () => {
-    expect(unidadeDoRgo([linha({ atual: 999_999_99 })]).rotulo).toBe("R$");
-    expect(unidadeDoRgo([linha({ atual: 10_00, anterior: -1_000_000_00 })]).rotulo).toBe("R$ mil");
-    expect(unidadeDoRgo([linha({ tipo: "pct", atual: 100_000_000 })]).rotulo).toBe("R$");
+  it("mostra sempre reais com centavos", () => {
+    expect(unidadeDoRgo().rotulo).toBe("R$");
   });
 
-  it("escreve na unidade, e o que não existe vira traço", () => {
-    const mil = unidadeDoRgo([linha({ atual: 5_470_656_81 })]);
-    expect(textoDoValor(linha({}), 5_470_656_81, mil)).toBe("5.471");
-    expect(textoDoValor(linha({ tipo: "pct" }), 6307, mil)).toBe("63,1%");
-    expect(textoDoValor(linha({}), null, mil)).toBe("-");
+  it("escreve o valor cheio, e o que não existe vira traço", () => {
+    const reais = unidadeDoRgo();
+    expect(textoDoValor(linha({}), 5_470_656_81, reais)).toBe("5.470.656,81");
+    expect(textoDoValor(linha({ tipo: "pct" }), 6307, reais)).toBe("63,1%");
+    expect(textoDoValor(linha({}), null, reais)).toBe("-");
   });
 });
 
-it("textoDaMudanca põe o sinal, e o que arredonda para zero não ganha nenhum", () => {
-  const mil = unidadeDoRgo([linha({ atual: 1_000_000_00 })]);
-  const mudou = (noMes: number | null, tipo: LinhaDoQuadro["tipo"] = "dinheiro") => textoDaMudanca(linha({ tipo, noMes }), mil);
-  expect([mudou(944_857_36), mudou(-146_782_16), mudou(0), mudou(400_00), mudou(null)]).toEqual(["+945", "-147", "0", "0", "-"]);
+it("textoDaMudanca põe o sinal, e o zero não ganha nenhum", () => {
+  const reais = unidadeDoRgo();
+  const mudou = (noMes: number | null, tipo: LinhaDoQuadro["tipo"] = "dinheiro") => textoDaMudanca(linha({ tipo, noMes }), reais);
+  expect([mudou(944_857_36), mudou(-146_782_16), mudou(0), mudou(400_00), mudou(null)]).toEqual(["+944.857,36", "-146.782,16", "0,00", "+400,00", "-"]);
   expect([mudou(457, "pct"), mudou(-50, "pct"), mudou(0, "pct"), mudou(4, "pct")]).toEqual(["+4,6 pontos", "-0,5 pontos", "0,0 pontos", "0,0 pontos"]);
 });
 
 describe("acima do orçado", () => {
   it("escreve quanto passou e quanto isso é do orçado da etapa", () => {
-    expect(textoDoExcesso({ excesso: 236_009_83, orcado: 1_742_233_00 }).replace(/\s/g, " ")).toBe("R$ 236 mil, 13,6%");
-    expect(textoDoExcesso({ excesso: 236_009_83, orcado: 0 }).replace(/\s/g, " ")).toBe("R$ 236 mil");
+    expect(textoDoExcesso({ excesso: 236_009_83, orcado: 1_742_233_00 }).replace(/\s/g, " ")).toBe("R$ 236.009,83, 13,6%");
+    expect(textoDoExcesso({ excesso: 236_009_83, orcado: 0 }).replace(/\s/g, " ")).toBe("R$ 236.009,83");
   });
 
   it("sem etapa estourada, não diz que está tudo dentro se o total passou", () => {
@@ -62,13 +60,24 @@ describe("observacoesDoRgo", () => {
     expect(observacoesDoRgo(rgoExemplo())).toEqual([expect.stringMatching(/^Comprometido é .* pedidos e contratos\.$/), expect.stringMatching(/^Mês fechado não muda/)]);
   });
 
+  it("fechamento antigo, sem o retrato: avisa o que não estava guardado", () => {
+    const r = rgoExemplo();
+    const foto = { ...r.foto };
+    delete foto.obra;
+    delete foto.receita;
+    delete foto.apropriacao;
+    delete foto.suprimentos;
+    expect(observacoesDoRgo({ ...r, foto })[0]).toMatch(/anterior ao retrato da obra/);
+  });
+
   it("mês aberto: avisa o que ficou para o seguinte e o que não dá para comparar", () => {
     const r = rgoExemplo({ fechamento: null, depois: 157_323_25 });
-    const frases = observacoesDoRgo({ ...r, anterior: { ...r.anterior!, fechado: false }, foto: { ...r.foto, comPedidos: false } });
+    const frases = observacoesDoRgo({ ...r, anterior: { ...r.anterior!, fechado: false }, foto: { ...r.foto, comPedidos: false, suprimentos: null } });
     expect(frases[0]!.replace(/\s/g, " ")).toBe("R$ 157.323,25 com data depois de 30/11/2026 ficaram de fora: entram no mês seguinte.");
     expect(frases[1]).toMatch(/^Outubro não foi fechado no EVCO/);
     expect(frases[2]).toMatch(/Esta obra não traz pedidos nem contratos/);
     expect(frases[3]).toMatch(/^Quando o mês é fechado/);
+    expect(observacoesDoRgo({ ...r, anterior: { ...r.anterior!, fechado: false } }).some((f) => /leitura de hoje/.test(f))).toBe(true);
   });
 });
 

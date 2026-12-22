@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { entrar, escolher, sufixo } from "./helpers";
+import { buscarObra, entrar, escolher, sufixo } from "./helpers";
 import { E2E } from "./users";
 
 const CABECALHO = "codigo_obra;tipo;data;valor;categoria;data_pagamento;descricao";
@@ -17,7 +17,7 @@ function csv(marcador: string) {
 }
 
 test.describe("importação de planilhas", () => {
-  test("modelo para download: admin baixa; empresa não", async ({ page, browser }) => {
+  test("modelo para download: admin e empresa baixam; empresa não envia", async ({ page, browser }) => {
     await entrar(page, E2E.admin.email);
     const xlsx = await page.request.get("/api/importacoes/modelo?formato=xlsx");
     expect(xlsx.status()).toBe(200);
@@ -34,8 +34,12 @@ test.describe("importação de planilhas", () => {
     const contexto = await browser.newContext();
     const outra = await contexto.newPage();
     await entrar(outra, E2E.empresaUser.email);
-    expect((await outra.request.get("/api/importacoes/modelo?formato=xlsx")).status()).toBe(403);
-    expect((await outra.goto("/importacoes"))?.status()).toBe(404);
+    expect((await outra.request.get("/api/importacoes/modelo?formato=xlsx")).status()).toBe(200);
+    await outra.goto("/importacoes");
+    await expect(outra.getByRole("heading", { name: "Importações" })).toBeVisible();
+    await expect(outra.getByRole("link", { name: "Baixar modelo (.xlsx)" })).toBeVisible();
+    await expect(outra.getByRole("button", { name: "Enviar e conferir" })).toHaveCount(0);
+    expect((await outra.request.post("/api/importacoes")).status()).toBe(403);
     await contexto.close();
   });
 
@@ -77,6 +81,7 @@ test.describe("importação de planilhas", () => {
 
     // --- Os lançamentos aparecem na obra ---
     await page.goto("/obras");
+    await buscarObra(page, E2E.obras.a1.nome);
     await page.getByRole("link", { name: E2E.obras.a1.nome }).click();
     await page.getByRole("link", { name: "Lançamentos" }).click();
     await page.getByPlaceholder("Fornecedor, NF, descrição").fill(marcador);
@@ -100,6 +105,7 @@ test.describe("importação de planilhas", () => {
 
     // Segue com 2 lançamentos (3.234,56).
     await page.goto("/obras");
+    await buscarObra(page, E2E.obras.a1.nome);
     await page.getByRole("link", { name: E2E.obras.a1.nome }).click();
     await page.getByRole("link", { name: "Lançamentos" }).click();
     await page.getByPlaceholder("Fornecedor, NF, descrição").fill(marcador);

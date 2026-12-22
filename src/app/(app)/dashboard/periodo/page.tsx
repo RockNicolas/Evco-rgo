@@ -18,6 +18,7 @@ import { carregarDashboard, opcoesDeFiltro } from "@/features/dashboards/queries
 import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoes";
 import { LANCAMENTO_CLASSE_LABEL } from "@/lib/domain";
 import { formatBRL } from "@/lib/money";
+import { Vazio } from "@/components/vazio";
 
 export const metadata = { title: "Análise por período — EVCO" };
 
@@ -52,7 +53,9 @@ export default async function AnalisePorPeriodoPage({ searchParams }: PageProps<
                 Cadastre uma obra em <Link href="/obras" className="underline underline-offset-4">Obras</Link> e importe ou sincronize os dados para ver os indicadores.
               </>
             ) : (
-              "Quando houver obras liberadas para você, os indicadores aparecem aqui."
+              ctx.perfil === "cliente"
+                ? "Este login é de cliente e ainda não tem obra liberada. Peça ao administrador para marcar as obras que você pode ver."
+                : "Esta empresa ainda não tem obra cadastrada. Quando o administrador cadastrar ou sincronizar, os indicadores aparecem aqui."
             )}
           </AlertDescription>
         </Alert>
@@ -86,7 +89,7 @@ export default async function AnalisePorPeriodoPage({ searchParams }: PageProps<
             descricao={`Percentual acumulado até ${ate}. O planejado é a linha de base cadastrada; o realizado, o último mês informado.`}
           >
             {d.avanco.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum avanço físico informado nos filtros escolhidos.</p>
+              <Vazio>Nenhum avanço físico informado nos filtros escolhidos.</Vazio>
             ) : (
               <div className="grid gap-4">
                 {d.avanco.length === 1 ? (

@@ -32,6 +32,9 @@ function regras(data: DadosUsuario, ctx: z.RefinementCtx) {
       ctx.addIssue({ code: "custom", path: ["vinculos", i, "empresaId"], message: "Empresa repetida." });
     }
     vistas.add(v.empresaId);
+    if (v.papel === "cliente" && v.obraIds.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["vinculos", i, "obraIds"], message: "Libere pelo menos uma obra para o cliente." });
+    }
   });
 }
 

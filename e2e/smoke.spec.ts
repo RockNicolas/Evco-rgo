@@ -17,6 +17,21 @@ test.describe("autenticação", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   });
 
+  test("cookie que não vale mais leva ao login e deixa entrar", async ({ page, context }) => {
+    await context.addCookies([{ name: "better-auth.session_token", value: "sessao-que-nao-existe.assinatura", url: ENDERECO }]);
+    // Com o loop, o goto falhava com ERR_TOO_MANY_REDIRECTS.
+    await page.goto("/admin/integracoes");
+    await expect(page).toHaveURL(/\/login$/);
+    await page.getByLabel("E-mail").fill(E2E.admin.email);
+    await page.getByLabel("Senha").fill(E2E.senha);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    // Agora a sessão vale: o login encaminha direto para o painel.
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
   test("senha errada mostra mensagem em português e não entra", async ({ page }) => {
     await entrar(page, E2E.admin.email, "senha-errada-123");
     await expect(page.getByRole("alert").filter({ hasText: "E-mail ou senha incorretos" })).toBeVisible();
@@ -176,7 +191,7 @@ test("o visual fica fixo: menu escuro, conteúdo claro, sem troca de tema", asyn
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByRole("button", { name: "Alternar tema claro/escuro" })).toHaveCount(0);
   await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.locator("[data-sidebar='sidebar']").first()).toHaveCSS("background-color", "rgb(10, 52, 64)");
+  await expect(page.locator("[data-sidebar='sidebar']").first()).toHaveCSS("background-color", "rgb(27, 42, 65)");
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 

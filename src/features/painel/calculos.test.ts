@@ -165,11 +165,11 @@ describe("analisarObra", () => {
       vencidas: 18_000_00,
     });
     expect(textos(r)).toEqual([
-      ["alerta", "Fundação acima do orçado", "Passou R$ 140 mil, 6,3% da etapa. Mais 1 etapa passou."],
+      ["alerta", "Fundação acima do orçado", "Passou R$ 140.000,00, 6,3% da etapa. Mais 1 etapa passou."],
       ["alerta", "Obra atrás do previsto", "Faltaram 8 pontos em novembro."],
-      ["alerta", "Caixa negativo em março", "Faltam R$ 384 mil até 10/03/2027."],
-      ["alerta", "Contas vencidas em aberto", "R$ 18 mil já passaram do vencimento."],
-      ["alerta", "Custo fora das etapas", "R$ 12 mil não têm etapa do orçamento."],
+      ["alerta", "Caixa negativo em março", "Faltam R$ 384.000,00 até 10/03/2027."],
+      ["alerta", "Contas vencidas em aberto", "R$ 18.000,00 já passaram do vencimento."],
+      ["alerta", "Custo fora das etapas", "R$ 12.000,00 não têm etapa do orçamento."],
     ]);
   });
 
@@ -186,16 +186,16 @@ describe("analisarObra", () => {
 
   it("obra que já pagou mais do que recebeu", () => {
     const detalhe = (caixa: ReturnType<typeof preverCaixa>) => semNbsp(analisarObra({ etapas: [], fisico: null, caixa, vencidas: 0 })[0]!.detalhe);
-    expect(detalhe(preverCaixa(-5_000_00, [], HOJE))).toBe("Faltam R$ 5 mil hoje.");
-    expect(detalhe(preverCaixa(-5_000_00, [{ vencimento: "2027-01-05", entra: 0, sai: 1_000_00 }], HOJE))).toBe("Faltam R$ 5 mil hoje. Chega a R$ 6 mil em 05/01/2027.");
+    expect(detalhe(preverCaixa(-5_000_00, [], HOJE))).toBe("Faltam R$ 5.000,00 hoje.");
+    expect(detalhe(preverCaixa(-5_000_00, [{ vencimento: "2027-01-05", entra: 0, sai: 1_000_00 }], HOJE))).toBe("Faltam R$ 5.000,00 hoje. Chega a R$ 6.000,00 em 05/01/2027.");
   });
 
   it("compras: entrega atrasada e valor que pode já estar no contas a pagar levam a Suprimentos", () => {
     const base = { etapas: [etapa("1", "Fundação", 100, 50)], fisico: null, caixa: null, vencidas: 0 };
     const r = analisarObra({ ...base, compras: { emDuvida: 200_000_00, atrasados: 2, porEntregar: 90_000_00 } });
     expect(r.filter((a) => a.destino === "suprimentos").map((a) => [a.titulo, semNbsp(a.detalhe)])).toEqual([
-      ["Entregas atrasadas", "2 pedidos passaram da data, com R$ 90 mil por entregar."],
-      ["Compras a conferir", "R$ 200 mil parecem já estar no contas a pagar e não foram somados de novo."],
+      ["Entregas atrasadas", "2 pedidos passaram da data, com R$ 90.000,00 por entregar."],
+      ["Compras a conferir", "R$ 200.000,00 parecem já estar no contas a pagar e não foram somados de novo."],
     ]);
     expect(analisarObra(base).some((a) => a.destino === "suprimentos")).toBe(false);
   });

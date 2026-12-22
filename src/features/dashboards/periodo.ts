@@ -6,7 +6,8 @@ export type Mes = string;
 
 const MES = /^(\d{4})-(0[1-9]|1[0-2])$/;
 
-export const mesValido = (texto: string): boolean => MES.test(texto);
+/** Formato e ano plausível (1900 a 2199): perto do ano zero ou do 9999, somar meses sairia do formato. */
+export const mesValido = (texto: string): boolean => MES.test(texto) && texto >= "1900" && texto < "2200";
 
 const dois = (n: number) => String(n).padStart(2, "0");
 

@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,10 +24,10 @@ async function copiar(texto: string, aviso: string) {
 }
 
 /**
- * Webhook: o ERP avisa quando algo muda e o EVCO sincroniza na hora. O segredo só aparece uma vez
- * (guardamos apenas o hash), então ele é exibido logo após ser gerado.
+ * Webhook: o ERP avisa quando algo muda e o EVCO sincroniza na hora. O segredo só aparece uma vez (guardamos apenas
+ * o hash): enquanto ele está na tela, um clique fora não fecha a janela.
  */
-export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }: { integracaoId: string; url: string; ativo: boolean; eventos: string[]; podeRegistrar: boolean }) {
+export function WebhookDialog({ integracaoId, url, ativo, eventos, podeRegistrar }: { integracaoId: string; url: string; ativo: boolean; eventos: string[]; podeRegistrar: boolean }) {
   const router = useRouter();
   const [segredo, setSegredo] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<"gerar" | "registrar" | null>(null);
@@ -73,17 +73,29 @@ export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Webhook className="size-5" /> Webhook
-          <Badge variant={ativo ? "default" : "secondary"}>{ativo ? "Ativo" : "Inativo"}</Badge>
-        </CardTitle>
-        <CardDescription>
-          Opcional. Com o webhook, o ERP avisa quando algo muda e o EVCO sincroniza em seguida, sem esperar o próximo horário agendado. Os dados sempre são lidos pela API do ERP; o aviso apenas dispara a leitura.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <Dialog
+      onOpenChange={(aberta) => {
+        if (aberta) return;
+        setSegredo(null);
+        setErro(null);
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Webhook />
+          Webhook
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl lg:max-w-2xl" onInteractOutside={(e) => segredo && e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            Webhook
+            <Badge variant={ativo ? "default" : "secondary"}>{ativo ? "Ativo" : "Inativo"}</Badge>
+          </DialogTitle>
+          <DialogDescription>
+            Opcional. O ERP avisa quando algo muda e o EVCO sincroniza em seguida, sem esperar o próximo horário. O aviso só dispara a leitura: os dados continuam vindo da API do ERP.
+          </DialogDescription>
+        </DialogHeader>
         {erro && (
           <Alert variant="destructive">
             <AlertDescription>{erro}</AlertDescription>
@@ -137,21 +149,19 @@ export function WebhookCard({ integracaoId, url, ativo, eventos, podeRegistrar }
         </div>
 
         {podeRegistrar && (
-          <div className="grid gap-2 rounded-lg border p-3">
+          <div className="grid gap-2 rounded-xl border border-linha p-3">
             <Label htmlFor="webhook-eventos">Registrar automaticamente no ERP</Label>
             <p className="text-xs text-muted-foreground">
               Informe os eventos a assinar, um por linha, com os nomes da documentação de eventos do ERP. Isso gera um novo segredo e cadastra a URL no ERP.
             </p>
             <Textarea id="webhook-eventos" rows={3} value={eventosTexto} onChange={(e) => setEventosTexto(e.target.value)} className="font-mono text-xs" />
-            <div>
-              <Button onClick={registrar} disabled={ocupado !== null || eventosTexto.trim() === ""}>
-                {ocupado === "registrar" && <Loader2 className="animate-spin" />}
-                Registrar no ERP
-              </Button>
-            </div>
+            <Button className="justify-self-start" onClick={registrar} disabled={ocupado !== null || eventosTexto.trim() === ""}>
+              {ocupado === "registrar" && <Loader2 className="animate-spin" />}
+              Registrar no ERP
+            </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }

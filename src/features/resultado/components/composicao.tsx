@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { comprometido, comprometidoBps, passouDoOrcado } from "../calculos";
 import type { DocumentoDaLinha, LinhaItem } from "../queries";
 import { textoDoComprometido } from "./barra-do-orcado";
+import { Vazio } from "@/components/vazio";
 
 const CONTA_COMO: Record<DocumentoDaLinha["contaComo"], [Cor, string]> = {
   pago: ["pago", "Pago"],
@@ -33,7 +34,7 @@ export function nomeDoDocumento(d: Pick<DocumentoDaLinha, "documento" | "titulo"
 /** Os documentos que formam o comprometido de um item, com a parte de cada um que entra nele. O pedido e o contrato abrem em Suprimentos. */
 export function Composicao({ obra, item, documentos, total }: { obra: string; item: LinhaItem; documentos: DocumentoDaLinha[]; total: number }) {
   const onde = `${item.nome}${item.unidadeNome ? `, ${item.unidadeNome}` : ""}`;
-  if (documentos.length === 0) return <p className="text-sm text-muted-foreground">Nenhum documento lançado em {onde} até agora.</p>;
+  if (documentos.length === 0) return <Vazio>Nenhum documento lançado em {onde} até agora.</Vazio>;
   const bps = comprometidoBps(item);
   const th = "border-b px-2 pb-1 text-xs font-medium text-muted-foreground";
   const n = "px-2 py-1 text-right tabular-nums whitespace-nowrap";

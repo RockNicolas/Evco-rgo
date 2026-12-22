@@ -98,6 +98,15 @@ describe("a posição de cada mês", () => {
     // Contados a partir de 30/11: a de 05/12 e a de 30/12 cabem em 30 dias; a de 10/01 tem 41 e a de 15/01, 46.
     expect(Object.fromEntries(r.foto.prazos.faixas.map((f) => [f.faixa, [f.comNota / 100, f.previsao / 100]]))).toMatchObject({ vencidas: [0, 0], ate30: [650, 0], ate45: [30, 0], ate60: [0, 60] });
     expect(r.foto.insumos).toEqual([{ grupo: "material", pago: 800_00, aPagar: 740_00, previsao: 60_00 }]);
+    expect(r.foto.obra).toEqual({ dataInicio: "2026-09-01", dataFimPrevista: null, status: "planejada" });
+    expect(r.foto.receita).toEqual({ contratada: null, recebida: 1_700_00, aReceber: 0 });
+    expect(r.foto.apropriacao).toEqual({ semEtapa: 0, semItem: 1_540_00 });
+    expect(r.foto.suprimentos).toMatchObject({
+      solicitado: 0,
+      pedidos: { quantidade: 2, falta: 345_00, atrasados: 0 },
+      contratos: { quantidade: 1, falta: 200_00, atrasados: 0 },
+      entra: 545_00,
+    });
   });
 
   it("mês em andamento: os mesmos números do Painel da obra", async () => {
@@ -107,6 +116,7 @@ describe("a posição de cada mês", () => {
     expect(dados!.etapas.toSorted(porCodigo)).toMatchObject(r.foto.etapas);
     expect(saldoEmCaixa(r.foto)).toBe(dados!.caixa!.saldoHoje);
     expect(r.foto.fisico).toEqual(dados!.fisico);
+    expect(r.foto.receita).toEqual({ contratada: dados!.receita.contratada, recebida: dados!.receita.recebida, aReceber: dados!.receita.aReceber });
     expect(r.depois).toBe(0);
   });
 
@@ -248,6 +258,6 @@ describe("fechar, reabrir e comentar", () => {
     await reabrirMes(fx.ctx.admin, { obraId: A1, mes: "2026-11" });
     expect(await doMes("2026-11")).toMatchObject({ fechamento: null, aFechar: { mes: "2026-11" } });
     const ultima = (await auditadas()).at(-1)!;
-    expect(ultima).toMatchObject({ acao: "reabrir", antes: { mes: "2026-11", foto: { versao: 1, foto } } });
+    expect(ultima).toMatchObject({ acao: "reabrir", antes: { mes: "2026-11", foto: { versao: 2, foto } } });
   });
 });

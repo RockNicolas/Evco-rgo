@@ -24,6 +24,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "EVCO",
   description: "Custos, receitas e margem das obras em um só lugar.",
+  icons: {
+    icon: [{ url: "/logo-evco.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/logo-evco.png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

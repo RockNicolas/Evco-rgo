@@ -1,4 +1,4 @@
-import { BookCheck, Building2, CalendarClock, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, ShoppingCart, Tags } from "lucide-react";
+import { BookCheck, Building2, CalendarClock, CalendarRange, FileUp, Gauge, HardHat, History, LayoutDashboard, ListTree, type LucideIcon, Plug, ReceiptText, ShoppingCart, Tags } from "lucide-react";
 import type { AppContext } from "@/features/auth/context";
 import { can, type Resource } from "@/features/auth/policies";
 
@@ -31,6 +31,7 @@ const NAV: NavGroup[] = [
     label: "Custos",
     items: [
       { title: "Orçamento", href: "/orcamento", icon: ListTree, resource: "orcamento", daObra: true },
+      { title: "Planejamento", href: "/planejamento", icon: CalendarRange, resource: "orcamento", daObra: true },
       { title: "Suprimentos", href: "/suprimentos", icon: ShoppingCart, resource: "lancamento", daObra: true },
       { title: "Contas a pagar", href: "/contas-a-pagar", icon: CalendarClock, resource: "lancamento", daObra: true },
       { title: "Contas pagas", href: "/contas-pagas", icon: ReceiptText, resource: "lancamento", daObra: true },
@@ -39,7 +40,11 @@ const NAV: NavGroup[] = [
   {
     id: "obras",
     label: "Cadastro",
-    items: [{ title: "Obras", href: "/obras", icon: HardHat, resource: "obra" }],
+    items: [
+      { title: "Obras", href: "/obras", icon: HardHat, resource: "obra" },
+      { title: "Importações", href: "/importacoes", icon: FileUp, resource: "importacao" },
+      { title: "Integrações", href: "/integracoes", icon: Plug, resource: "integracao" },
+    ],
   },
   {
     id: "administracao",
@@ -47,8 +52,6 @@ const NAV: NavGroup[] = [
     items: [
       { title: "Empresas", href: "/admin/empresas", icon: Building2, resource: "empresa" },
       { title: "Categorias", href: "/admin/categorias", icon: Tags, resource: "empresa" },
-      { title: "Importações", href: "/importacoes", icon: FileUp, resource: "importacao" },
-      { title: "Integrações", href: "/admin/integracoes", icon: Plug, resource: "integracao" },
       { title: "Auditoria", href: "/admin/auditoria", icon: History, resource: "auditoria" },
     ],
   },

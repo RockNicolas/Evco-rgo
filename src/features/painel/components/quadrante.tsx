@@ -15,7 +15,7 @@ export function Quadrante({ pergunta, numero, alerta, frase, children, link }: {
       }
     >
       <div className="flex items-center gap-3">
-        <strong className={cn("font-heading text-3xl leading-none font-semibold whitespace-nowrap tabular-nums", alerta && "text-destructive")}>{numero}</strong>
+        <strong className={cn("font-heading text-2xl leading-none font-semibold break-words tabular-nums sm:text-3xl", alerta && "text-destructive")}>{numero}</strong>
         <p className="text-sm text-muted-foreground">{frase}</p>
       </div>
       {children}

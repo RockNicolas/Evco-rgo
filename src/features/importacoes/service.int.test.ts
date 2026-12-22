@@ -301,9 +301,11 @@ describe("cancelar, permissões e auditoria", () => {
     expect(await cancelarImportacao(admin(), concluida.id).catch((e) => e)).toBeInstanceOf(ActionError);
   });
 
-  it("empresa e cliente não veem nem criam importações", async () => {
+  it("empresa vê a importação da própria empresa; cliente e outra empresa, não; ninguém além do admin grava", async () => {
     const { id } = await prever(csvLanc("A-1;custo;01/09/2026;3,00;Cimento;;02/09/2026;;;;;privado"));
-    for (const quem of ["empresaA", "clienteA", "empresaB"] as const) {
+    expect(await obterImportacao(fx.ctx.empresaA, id)).toMatchObject({ id });
+    expect((await listarImportacoes(fx.ctx.empresaA)).some((i) => i.id === id)).toBe(true);
+    for (const quem of ["clienteA", "empresaB"] as const) {
       expect(await obterImportacao(fx.ctx[quem], id), quem).toBeNull();
       expect((await listarImportacoes(fx.ctx[quem])).filter((i) => i.id === id), quem).toEqual([]);
     }

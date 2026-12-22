@@ -1,5 +1,6 @@
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { type Params, comParams } from "@/lib/url";
 
 type Formato = "xlsx" | "pdf";
 
@@ -21,18 +22,12 @@ export function ExportarBotoes({
   limites = {},
 }: {
   rota: string;
-  params: Record<string, string | undefined>;
+  params: Params;
   formatos?: Formato[];
   /** Quantas linhas a tela tem e quantas cabem em cada formato. Acima disso o botão avisa: o download seria recusado e o navegador só mostraria uma falha. */
   total?: number;
   limites?: Partial<Record<Formato, number>>;
 }) {
-  const href = (formato: Formato) => {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (v) q.set(k, v);
-    q.set("formato", formato);
-    return `${rota}?${q.toString()}`;
-  };
   return (
     <div className="flex items-center gap-2" role="group" aria-label="Exportar">
       <span className="text-sm text-muted-foreground">Exportar:</span>
@@ -49,7 +44,7 @@ export function ExportarBotoes({
         }
         return (
           <Button key={f} asChild variant="outline" size="sm">
-            <a href={href(f)} download>
+            <a href={comParams(rota, { ...params, formato: f })} download>
               <Icone />
               {texto}
             </a>

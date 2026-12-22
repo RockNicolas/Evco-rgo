@@ -4,16 +4,22 @@ import { formatDateBR } from "@/lib/dates";
 const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "numeric", minute: "2-digit" });
 
 /**
+ * "hoje, 7h40", "ontem, 22h30" ou "01/12/2026, 10h05". `antesDaData` é o que a frase pede antes da data ("lido em
+ * 01/12/2026"). `agora` null = sempre com a data, para o que vai ser lido em outro dia (arquivo, mês fechado).
+ */
+export function quandoFoi(instante: Date, agora: Date | null = new Date(), antesDaData = ""): string {
+  const dia = hojeEmSaoPaulo(instante);
+  const hoje = agora && hojeEmSaoPaulo(agora);
+  const nome = dia === hoje ? "hoje" : hoje && dia === somarDias(hoje, -1) ? "ontem" : `${antesDaData}${formatDateBR(dia)}`;
+  return `${nome}, ${hora.format(instante).replace(":", "h")}`;
+}
+
+/**
  * "Sienge lido hoje, 7h40": quem decide pelo número precisa saber de quando ele é. Só o Sienge sincroniza
- * hoje; quando outro ERP entrar, o nome dele vem junto com o instante. `agora` null = sempre com a data, para o
- * que vai ser lido em outro dia (arquivo, mês fechado).
+ * hoje; quando outro ERP entrar, o nome dele vem junto com o instante.
  */
 export function textoDaLeitura(lidoEm: Date | null, agora: Date | null = new Date()): string | null {
-  if (!lidoEm) return null;
-  const dia = hojeEmSaoPaulo(lidoEm);
-  const hoje = agora && hojeEmSaoPaulo(agora);
-  const quando = dia === hoje ? "hoje" : hoje && dia === somarDias(hoje, -1) ? "ontem" : `em ${formatDateBR(dia)}`;
-  return `Sienge lido ${quando}, ${hora.format(lidoEm).replace(":", "h")}`;
+  return lidoEm && `Sienge lido ${quandoFoi(lidoEm, agora, "em ")}`;
 }
 
 /**

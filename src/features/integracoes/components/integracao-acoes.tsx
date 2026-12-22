@@ -2,21 +2,23 @@
 
 import { History, Loader2, PlugZap, RefreshCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { excluirIntegracaoAction, sincronizarAction, testarConexaoAction } from "../actions";
 import type { DetalheIntegracao } from "../service";
 
-type Pendente = "teste" | "incremental" | "historica" | null;
+type Integracao = Pick<DetalheIntegracao, "id" | "nome" | "sincronizavel" | "status" | "totalObras">;
 
-/** Botões do topo da integração: testar conexão, sincronizar, carga histórica, excluir. */
-export function IntegracaoAcoes({ d }: { d: Pick<DetalheIntegracao, "id" | "nome" | "sincronizavel" | "status" | "totalVinculos"> }) {
+const semLeitura = (d: Integracao) => d.status === "pausada" || d.totalObras === 0;
+
+/** Botões do alto da ficha, só do administrador. Os de configurar (editar, webhook) vêm da página. */
+export function IntegracaoAcoes({ d, children }: { d: Integracao; children?: ReactNode }) {
   const router = useRouter();
-  const [pendente, setPendente] = useState<Pendente>(null);
+  const [pendente, setPendente] = useState<"teste" | "sincronizar" | null>(null);
 
-  async function executar(qual: Exclude<Pendente, null>) {
+  async function executar(qual: "teste" | "sincronizar") {
     setPendente(qual);
     try {
       if (qual === "teste") {
@@ -25,9 +27,9 @@ export function IntegracaoAcoes({ d }: { d: Pick<DetalheIntegracao, "id" | "nome
         else if (r.data.ok) toast.success(r.data.mensagem || "Conexão realizada com sucesso.");
         else toast.error(r.data.mensagem);
       } else {
-        const r = await sincronizarAction(d.id, qual);
+        const r = await sincronizarAction(d.id, "incremental");
         if (!r.ok) toast.error(r.error);
-        else toast.success(qual === "historica" ? "Carga histórica enfileirada." : "Sincronização enfileirada.");
+        else toast.success("Sincronização enfileirada.");
       }
       router.refresh();
     } catch {
@@ -37,34 +39,19 @@ export function IntegracaoAcoes({ d }: { d: Pick<DetalheIntegracao, "id" | "nome
     }
   }
 
-  const ocupado = pendente !== null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" onClick={() => executar("teste")} disabled={ocupado}>
+    <>
+      {d.sincronizavel && (
+        <Button onClick={() => executar("sincronizar")} disabled={pendente !== null || semLeitura(d)}>
+          {pendente === "sincronizar" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+          Sincronizar agora
+        </Button>
+      )}
+      <Button variant="outline" onClick={() => executar("teste")} disabled={pendente !== null}>
         {pendente === "teste" ? <Loader2 className="animate-spin" /> : <PlugZap />}
         Testar conexão
       </Button>
-      {d.sincronizavel && (
-        <>
-          <Button onClick={() => executar("incremental")} disabled={ocupado || d.status === "pausada" || d.totalVinculos === 0}>
-            {pendente === "incremental" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
-            Sincronizar agora
-          </Button>
-          <ConfirmDialog
-            trigger={
-              <Button variant="outline" disabled={ocupado || d.status === "pausada" || d.totalVinculos === 0}>
-                <History />
-                Carga histórica
-              </Button>
-            }
-            title="Executar a carga histórica?"
-            description="Relê todo o período configurado (meses de histórico) do ERP. Pode levar vários minutos e respeita os limites de requisições do ERP; os dados já existentes são atualizados, não duplicados."
-            confirmLabel="Executar"
-            successMessage="Carga histórica enfileirada."
-            action={() => sincronizarAction(d.id, "historica")}
-          />
-        </>
-      )}
+      {children}
       <ConfirmDialog
         trigger={
           <Button variant="ghost" size="icon" aria-label={`Excluir ${d.nome}`}>
@@ -76,10 +63,29 @@ export function IntegracaoAcoes({ d }: { d: Pick<DetalheIntegracao, "id" | "nome
         successMessage="Integração excluída."
         action={async () => {
           const r = await excluirIntegracaoAction(d.id);
-          if (r.ok) router.push("/admin/integracoes");
+          if (r.ok) router.push("/integracoes");
           return r;
         }}
       />
-    </div>
+    </>
+  );
+}
+
+/** Relê o histórico inteiro, e não só os meses que a sincronização de todo dia refaz. */
+export function CargaHistorica({ d, meses }: { d: Integracao; meses: number }) {
+  return (
+    <ConfirmDialog
+      trigger={
+        <Button variant="outline" size="sm" disabled={semLeitura(d)}>
+          <History />
+          Carga histórica
+        </Button>
+      }
+      title="Executar a carga histórica?"
+      description={`Relê os últimos ${meses} meses do ERP. Pode levar vários minutos e respeita os limites de requisições do ERP; os dados já existentes são atualizados, não duplicados.`}
+      confirmLabel="Executar"
+      successMessage="Carga histórica enfileirada."
+      action={() => sincronizarAction(d.id, "historica")}
+    />
   );
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { entrar } from "./helpers";
+import { buscarObra, entrar } from "./helpers";
 import { ENDERECO } from "./ambiente";
 import { E2E } from "./users";
 
@@ -14,7 +14,10 @@ async function caminhosDasObras(browser: import("@playwright/test").Browser) {
   await expect(page).toHaveURL(/\/dashboard/);
   await page.goto(`${ENDERECO}/obras`);
 
-  const caminho = async (nome: string) => (await page.getByRole("link", { name: nome }).first().getAttribute("href"))!;
+  const caminho = async (nome: string) => {
+    await buscarObra(page, nome);
+    return (await page.getByRole("link", { name: nome }).first().getAttribute("href"))!;
+  };
   const resultado = {
     a1: await caminho(E2E.obras.a1.nome),
     a2: await caminho(E2E.obras.a2.nome),
@@ -29,6 +32,7 @@ test.describe("isolamento entre perfis (pela interface)", () => {
     await entrar(page, E2E.admin.email);
     await page.goto("/obras");
     for (const o of [E2E.obras.a1, E2E.obras.a2, E2E.obras.b1]) {
+      await buscarObra(page, o.nome);
       await expect(page.getByRole("link", { name: o.nome })).toBeVisible();
     }
     await expect(page.getByRole("button", { name: "Nova obra" })).toBeVisible();
@@ -42,13 +46,18 @@ test.describe("isolamento entre perfis (pela interface)", () => {
     await entrar(page, E2E.empresaUser.email);
 
     await page.goto("/obras");
+    await buscarObra(page, E2E.obras.a1.nome);
     await expect(page.getByRole("link", { name: E2E.obras.a1.nome })).toBeVisible();
+    await buscarObra(page, E2E.obras.a2.nome);
     await expect(page.getByRole("link", { name: E2E.obras.a2.nome })).toBeVisible();
+    await buscarObra(page, E2E.obras.b1.nome);
     await expect(page.getByRole("link", { name: E2E.obras.b1.nome })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Nova obra" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Excluir/ })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Usuários" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Empresas" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Importações" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Integrações" })).toBeVisible();
 
     // Obra de outra empresa por URL direta: não existe para este usuário.
     await page.goto(caminhos.b1);
@@ -64,10 +73,16 @@ test.describe("isolamento entre perfis (pela interface)", () => {
 
   test("áreas de administração dão 404 para quem não é administrador", async ({ page }) => {
     await entrar(page, E2E.empresaUser.email);
-    for (const rota of ["/admin/empresas", "/admin/usuarios", "/admin/categorias", "/admin/auditoria", "/admin/integracoes", `/admin/integracoes/${E2E.integracao.id}`]) {
+    for (const rota of ["/admin/empresas", "/admin/usuarios", "/admin/categorias", "/admin/auditoria"]) {
       const resposta = await page.goto(rota);
       expect(resposta?.status(), rota).toBe(404);
     }
+    await page.goto("/integracoes");
+    await expect(page.getByRole("button", { name: "Nova integração" })).toHaveCount(0);
+    if (page.url().endsWith("/integracoes")) await page.getByRole("link", { name: "Abrir" }).first().click();
+    await expect(page.getByRole("heading", { name: /Consultas de hoje/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sincronizar agora" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Editar" })).toHaveCount(0);
   });
 
   test("cliente vê só a obra liberada e não abre a outra da mesma empresa", async ({ page, browser }) => {
@@ -75,8 +90,11 @@ test.describe("isolamento entre perfis (pela interface)", () => {
     await entrar(page, E2E.clienteUser.email);
 
     await page.goto("/obras");
+    await buscarObra(page, E2E.obras.a1.nome);
     await expect(page.getByRole("link", { name: E2E.obras.a1.nome })).toBeVisible();
+    await buscarObra(page, E2E.obras.a2.nome);
     await expect(page.getByRole("link", { name: E2E.obras.a2.nome })).toHaveCount(0);
+    await buscarObra(page, E2E.obras.b1.nome);
     await expect(page.getByRole("link", { name: E2E.obras.b1.nome })).toHaveCount(0);
 
     await page.goto(caminhos.a2);

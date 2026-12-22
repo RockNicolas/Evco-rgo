@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatBRL, formatBRLCurto } from "@/lib/money";
+import { formatBRL, formatDecimalBR } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { type Cor, FUNDO, Marca } from "./bloco";
 
@@ -19,7 +19,7 @@ export type Coluna = {
   alerta?: boolean;
 };
 
-const semMoeda = (centavos: number) => formatBRLCurto(centavos).replace(/R\$\s/, "");
+const semMoeda = (centavos: number) => formatDecimalBR(centavos);
 
 /**
  * Colunas empilhadas com o total escrito em cima. Com `href`, cada coluna é um atalho para a lista dela.
@@ -38,11 +38,11 @@ export function Colunas({ colunas, rotulo, altura = 140, estreita }: { colunas: 
           const descricao = `${nome}: ${formatBRL(total(c))}${visiveis.length > 1 ? ` (${visiveis.map((p) => `${p.nome} ${formatBRL(p.valor)}`).join(", ")})` : ""}`;
           const conteudo = (
             <>
-              <span className="flex w-full flex-col items-center justify-end" style={{ height: altura + 22 }}>
-                <span aria-hidden className={cn("mb-0.5 text-xs font-semibold whitespace-nowrap tabular-nums", c.alerta && total(c) > 0 && "text-destructive")}>
-                  {total(c) === 0 ? "0" : semMoeda(total(c))}
+              <span className="flex w-full flex-col items-center justify-end" style={{ height: altura + 28 }}>
+                <span aria-hidden className={cn("mb-0.5 text-[0.7rem] font-semibold whitespace-nowrap tabular-nums", c.alerta && total(c) > 0 && "text-destructive")}>
+                  {total(c) === 0 ? "0,00" : semMoeda(total(c))}
                 </span>
-                <span aria-hidden className="flex w-[62%] max-w-16 flex-col-reverse gap-px">
+                <span aria-hidden className="flex w-[62%] max-w-16 flex-col-reverse gap-px [&>span:last-child]:rounded-t-lg">
                   {visiveis.map((p) => (
                     <span key={p.nome} className={cn("w-full", FUNDO[c.alerta ? "acima" : p.cor])} style={{ height: Math.max(p.valor > 0 ? 2 : 0, (p.valor / maior) * altura) }} />
                   ))}
@@ -55,7 +55,7 @@ export function Colunas({ colunas, rotulo, altura = 140, estreita }: { colunas: 
           );
           const classe = "flex w-full flex-col items-center rounded-t-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
           return (
-            <li key={c.chave} className={cn("flex-1", estreita ? "min-w-10" : "min-w-14")}>
+            <li key={c.chave} className={cn("flex-1", estreita ? "min-w-20" : "min-w-24")}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   {c.href ? (

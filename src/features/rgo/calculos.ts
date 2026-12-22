@@ -1,11 +1,11 @@
 import type { ComparativoMes } from "@/features/avanco/comparativo";
 import { agruparPorFaixa } from "@/features/dashboards/faixas";
 import { type Mes, diasEntre, mesDe } from "@/features/dashboards/periodo";
-import { situacaoFisica } from "@/features/painel/calculos";
+import { type ResultadoPrevisto, resultadoPrevisto, situacaoFisica } from "@/features/painel/calculos";
 import { type LinhaEtapa, type Soma, SOMA_ZERO, comprometido, comprometidoBps, passouDoOrcado, porCodigo, somar } from "@/features/resultado/calculos";
 import { CATEGORIA_GRUPOS, CATEGORIA_GRUPO_LABEL, type CategoriaGrupo, type CustoNatureza } from "@/lib/domain";
-import { formatBRLCurto } from "@/lib/money";
-import type { Foto } from "./foto";
+import { formatBRL } from "@/lib/money";
+import { type Foto, fotoCompleta } from "./foto";
 import { mesPerto } from "./meses";
 
 // ---------- Da leitura à foto ----------
@@ -150,7 +150,28 @@ export function quadroTecnico(mes: Mes, foto: Foto, anterior: Comparacao | null)
     comparar({ chave: "orcado", rotulo: "Orçado", tipo: "dinheiro", anterior: antes && antes.orcado > 0 ? antes.orcado : null, atual: semOrcado ? null : soma.orcado, falta: "sem orçado" }),
     comparar({ chave: "comprometido", rotulo: "Comprometido", tipo: "dinheiro", anterior: antes && comprometido(antes), atual: comprometido(soma), alerta: passou }),
     comparar({ chave: "doOrcado", rotulo: "Do orçado", tipo: "pct", anterior: antes && comprometidoBps(antes), atual: comprometidoBps(soma), falta: "sem orçado", alerta: passou }),
+    comparar({
+      chave: "financeiro",
+      rotulo: "Pago do orçado",
+      tipo: "pct",
+      anterior: antes && antes.orcado > 0 ? Math.round((antes.pago / antes.orcado) * 10_000) : null,
+      atual: semOrcado ? null : Math.round((soma.pago / soma.orcado) * 10_000),
+      falta: "sem orçado",
+    }),
   ];
+}
+
+/** Receita menos o custo no fim, com o mesmo critério do Painel da obra. Sem o retrato da versão 2, não há conta. */
+export function resultadoDoRgo(foto: Foto): ResultadoPrevisto | null {
+  if (!fotoCompleta(foto)) return null;
+  return resultadoPrevisto(foto.receita, foto.etapas, foto.obra.status);
+}
+
+export type LinhaOrcadoComprometido = LinhaEtapa & { comprometido: number; doOrcado: number | null; passou: boolean };
+
+/** Orçado × comprometido de cada etapa, na ordem da EDT. */
+export function orcadoPorEtapa(foto: Foto): LinhaOrcadoComprometido[] {
+  return foto.etapas.map((e) => ({ ...e, comprometido: comprometido(e), doOrcado: comprometidoBps(e), passou: passouDoOrcado(e) }));
 }
 
 /** Contas pagas, a pagar, pedidos e o caixa da obra: o mês, o anterior e a diferença. */
@@ -170,7 +191,7 @@ export function quadroFinanceiro(foto: Foto, anterior: Comparacao | null): Linha
       tipo: "dinheiro",
       anterior: guardado && guardado.aPagar,
       atual: soma.aPagar,
-      nota: soma.previsao === 0 ? undefined : `${formatBRLCurto(soma.previsao)} sem nota`,
+      nota: soma.previsao === 0 ? undefined : `${formatBRL(soma.previsao)} sem nota`,
     }),
     ...(foto.comPedidos || anterior?.foto.comPedidos
       ? [comparar({ chave: "pedidos", rotulo: "Pedidos e contratos", tipo: "dinheiro", anterior: guardado && guardado.pedidos, atual: foto.comPedidos ? soma.pedidos : null, falta: "sem leitura" })]

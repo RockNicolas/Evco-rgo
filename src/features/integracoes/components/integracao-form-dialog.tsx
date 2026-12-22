@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Plus } from "lucide-react";
+import { useState } from "react";
 import { Controller, type Resolver, useForm, useWatch } from "react-hook-form";
 import { Field } from "@/components/form/field";
 import { FormDialog } from "@/components/form/form-dialog";
@@ -15,11 +16,15 @@ import { atualizarIntegracaoAction, criarIntegracaoAction } from "../actions";
 import { AGENDAMENTOS } from "../config";
 import { type CriarIntegracaoInput, atualizarIntegracaoSchema, criarIntegracaoSchema } from "../schema";
 import type { IntegracaoRow } from "../service";
+import { PlanoApiSienge } from "./plano-api-sienge";
 
 /** Campo numérico: vazio vira NaN (o schema responde "Informe um número"). */
 const numero = { valueAsNumber: true } as const;
 /** Campo numérico que pode ficar vazio. */
 const numeroOpcional = { setValueAs: (v: unknown) => (v === "" || v === null || v === undefined ? null : Number(v)) } as const;
+
+/** Campos de "Ajustes avançados": todos têm um padrão que serve sem mexer. */
+const CAMPOS_AVANCADOS = ["agendamento", "mesesHistorico", "mesesReprocessar", "mesesFuturos", "mesesPorConsulta", "tiposBaixaPagos"] as const;
 
 export function IntegracaoFormDialog({
   integracao,
@@ -63,6 +68,8 @@ export function IntegracaoFormDialog({
   const erp = useWatch({ control, name: "erp" });
   const sienge = erp === "sienge";
   const suprimentos = useWatch({ control, name: "sincronizarSuprimentos" });
+  const [ajustesAbertos, setAjustesAbertos] = useState(false);
+  const erroNosAjustes = CAMPOS_AVANCADOS.some((campo) => erros[campo]);
 
   return (
     <FormDialog
@@ -142,13 +149,7 @@ export function IntegracaoFormDialog({
         </Field>
       </div>
 
-      <Field label="Sincronização automática" htmlFor="integ-agendamento" error={erros.agendamento?.message}>
-        <Controller
-          control={control}
-          name="agendamento"
-          render={({ field }) => <SelectField id="integ-agendamento" value={field.value} onChange={field.onChange} options={AGENDAMENTOS.map((a) => ({ value: a.value, label: a.label }))} />}
-        />
-      </Field>
+      {sienge && <PlanoApiSienge form={form} />}
 
       {sienge && (
         <Field
@@ -167,117 +168,124 @@ export function IntegracaoFormDialog({
         </Field>
       )}
 
-      <fieldset className="grid gap-4 rounded-lg border p-3">
-        <legend className="px-1 text-sm font-medium">Período e regras</legend>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="Histórico (meses)" htmlFor="integ-hist" error={erros.mesesHistorico?.message} hint="Carga histórica.">
-            <Input id="integ-hist" type="number" inputMode="numeric" {...register("mesesHistorico", numero)} />
+      {/* Os campos continuam no formulário com o bloco fechado; um erro num deles abre o bloco. */}
+      <details className="rounded-lg border p-3" open={ajustesAbertos || erroNosAjustes} onToggle={(e) => setAjustesAbertos(e.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-medium">Ajustes avançados</summary>
+        <p className="mt-1 text-sm text-muted-foreground">Já vêm preenchidos. Só mude se precisar.</p>
+        <div className="mt-4 grid gap-4">
+          <Field label="Sincronização automática" htmlFor="integ-agendamento" error={erros.agendamento?.message}>
+            <Controller
+              control={control}
+              name="agendamento"
+              render={({ field }) => <SelectField id="integ-agendamento" value={field.value} onChange={field.onChange} options={AGENDAMENTOS.map((a) => ({ value: a.value, label: a.label }))} />}
+            />
           </Field>
-          <Field label="Reprocessar (meses)" htmlFor="integ-reproc" error={erros.mesesReprocessar?.message} hint="A cada sincronização.">
-            <Input id="integ-reproc" type="number" inputMode="numeric" {...register("mesesReprocessar", numero)} />
-          </Field>
-          <Field label="Projeção (meses)" htmlFor="integ-futuros" error={erros.mesesFuturos?.message} hint="Contas a vencer.">
-            <Input id="integ-futuros" type="number" inputMode="numeric" {...register("mesesFuturos", numero)} />
-          </Field>
-        </div>
-        {sienge && (
-          <>
-            <Field label="Meses por consulta" htmlFor="integ-bloco" error={erros.mesesPorConsulta?.message} hint="Quanto maior, menos consultas gastas. Diminua se o Sienge demorar a responder.">
-              <Input id="integ-bloco" type="number" inputMode="numeric" min={1} max={12} {...register("mesesPorConsulta", numero)} />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Limite de consultas BULK por dia" htmlFor="integ-limite" error={erros.limiteBulkDia?.message} hint="Contas, orçamento e avanço. Conforme o pacote contratado no Sienge. Em branco = sem limite.">
-                <Input id="integ-limite" type="number" inputMode="numeric" min={1} {...register("limiteBulkDia", numeroOpcional)} />
+
+          <fieldset className="grid gap-4 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-medium">Período e regras</legend>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Histórico (meses)" htmlFor="integ-hist" error={erros.mesesHistorico?.message} hint="Carga histórica.">
+                <Input id="integ-hist" type="number" inputMode="numeric" {...register("mesesHistorico", numero)} />
               </Field>
-              <Field label="Limite de consultas REST por dia" htmlFor="integ-limite-rest" error={erros.limiteRestDia?.message} hint="Pedidos, contratos e medições. Conforme o pacote contratado no Sienge. Em branco = sem limite.">
-                <Input id="integ-limite-rest" type="number" inputMode="numeric" min={1} {...register("limiteRestDia", numeroOpcional)} />
+              <Field label="Reprocessar (meses)" htmlFor="integ-reproc" error={erros.mesesReprocessar?.message} hint="A cada sincronização.">
+                <Input id="integ-reproc" type="number" inputMode="numeric" {...register("mesesReprocessar", numero)} />
+              </Field>
+              <Field label="Projeção (meses)" htmlFor="integ-futuros" error={erros.mesesFuturos?.message} hint="Contas a vencer.">
+                <Input id="integ-futuros" type="number" inputMode="numeric" {...register("mesesFuturos", numero)} />
               </Field>
             </div>
-          </>
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Valor do pagamento" htmlFor="integ-valor" hint="Líquido = o que saiu do caixa; bruto inclui descontos e acréscimos.">
-            <Controller
-              control={control}
-              name="valorPagamento"
-              render={({ field }) => (
-                <SelectField
-                  id="integ-valor"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={[
-                    { value: "liquido", label: "Líquido (recomendado)" },
-                    { value: "bruto", label: "Bruto" },
-                  ]}
+            {sienge && (
+              <>
+                <Field label="Meses por consulta" htmlFor="integ-bloco" error={erros.mesesPorConsulta?.message} hint="Quanto maior, menos consultas gastas. Diminua se o Sienge demorar a responder.">
+                  <Input id="integ-bloco" type="number" inputMode="numeric" min={1} max={12} {...register("mesesPorConsulta", numero)} />
+                </Field>
+              </>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Valor do pagamento" htmlFor="integ-valor" hint="Líquido = o que saiu do caixa; bruto inclui descontos e acréscimos.">
+                <Controller
+                  control={control}
+                  name="valorPagamento"
+                  render={({ field }) => (
+                    <SelectField
+                      id="integ-valor"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "liquido", label: "Líquido (recomendado)" },
+                        { value: "bruto", label: "Bruto" },
+                      ]}
+                    />
+                  )}
                 />
-              )}
-            />
-          </Field>
-          <Field label="Escala dos percentuais" htmlFor="integ-escala" hint="Como o ERP informa o % de execução.">
-            <Controller
-              control={control}
-              name="escalaPercentual"
-              render={({ field }) => (
-                <SelectField
-                  id="integ-escala"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={[
-                    { value: "0-100", label: "0 a 100 (ex.: 25 = 25%)" },
-                    { value: "0-1", label: "0 a 1 (ex.: 0,25 = 25%)" },
-                  ]}
+              </Field>
+              <Field label="Escala dos percentuais" htmlFor="integ-escala" hint="Como o ERP informa o % de execução.">
+                <Controller
+                  control={control}
+                  name="escalaPercentual"
+                  render={({ field }) => (
+                    <SelectField
+                      id="integ-escala"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "0-100", label: "0 a 100 (ex.: 25 = 25%)" },
+                        { value: "0-1", label: "0 a 1 (ex.: 0,25 = 25%)" },
+                      ]}
+                    />
+                  )}
                 />
-              )}
-            />
-          </Field>
+              </Field>
+            </div>
+            <Field
+              label="Outros tipos de baixa que são pagamento"
+              htmlFor="integ-baixas"
+              error={erros.tiposBaixaPagos?.message}
+              hint="Pagamento, recebimento e adiantamento já contam. Cancelamento, substituição e parecidos ficam fora do valor pago. Separe por vírgula."
+            >
+              <Input id="integ-baixas" autoComplete="off" placeholder="Ex.: Encontro de contas" {...register("tiposBaixaPagos")} />
+            </Field>
+            <div className="grid gap-3">
+              <label className="flex items-center justify-between gap-3 text-sm">
+                Sincronizar orçamento
+                <Controller control={control} name="sincronizarOrcamento" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar orçamento" />} />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                Sincronizar avanço físico
+                <Controller control={control} name="sincronizarAvanco" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar avanço físico" />} />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm">
+                Sincronizar pedidos, contratos e medições
+                <Controller control={control} name="sincronizarSuprimentos" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar pedidos, contratos e medições" />} />
+              </label>
+            </div>
+            {suprimentos && (
+              <Field
+                label="Previsão do mesmo fornecedor, sem ligação com a compra"
+                htmlFor="integ-previsoes"
+                hint="No contas a pagar pode haver uma previsão que o ERP não liga a nenhum pedido ou contrato. Se for a mesma compra, somar as duas contaria o valor em dobro."
+              >
+                <Controller
+                  control={control}
+                  name="previsoesSemVinculo"
+                  render={({ field }) => (
+                    <SelectField
+                      id="integ-previsoes"
+                      value={field.value}
+                      onChange={field.onChange}
+                      options={[
+                        { value: "descobrir", label: "Não sei: descontar do saldo e avisar" },
+                        { value: "descontar", label: "É a mesma compra: descontar do saldo" },
+                        { value: "somar", label: "É outra compra: somar as duas" },
+                      ]}
+                    />
+                  )}
+                />
+              </Field>
+            )}
+          </fieldset>
         </div>
-        <Field
-          label="Outros tipos de baixa que são pagamento"
-          htmlFor="integ-baixas"
-          error={erros.tiposBaixaPagos?.message}
-          hint="Pagamento, recebimento e adiantamento já contam. Cancelamento, substituição e parecidos ficam fora do valor pago. Separe por vírgula."
-        >
-          <Input id="integ-baixas" autoComplete="off" placeholder="Ex.: Encontro de contas" {...register("tiposBaixaPagos")} />
-        </Field>
-        <div className="grid gap-3">
-          <label className="flex items-center justify-between gap-3 text-sm">
-            Sincronizar orçamento
-            <Controller control={control} name="sincronizarOrcamento" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar orçamento" />} />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            Sincronizar avanço físico
-            <Controller control={control} name="sincronizarAvanco" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar avanço físico" />} />
-          </label>
-          <label className="flex items-center justify-between gap-3 text-sm">
-            Sincronizar pedidos, contratos e medições
-            <Controller control={control} name="sincronizarSuprimentos" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} aria-label="Sincronizar pedidos, contratos e medições" />} />
-          </label>
-        </div>
-        {suprimentos && (
-          <Field
-            label="Previsão do mesmo fornecedor, sem ligação com a compra"
-            htmlFor="integ-previsoes"
-            hint="No contas a pagar pode haver uma previsão que o ERP não liga a nenhum pedido ou contrato. Se for a mesma compra, somar as duas contaria o valor em dobro."
-          >
-            <Controller
-              control={control}
-              name="previsoesSemVinculo"
-              render={({ field }) => (
-                <SelectField
-                  id="integ-previsoes"
-                  value={field.value}
-                  onChange={field.onChange}
-                  options={[
-                    { value: "descobrir", label: "Não sei: descontar do saldo e avisar" },
-                    { value: "descontar", label: "É a mesma compra: descontar do saldo" },
-                    { value: "somar", label: "É outra compra: somar as duas" },
-                  ]}
-                />
-              )}
-            />
-          </Field>
-        )}
-      </fieldset>
+      </details>
     </FormDialog>
   );
 }

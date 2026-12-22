@@ -274,8 +274,8 @@ describe("RLS: categorias (por empresa)", () => {
   });
 });
 
-describe("RLS: tabelas só do administrador", () => {
-  it("integração (credenciais) não é visível a empresa nem cliente", async () => {
+describe("RLS: integração", () => {
+  it("empresa e cliente leem a integração da própria empresa; outra empresa não; só o admin grava", async () => {
     const [criada] = await withScope(fx.ctx.admin, (tx) =>
       tx
         .insert(integracao)
@@ -290,7 +290,13 @@ describe("RLS: tabelas só do administrador", () => {
     );
     expect(criada).toBeDefined();
 
-    for (const quem of ["empresaA", "clienteA", "empresaB", "semVinculo"] as const) {
+    for (const quem of ["empresaA", "clienteA"] as const) {
+      const rows = await withScope(fx.ctx[quem], (tx) =>
+        tx.select({ id: integracao.id }).from(integracao).where(eq(integracao.id, criada!.id)),
+      );
+      expect(rows, quem).toEqual([{ id: criada!.id }]);
+    }
+    for (const quem of ["empresaB", "semVinculo"] as const) {
       const rows = await withScope(fx.ctx[quem], (tx) =>
         tx.select({ id: integracao.id }).from(integracao).where(eq(integracao.id, criada!.id)),
       );
@@ -300,6 +306,10 @@ describe("RLS: tabelas só do administrador", () => {
       tx.select({ id: integracao.id }).from(integracao).where(eq(integracao.id, criada!.id)),
     );
     expect(doAdmin).toHaveLength(1);
+
+    await withScope(fx.ctx.empresaA, (tx) => tx.update(integracao).set({ nome: "não pode" }).where(eq(integracao.id, criada!.id)));
+    const [depois] = await getDb().select({ nome: integracao.nome }).from(integracao).where(eq(integracao.id, criada!.id));
+    expect(depois!.nome).toBe(`Sienge ${fx.tag}`);
 
     await getDb().delete(integracao).where(eq(integracao.id, criada!.id));
   });

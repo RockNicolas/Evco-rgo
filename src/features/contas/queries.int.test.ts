@@ -145,6 +145,24 @@ describe("contas a pagar", () => {
     expect(await listar({ prazo: "vencidas" })).toEqual(["NF-1-1"]);
   });
 
+  it("o alto das colunas escolhe fornecedor e item, e o item mostra só a parte dele", async () => {
+    const tudo = await carregarContasAPagar(fx.ctx.empresaA, f({ prazo: "todas" }), HOJE);
+    expect(tudo.nomes.referente.map((n) => n.nome)).toEqual(expect.arrayContaining(["Cimento", "Equipamentos", "Estacas"]));
+    expect(tudo.nomes.fornecedor.some((n) => n.nome === "Fornecedor 6/1")).toBe(false);
+
+    const item = await carregarContasAPagar(fx.ctx.empresaA, f({ prazo: "todas", referente: ["Estacas"] }), HOJE);
+    expect(resumo(item.lista)).toEqual([["NF-1-2", "2027-01-05", 200]]);
+    expect(item.totais.total).toBe(1180_00);
+    expect(item.nomes.fornecedor.map((n) => n.nome)).toEqual(["Fornecedor 1/2"]);
+
+    const fornecedor = await carregarContasAPagar(fx.ctx.empresaA, f({ prazo: "todas", fornecedor: ["Fornecedor 1/1"] }), HOJE);
+    expect(resumo(fornecedor.lista)).toEqual([["NF-1-1", "2026-12-10", 100]]);
+    expect(fornecedor.nomes.referente.map((n) => n.nome).sort()).toEqual(["Cimento", "Equipamentos"]);
+
+    const ordem = await carregarContasAPagar(fx.ctx.empresaA, f({ prazo: "todas", ordem: "-valor" }), HOJE);
+    expect(ordem.lista.contas.map((c) => c.valor / 100)).toEqual([500, 300, 200, 100, 70, 10]);
+  });
+
   it("unidade e etapa que sobraram de outra obra na URL não filtram nada", async () => {
     const d = await carregarContasAPagar(fx.ctx.empresaA, f({ obra: fx.obraId["A-2"], unidade: "101/1", etapa: fundacao, prazo: "todas" }), HOJE);
     expect(d.filtros).toMatchObject({ unidade: undefined, etapa: undefined });
@@ -201,8 +219,9 @@ describe("isolamento", () => {
       expect(d.lista.contas).toEqual([]);
       expect(d.opcoes.obras.map((o) => o.codigo)).toEqual(["A-1", "A-2"]);
       expect(d.opcoes.unidades).toEqual([]);
+      expect(d.nomes).toEqual({ fornecedor: [], referente: [] });
       const pagas = await carregarContasPagas(fx.ctx.empresaA, resolverPagas(extra, HOJE), HOJE);
-      expect([pagas.totais.pago, pagas.foraDaSoma]).toEqual([0, []]);
+      expect([pagas.totais.pago, pagas.foraDaSoma, pagas.nomes]).toEqual([0, [], { fornecedor: [], referente: [] }]);
     }
   });
 });
@@ -234,6 +253,14 @@ describe("relatório em Excel e PDF", () => {
     if (!r.ok) throw new Error("devia montar");
     expect(r.relatorio).toMatchObject({ titulo: "Contas pagas", filtroDaLista: "Pagamentos de novembro de 2026", soma: 400_00, foraDaSoma: [{ tipo: "Substituição", quantidade: 1, valor: 5_00 }] });
     expect(r.relatorio.resumo[0]).toEqual({ rotulo: "Pago em novembro de 2026", valor: 400_00 });
+  });
+
+  it("o arquivo leva o mesmo recorte das colunas", async () => {
+    const r = await montar("empresaA", { tela: "a_pagar", filtros: f({ prazo: "2027-01-01..2027-01-31", referente: ["Estacas"] }) });
+    if (!r.ok) throw new Error("devia montar");
+    expect(r.relatorio.filtroDaLista).toBe("Vencimento de 01/01/2027 a 31/01/2027");
+    expect(r.relatorio.contas.map((c) => [c.documento, c.valor / 100])).toEqual([["NF-1-2", 200]]);
+    expect(r.relatorio.filtros).toContainEqual({ rotulo: "Referente a", valor: "Estacas" });
   });
 
   it("acima do limite não monta nada: só diz quantas são", async () => {

@@ -15,6 +15,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Vazio } from "@/components/vazio";
 
 type DataTableProps<T> = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,7 +85,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      <div className="rounded-lg border bg-card">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-bloco">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
@@ -144,8 +145,8 @@ export function DataTable<T>({
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">
-                  {emptyMessage}
+                <TableCell colSpan={columns.length} className="p-3">
+                  <Vazio>{emptyMessage}</Vazio>
                 </TableCell>
               </TableRow>
             )}

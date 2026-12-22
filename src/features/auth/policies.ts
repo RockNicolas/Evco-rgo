@@ -21,13 +21,16 @@ const LEITURA_PERMITIDA: ReadonlySet<Resource> = new Set([
   "lancamento",
   "orcamento",
   "relatorio",
+  "importacao",
+  "integracao",
 ]);
 
 /**
  * Matriz de permissões por perfil.
  * - Administrador: tudo.
- * - Empresa e Cliente: somente leitura de dashboards/obras/lançamentos/orçamento e exportação
- *   de relatórios. Nunca gerenciam empresas, usuários, importações, integrações ou auditoria.
+ * - Empresa e Cliente: somente leitura. Veem o modelo de planilha e o andamento da integração
+ *   (cotas BULK/REST, última sincronização). Nunca importam, sincronizam, nem gerenciam
+ *   empresas, usuários ou auditoria.
  * O recorte de QUAIS empresas/obras cada um enxerga é feito por canAccessEmpresa/canAccessObra
  * e, no banco, por RLS.
  */

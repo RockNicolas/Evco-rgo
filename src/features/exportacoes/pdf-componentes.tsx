@@ -1,6 +1,6 @@
 import { Font, G, Line, Polyline, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
-import { formatBRLCompact } from "@/lib/money";
+import { formatBRLCompact, formatDecimalBR } from "@/lib/money";
 import { type MetaRelatorio, textoGeradoEm } from "./meta";
 
 /**
@@ -13,14 +13,14 @@ Font.registerHyphenationCallback((palavra) => [palavra]);
 
 /** As cores das telas (tema claro em globals.css): no papel, a mesma cor quer dizer a mesma coisa. */
 export const COR = {
-  tinta: "#0a3440",
-  suave: "#48626a",
-  linha: "#e1eaec",
-  zebra: "#f7f9fa",
-  cabecalho: "#0a3440",
-  pago: "#0a3440",
-  aPagar: "#0083a3",
-  previsao: "#84bdcd",
+  tinta: "#1b2a41",
+  suave: "#5c6570",
+  linha: "#e4e8ee",
+  zebra: "#f6f8fa",
+  cabecalho: "#1b2a41",
+  pago: "#1b2a41",
+  aPagar: "#3d5a80",
+  previsao: "#8aa0b8",
   pedidos: "#583797",
   entra: "#7d9b1e",
   entraPrevisao: "#c3d38c",
@@ -225,7 +225,7 @@ export function GraficoBarras({
         {comTotal &&
           pontos.map((p, i) => (
             <Text key={`t${i}`} x={margemE + i * grupo + grupo / 2} y={y(topos[i]!) - 3} fill={COR.tinta} textAnchor="middle" style={{ fontSize: 7 }}>
-              {texto(formatBRLCompact(p.valores.reduce((a, v) => a + v, 0)))}
+              {texto(formatDecimalBR(Math.round(p.valores.reduce((a, v) => a + v, 0))))}
             </Text>
           ))}
         {pontos.map((p, i) =>

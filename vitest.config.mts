@@ -31,6 +31,8 @@ export default defineConfig({
         test: {
           name: "integration",
           include: ["src/**/*.int.test.ts"],
+          // Fila própria: os testes enviam e apagam jobs e agendamentos, e o banco é o mesmo do app.
+          env: { PGBOSS_SCHEMA: "pgboss_teste" },
           globalSetup: ["./src/test/global-setup.ts"],
           fileParallelism: false,
           testTimeout: 30_000,

@@ -7,11 +7,11 @@ import { sincronizandoObra } from "@/features/integracoes/andamento";
 import { situacaoFisica } from "@/features/painel/calculos";
 import { comBase, daCarteira } from "@/features/resultado/base";
 import { type ObraEscolhida, escolherObra, obrasVisiveis } from "@/features/resultado/queries";
-import { avancoFisico, lancamento, rgoMensal } from "@/server/db/schema";
+import { avancoFisico, compromisso, lancamento, rgoMensal, solicitacaoCompra } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
 import { type Comparacao, type Pedaco, fisicoDoMes, montarFoto } from "./calculos";
 import type { FiltrosRgo } from "./filtros";
-import { type Foto, guardadoSchema } from "./foto";
+import { type Foto, type FotoV2, guardadoSchema } from "./foto";
 import { type MesesDoRgo, type Vida, conferirAntesDeFechar, escolherMes, mesesDoRgo } from "./meses";
 
 const n = (v: unknown): number => Number(v ?? 0);
@@ -84,7 +84,76 @@ export async function lerPedacos(tx: Tx, ctx: AppContext, obra: ObraEscolhida, m
 
 export async function lerPosicaoDoMes(tx: Tx, ctx: AppContext, obra: ObraEscolhida, mes: Mes, avanco: readonly ComparativoMes[], hoje: string): Promise<PosicaoDoMes> {
   const pedacos = await lerPedacos(tx, ctx, obra, mes, hoje);
-  return montarFoto({ ate: ultimoDia(mes, hoje), pedacos, fisico: fisicoDoMes(avanco, mes), comPedidos: obra.suprimentosLidoEm !== null, erpLidoEm: obra.erpLidoEm });
+  const { foto, depois } = montarFoto({ ate: ultimoDia(mes, hoje), pedacos, fisico: fisicoDoMes(avanco, mes), comPedidos: obra.suprimentosLidoEm !== null, erpLidoEm: obra.erpLidoEm });
+  return { foto: { ...foto, ...(await lerRetrato(tx, ctx, obra, mes, hoje, foto)) }, depois };
+}
+
+/** Datas, receita, custo sem item e suprimentos: o retrato que a versão 2 da foto guarda junto. */
+async function lerRetrato(tx: Tx, ctx: AppContext, obra: ObraEscolhida, mes: Mes, hoje: string, foto: Foto): Promise<Pick<FotoV2, "obra" | "receita" | "apropriacao" | "suprimentos">> {
+  const emAndamento = mes >= mesDe(hoje);
+  const ate = ultimoDia(mes, hoje);
+  const daObra = { obraId: obra.id };
+  const jaRecebido = emAndamento
+    ? sql`situacao = 'realizado'`
+    : sql`situacao = 'realizado' and coalesce(data_liquidacao, data_competencia) <= ${ate}::date`;
+  const noMes = emAndamento ? sql`true` : sql`data_competencia <= ${ate}::date or data_competencia > ${hoje}::date`;
+
+  const [receita] = await linhasDe<{ recebida: string; a_receber: string }>(
+    tx,
+    sql`select
+        coalesce(sum(case when ${jaRecebido} then valor_centavos else 0 end), 0)::bigint as recebida,
+        coalesce(sum(case when not (${jaRecebido}) and (${noMes}) then valor_centavos else 0 end), 0)::bigint as a_receber
+      from ${lancamento}
+      where tipo = 'receita' and classe = 'operacional' and ${daCarteira(ctx, daObra, lancamento)}`,
+  );
+
+  // Mesma regra de `lerPedacos`: no mês que já terminou, o que foi pago depois ainda era custo em aberto.
+  const noCustoDoMes = emAndamento
+    ? sql`true`
+    : sql`(situacao = 'realizado' and pago_em <= ${ate}::date)
+        or (situacao = 'a_realizar' and is_previsao)
+        or competencia <= ${ate}::date
+        or competencia > ${hoje}::date`;
+  const [semItem] = await linhasDe<{ valor: string }>(
+    tx,
+    sql`${comBase(ctx, daObra)}
+      select coalesce(sum(valor), 0)::bigint as valor from fatia
+      where classe = 'operacional' and linha like 'c:%' and (${noCustoDoMes})`,
+  );
+
+  const semEtapa = foto.etapas.filter((e) => e.etapaId === null).reduce((s, e) => s + e.pago + e.aPagar + e.pedidos, 0);
+  let suprimentos: FotoV2["suprimentos"] = null;
+  if (obra.suprimentosLidoEm !== null) {
+    const [compras] = await linhasDe<{ pedidos: number; falta_ped: string; atras_ped: number; contratos: number; falta_con: string; atras_con: number; entra: string }>(
+      tx,
+      sql`select
+          (count(*) filter (where tipo = 'pedido'))::int as pedidos,
+          coalesce(sum(saldo_centavos) filter (where tipo = 'pedido'), 0)::bigint as falta_ped,
+          (count(*) filter (where tipo = 'pedido' and atrasado and saldo_centavos > 0))::int as atras_ped,
+          (count(*) filter (where tipo = 'contrato'))::int as contratos,
+          coalesce(sum(saldo_centavos) filter (where tipo = 'contrato'), 0)::bigint as falta_con,
+          (count(*) filter (where tipo = 'contrato' and atrasado and saldo_centavos > 0))::int as atras_con,
+          coalesce(sum(conta_centavos), 0)::bigint as entra
+        from ${compromisso} where ${daCarteira(ctx, daObra, compromisso)}`,
+    );
+    const [sol] = await linhasDe<{ estimado: string }>(
+      tx,
+      sql`select coalesce(sum(estimado_centavos), 0)::bigint as estimado from ${solicitacaoCompra} where ${daCarteira(ctx, daObra, solicitacaoCompra)}`,
+    );
+    suprimentos = {
+      solicitado: n(sol?.estimado),
+      pedidos: { quantidade: compras?.pedidos ?? 0, falta: n(compras?.falta_ped), atrasados: compras?.atras_ped ?? 0 },
+      contratos: { quantidade: compras?.contratos ?? 0, falta: n(compras?.falta_con), atrasados: compras?.atras_con ?? 0 },
+      entra: n(compras?.entra),
+    };
+  }
+
+  return {
+    obra: { dataInicio: obra.dataInicio, dataFimPrevista: obra.dataFimPrevista, status: obra.status },
+    receita: { contratada: obra.receitaContratadaCentavos, recebida: n(receita?.recebida), aReceber: n(receita?.a_receber) },
+    apropriacao: { semEtapa, semItem: n(semItem?.valor) },
+    suprimentos,
+  };
 }
 
 export async function lerAvanco(tx: Tx, ctx: AppContext, obraId: string): Promise<ComparativoMes[]> {

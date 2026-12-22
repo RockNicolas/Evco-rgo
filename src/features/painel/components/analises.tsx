@@ -16,7 +16,7 @@ export const destinoDaAnalise = (a: Analise, obra: string): string =>
 export function Analises({ analises, obraId }: { analises: Analise[]; obraId: string }) {
   if (analises.length === 0) return null;
   return (
-    <div className="overflow-hidden rounded-md border bg-card">
+    <div className="overflow-hidden rounded-2xl border border-linha bg-card shadow-bloco">
       <ul aria-label="Análises da obra" className="-mr-px -mb-px grid sm:grid-cols-2 xl:grid-cols-3">
         {analises.map((a) => (
           <li key={a.titulo} className="flex gap-2.5 border-r border-b border-linha px-4 py-3">

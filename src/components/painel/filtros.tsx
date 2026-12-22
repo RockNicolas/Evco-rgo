@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useTransition } from "react";
+import { useNavegacaoPendente } from "@/components/navegacao-pendente";
 import { cn } from "@/lib/utils";
 
 /**
@@ -12,11 +13,15 @@ import { cn } from "@/lib/utils";
 export function FormFiltros({ action, children, rotulo }: { action: string; children: ReactNode; rotulo: string }) {
   const router = useRouter();
   const [carregando, iniciar] = useTransition();
+  const navegacao = useNavegacaoPendente();
 
   function enviar(form: HTMLFormElement) {
     const q = new URLSearchParams();
-    for (const [nome, valor] of new FormData(form)) if (typeof valor === "string" && valor.trim() !== "") q.append(nome, valor.trim());
+    // O que se digita perde os espaços das pontas; o campo escondido repete a URL como ela está.
+    const escondidos = new Set(Array.from(form.querySelectorAll<HTMLInputElement>("input[type=hidden]"), (campo) => campo.name));
+    for (const [nome, valor] of new FormData(form)) if (typeof valor === "string" && valor.trim() !== "") q.append(nome, escondidos.has(nome) ? valor : valor.trim());
     const texto = q.toString();
+    navegacao.iniciar();
     iniciar(() => router.push(texto ? `${action}?${texto}` : action, { scroll: false }));
   }
 
@@ -26,7 +31,7 @@ export function FormFiltros({ action, children, rotulo }: { action: string; chil
       action={action}
       aria-label={rotulo}
       aria-busy={carregando}
-      className={cn("flex flex-wrap items-center gap-2 transition-opacity", carregando && "opacity-60")}
+      className={cn("flex flex-wrap items-center gap-2 transition-opacity", carregando && "pointer-events-none opacity-60")}
       onSubmit={(e) => {
         e.preventDefault();
         enviar(e.currentTarget);

@@ -1,13 +1,19 @@
 import { z } from "zod";
 import { FAIXAS_VENCIMENTO } from "@/features/dashboards/faixas";
-import { CATEGORIA_GRUPOS, CUSTO_NATUREZAS } from "@/lib/domain";
+import { CATEGORIA_GRUPOS, CUSTO_NATUREZAS, OBRA_STATUS } from "@/lib/domain";
 
 const centavos = z.number().int();
 const bps = z.number().int();
 const mes = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
-/** Todos os números do RGO de um mês. No mês aberto é refeita a cada leitura; no fechado é a que ficou guardada. */
-const fotoSchema = z.object({
+const compras = z.object({
+  quantidade: z.number().int(),
+  falta: centavos,
+  atrasados: z.number().int(),
+});
+
+/** Números da versão 1: o que o RGO mostrou até o fechamento passar a guardar o retrato da obra. */
+const fotoV1Schema = z.object({
   /** Último dia que conta: o fim do mês ou, no mês em andamento, o dia da leitura. */
   ate: z.iso.date(),
   /** O mesmo formato das outras telas (`LinhaEtapa`), com o nome que a etapa tinha no dia. */
@@ -48,17 +54,59 @@ const fotoSchema = z.object({
   erpLidoEm: z.iso.datetime().nullable(),
 });
 
+/** Retrato da obra no dia da foto: datas, receita, apropriação e suprimentos. */
+const retratoSchema = z.object({
+  obra: z.object({
+    dataInicio: z.iso.date().nullable(),
+    dataFimPrevista: z.iso.date().nullable(),
+    status: z.enum(OBRA_STATUS),
+  }),
+  receita: z.object({
+    contratada: centavos.nullable(),
+    recebida: centavos,
+    aReceber: centavos,
+  }),
+  apropriacao: z.object({
+    /** Comprometido sem etapa do orçamento. */
+    semEtapa: centavos,
+    /** Custo (pago e a pagar) sem item do orçamento. */
+    semItem: centavos,
+  }),
+  /** null = a obra não traz pedidos nem contratos. */
+  suprimentos: z
+    .object({
+      solicitado: centavos,
+      pedidos: compras,
+      contratos: compras,
+      entra: centavos,
+    })
+    .nullable(),
+});
+
+/** Todos os números do RGO de um mês. No mês aberto é refeita a cada leitura; no fechado é a que ficou guardada. */
+export const fotoSchema = fotoV1Schema.merge(retratoSchema.partial());
+
 export type Foto = z.infer<typeof fotoSchema>;
+export type FotoV2 = z.infer<typeof fotoV1Schema> & z.infer<typeof retratoSchema>;
+
+export const fotoCompleta = (f: Foto): f is FotoV2 => f.obra !== undefined && f.receita !== undefined && f.apropriacao !== undefined && f.suprimentos !== undefined;
 
 /**
  * O que fica no banco quando o mês é fechado. As fotos guardadas não são refeitas: mudar o formato ou o sentido de
  * um campo pede uma `versao` nova, sem deixar de ler a antiga como ela foi guardada.
  */
-export const guardadoSchema = z.object({
-  versao: z.literal(1),
-  foto: fotoSchema,
-  /** Só no primeiro fechamento da obra: o mês anterior não tem foto própria, e uma conta atrasada mudaria a comparação. */
-  anterior: z.object({ mes, foto: fotoSchema }).nullable(),
-});
+export const guardadoSchema = z.union([
+  z.object({
+    versao: z.literal(1),
+    foto: fotoV1Schema,
+    /** Só no primeiro fechamento da obra: o mês anterior não tem foto própria, e uma conta atrasada mudaria a comparação. */
+    anterior: z.object({ mes, foto: fotoV1Schema }).nullable(),
+  }),
+  z.object({
+    versao: z.literal(2),
+    foto: fotoV1Schema.merge(retratoSchema),
+    anterior: z.object({ mes, foto: fotoSchema }).nullable(),
+  }),
+]);
 
 export type Guardado = z.infer<typeof guardadoSchema>;

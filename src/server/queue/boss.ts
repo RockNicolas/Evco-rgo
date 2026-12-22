@@ -34,7 +34,7 @@ const globais = globalThis as unknown as { __rgoBossProdutor?: Promise<PgBoss> }
  */
 export function getBoss(): Promise<PgBoss> {
   globais.__rgoBossProdutor ??= (async () => {
-    const boss = new PgBoss({ connectionString: getEnv().DATABASE_URL, supervise: false, schedule: false, max: 3 });
+    const boss = new PgBoss({ connectionString: getEnv().DATABASE_URL, schema: getEnv().PGBOSS_SCHEMA, supervise: false, schedule: false, max: 3 });
     boss.on("error", (erro) => console.error("[fila] erro no pg-boss:", erro.message));
     await boss.start();
     await garantirFilas(boss);

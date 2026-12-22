@@ -5,6 +5,7 @@ import { getDb } from "@/server/db/client";
 import {
   auditoria,
   categoria,
+  integracao,
   lancamento,
   member,
   obra,
@@ -145,6 +146,7 @@ export async function createTenantFixture() {
     async cleanup() {
       const empresas = [ids.empresaA, ids.empresaB];
       await db.delete(lancamento).where(inArray(lancamento.empresaId, empresas));
+      await db.delete(integracao).where(inArray(integracao.empresaId, empresas));
       await db.delete(obra).where(inArray(obra.empresaId, empresas)); // cascata em etapa/orcamento/avanco/obra_acesso
       await db.delete(categoria).where(inArray(categoria.empresaId, empresas));
       await db.delete(auditoria).where(inArray(auditoria.empresaId, empresas));

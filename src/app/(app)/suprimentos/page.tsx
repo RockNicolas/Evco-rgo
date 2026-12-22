@@ -14,8 +14,9 @@ import { ROTA, TabelaDeCompras } from "@/features/suprimentos/components/tabela-
 import { TabelaDeSolicitacoes } from "@/features/suprimentos/components/tabela-solicitacoes";
 import { filtrosSuprimentosSchema } from "@/features/suprimentos/filtros";
 import { type DadosDeSuprimentos, type Pagina, carregarSuprimentos } from "@/features/suprimentos/queries";
-import { formatBRL, formatBRLCurto } from "@/lib/money";
+import { formatBRL } from "@/lib/money";
 import { umValorPorParam } from "@/lib/url";
+import { Vazio } from "@/components/vazio";
 
 export const metadata = { title: "Suprimentos — EVCO" };
 
@@ -42,17 +43,17 @@ export default async function SuprimentosPage({ searchParams }: PageProps<"/supr
           </div>
         )}
       </BarraDaTela>
-      {!d ? <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota={ROTA} /> : d.obra.suprimentosLidoEm === null ? <SemLeitura admin={ctx.isAdmin} /> : <Compras d={d} admin={ctx.isAdmin} />}
+      {!d ? <SemObra admin={ctx.isAdmin} temObras={obras.length > 0} rota={ROTA} perfil={ctx.perfil} /> : d.obra.suprimentosLidoEm === null ? <SemLeitura admin={ctx.isAdmin} /> : <Compras d={d} admin={ctx.isAdmin} />}
     </>
   );
 }
 
 const SemLeitura = ({ admin }: { admin: boolean }) => (
-  <p className="rounded-md border bg-card px-4 py-6 text-sm text-muted-foreground">
+  <p className="rounded-2xl border border-linha bg-card shadow-bloco px-4 py-6 text-sm text-muted-foreground">
     Esta obra não traz pedidos, contratos nem solicitações: eles vêm do Sienge.{" "}
     {admin && (
       <>
-        Vincule a obra em <Link href="/admin/integracoes" className="underline underline-offset-4">Integrações</Link>, deixe ligada a leitura de pedidos e contratos e sincronize.
+        Vincule a obra em <Link href="/integracoes" className="underline underline-offset-4">Integrações</Link>, deixe ligada a leitura de pedidos e contratos e sincronize.
       </>
     )}
   </p>
@@ -76,10 +77,10 @@ function Compras({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) {
       <Numeros
         rotulo="Totais de suprimentos"
         itens={[
-          { rotulo: "Solicitado", valor: formatBRLCurto(s.estimado), detalhe: `${filtrado ? "Na obra inteira. " : ""}Ainda não é compromisso` },
+          { rotulo: "Solicitado", valor: formatBRL(s.estimado), detalhe: `${filtrado ? "Na obra inteira. " : ""}Ainda não é compromisso` },
           {
             rotulo: "Pedidos a entregar",
-            valor: formatBRLCurto(r.pedido.falta),
+            valor: formatBRL(r.pedido.falta),
             detalhe: (
               <>
                 {contar(r.pedido.quantidade, "pedido", "pedidos")}
@@ -87,8 +88,8 @@ function Compras({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) {
               </>
             ),
           },
-          { rotulo: "Contratos a medir", valor: formatBRLCurto(r.contrato.falta), detalhe: contar(r.contrato.quantidade, "contrato", "contratos") },
-          { rotulo: "Entra no comprometido", valor: formatBRLCurto(r.conta.entra), detalhe: "Sem repetir o que já está no contas a pagar" },
+          { rotulo: "Contratos a medir", valor: formatBRL(r.contrato.falta), detalhe: contar(r.contrato.quantidade, "contrato", "contratos") },
+          { rotulo: "Entra no comprometido", valor: formatBRL(r.conta.entra), detalhe: "Sem repetir o que já está no contas a pagar" },
         ]}
       />
 
@@ -97,12 +98,12 @@ function Compras({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) {
       {/* Lado a lado só quando cabem inteiras: depende da largura do conteúdo, com o menu aberto ou recolhido. */}
       <div className="@container grid gap-4">
         <div className="grid items-start gap-4 @5xl:grid-cols-2">
-          <Bloco titulo="Pedidos de compra" nota="em reais, sem centavos">
+          <Bloco titulo="Pedidos de compra" nota="em reais">
             {d.pedidos.total === 0 ? vazio("Nenhum pedido a entregar") : <TabelaDeCompras tipo="pedido" lista={d.pedidos} resumo={r.pedido} {...tabela} />}
             {filtrado && d.pedidos.total > 0 && <p className="text-xs text-muted-foreground">Valor e entregue são do pedido inteiro. Falta é só a parte do filtro.</p>}
             {paginas(d.pedidos, "pedidos")}
           </Bloco>
-          <Bloco titulo="Contratos" nota="em reais, sem centavos">
+          <Bloco titulo="Contratos" nota="em reais">
             {d.contratos.total === 0 ? vazio("Nenhum contrato a medir") : <TabelaDeCompras tipo="contrato" lista={d.contratos} resumo={r.contrato} {...tabela} />}
             {filtrado && d.contratos.total > 0 && <p className="text-xs text-muted-foreground">Valor e medido são do contrato inteiro. Falta é só a parte do filtro.</p>}
             {r.contrato.aLiberar > 0 && !filtrado && <p className="text-xs text-muted-foreground">Falta inclui {formatBRL(r.contrato.aLiberar)} já medidos que ainda não viraram título.</p>}
@@ -111,8 +112,8 @@ function Compras({ d, admin }: { d: DadosDeSuprimentos; admin: boolean }) {
         </div>
 
         <div className="grid items-start gap-4 @5xl:grid-cols-2">
-          <Bloco titulo="Solicitações abertas" nota={filtrado ? "da obra inteira, em reais" : "em reais, sem centavos"}>
-            {s.total === 0 ? <p className="py-6 text-sm text-muted-foreground">Nenhuma solicitação aberta.</p> : <TabelaDeSolicitacoes s={s} />}
+          <Bloco titulo="Solicitações abertas" nota={filtrado ? "da obra inteira, em reais" : "em reais"}>
+            {s.total === 0 ? <Vazio>Nenhuma solicitação aberta.</Vazio> : <TabelaDeSolicitacoes s={s} />}
             {s.semEstimativa > 0 && <p className="text-xs text-muted-foreground">{contar(s.semEstimativa, "item sem estimativa fica", "itens sem estimativa ficam")} fora do total.</p>}
             {paginas(s, "solicitacoes")}
           </Bloco>

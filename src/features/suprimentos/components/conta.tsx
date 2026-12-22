@@ -29,7 +29,7 @@ export function ContaDoComprometido({ conta: c, falta, titulo = null, comBarra =
   return (
     <div className="grid gap-3">
       {comBarra && c.falta > 0 && (
-        <div aria-hidden className="flex h-4 gap-px overflow-hidden">
+        <div aria-hidden className="flex h-4 gap-px overflow-hidden rounded-full">
           {c.entra > 0 && <div className={FUNDO.pedidos} style={largura(c.entra)} />}
           {presentes.map((m) => (
             <div key={m.campo} className={FUNDO[m.cor]} style={largura(c[m.campo])} />

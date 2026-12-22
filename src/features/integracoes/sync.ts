@@ -6,9 +6,10 @@ import { getDb } from "@/server/db/client";
 import { getEnv } from "@/server/env";
 import { integracao, integracaoObra, obra, sincronizacao } from "@/server/db/schema";
 import { EXECUCAO_PRESA_MINUTOS } from "./andamento";
-import { type ConfigIntegracao, lerConfig } from "./config";
+import { lerConfig } from "./config";
+import { cotasDoDia } from "./cota";
 import { descriptografar } from "./crypto";
-import { ContadorChamadas, type CotaDiaria } from "./erp/contador";
+import { ContadorChamadas } from "./erp/contador";
 import { type TipoJanela, consultasDaSincronizacao, hojeISO, janelaDaSincronizacao } from "./erp/periodos";
 import { type AmbienteAdapter, type FabricaAdapter, criarAdapter } from "./erp/registro";
 import { mensagemDeErro } from "./sienge/adapter";
@@ -200,18 +201,6 @@ async function refazerContaDasCompras(db: Db, integracaoId: string): Promise<voi
     const obras = await tx.selectDistinct({ id: integracaoObra.obraId }).from(integracaoObra).where(eq(integracaoObra.integracaoId, integracaoId));
     await recalcularCompromissos(tx, obras.map((o) => o.id));
   });
-}
-
-/** Tetos do dia e o que já foi gasto hoje (Brasília) em todas as integrações do mesmo endereço: a cota é do cliente no ERP. */
-async function cotasDoDia(db: Db, erp: string, endereco: string, config: ConfigIntegracao): Promise<Record<"rest" | "bulk", CotaDiaria>> {
-  const [r] = (
-    await db.execute(sql`
-      select coalesce(sum(s.chamadas_bulk), 0)::int as bulk, coalesce(sum(s.chamadas_rest), 0)::int as rest
-      from sincronizacao s join integracao i on i.id = s.integracao_id
-      where i.erp = ${erp}::erp and lower(i.endereco) = lower(${endereco})
-        and s.iniciada_em >= date_trunc('day', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo'`)
-  ).rows as { bulk: number; rest: number }[];
-  return { bulk: { limite: config.limiteBulkDia, usadasHoje: r?.bulk ?? 0 }, rest: { limite: config.limiteRestDia, usadasHoje: r?.rest ?? 0 } };
 }
 
 /** Se a última execução do mesmo tipo parou pela cota, as consultas que ela já tinha feito. */

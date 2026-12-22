@@ -21,8 +21,8 @@ import {
   testarConexaoIntegracao,
 } from "./service";
 
-const REVALIDAR = ["/admin/integracoes"];
-const aoDetalhe = (id: string) => [...REVALIDAR, `/admin/integracoes/${id}`];
+const REVALIDAR = ["/integracoes", "/admin/integracoes"];
+const aoDetalhe = (id: string) => [...REVALIDAR, `/integracoes/${id}`, `/admin/integracoes/${id}`];
 const schemaId = z.object({ id: z.uuid() });
 
 /** O agendamento é um "extra": se a fila estiver fora do ar a integração é salva mesmo assim (o worker reconcilia ao subir). */

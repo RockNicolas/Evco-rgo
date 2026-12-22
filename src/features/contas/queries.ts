@@ -1,19 +1,20 @@
-import { type SQL, and, sql } from "drizzle-orm";
+import { type SQL, and, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { AppContext } from "@/features/auth/context";
 import { type Vencimentos, agruparPorFaixa } from "@/features/dashboards/faixas";
-import { type Mes, adicionarMeses, diasEntre, mesDe, mesesEntre, primeiroDiaDoMes, ultimoDiaDoMes } from "@/features/dashboards/periodo";
+import { type Mes, adicionarMeses, diasEntre, mesDe, mesesEntre } from "@/features/dashboards/periodo";
 import { type Recorte, comBase, daCarteira, doRecorte } from "@/features/resultado/base";
 import { type EtapaOpcao, type ObraEscolhida, type Unidade, etapasDaObra, obrasVisiveis, soDaObra, unidadesDaObra } from "@/features/resultado/queries";
 import type { LancamentoClasse } from "@/lib/domain";
 import { baixaSemPagamento } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
-import { type FiltrosAPagar, type FiltrosPagas, intervaloDoPrazo, mesesDoGrafico } from "./filtros";
+import { type ColunaComNomes, type ColunaComOrdem, type Intervalo, MAX_NOMES_NA_LISTA, type NomeDaColuna, ORDEM_PADRAO, type Ordem, SEM_FORNECEDOR, type TelaDeContas } from "./colunas";
+import { type FiltrosAPagar, type FiltrosPagas, intervaloDasPagas, intervaloDoPrazo, mesesDoGrafico } from "./filtros";
 
 /**
  * Contas a pagar e contas pagas. Uma linha da tela é um DOCUMENTO: a parcela do ERP pode estar gravada em
  * várias linhas (uma por centro de custo e categoria) e em várias fatias (uma por item do orçamento), e
- * aqui elas voltam a ser uma conta só. Com filtro de unidade ou etapa, o valor é só a parte dela.
+ * aqui elas voltam a ser uma conta só. Com filtro de unidade, etapa ou "referente a", o valor é só a parte dele.
  *
  * Entra tudo o que é saída de dinheiro, inclusive o que fica fora do custo da obra (devolução a sócios),
  * que aparece somado à parte para a conta fechar com o painel.
@@ -66,7 +67,7 @@ const emAberto = (f: FiltrosAPagar): SQL =>
 
 const pagas = (f: FiltrosPagas): SQL => and(sql`situacao = 'realizado' and movimenta_caixa`, doRecorte(recorteDe(f)), busca(f.q))!;
 
-const entre = (coluna: SQL, i: { de?: string; ate?: string }): SQL =>
+const entre = (coluna: SQL, i: Intervalo): SQL =>
   and(i.de ? sql`${coluna} >= ${i.de}::date` : undefined, i.ate ? sql`${coluna} <= ${i.ate}::date` : undefined) ?? sql`true`;
 
 /** Junta as fatias de volta em documentos. `data` separa pagamentos do mesmo título em dias diferentes. */
@@ -79,6 +80,53 @@ const documentos = (data: SQL, onde: SQL): SQL => sql`(
     max(classe::text) filter (where classe <> 'operacional') as fora, sum(valor)::bigint as valor
   from fatia where ${onde} group by documento_chave, obra_id, ${data}, is_previsao
 ) d`;
+
+type NomesEscolhidos = { [C in ColunaComNomes]?: string[] };
+const FORNECEDOR = sql`coalesce(contraparte, ${SEM_FORNECEDOR})`;
+
+/** Os nomes escolhidos no alto das colunas. Uma conta com vários itens fica só com a parte dos escolhidos. */
+const dosNomes = (f: NomesEscolhidos): SQL | undefined => and(f.fornecedor && inArray(FORNECEDOR, f.fornecedor), f.referente && inArray(sql`referente`, f.referente));
+
+export type NomesDasColunas = Record<ColunaComNomes, NomeDaColuna[]>;
+
+/**
+ * Os nomes de cada coluna: primeiro os escolhidos, depois do que mais soma para o que menos soma. O que foi
+ * escolhido numa coluna recorta a outra, nunca ela mesma.
+ */
+async function nomesDasColunas(tx: Tx, base: SQL, onde: SQL, f: NomesEscolhidos): Promise<NomesDasColunas> {
+  const linhas = await linhasDe<{ fornecedor: string | null; referente: string | null; do_fornecedor: string | null; do_referente: string | null }>(
+    tx,
+    sql`${base} select fornecedor, referente,
+        (sum(valor) filter (where ${f.referente ? inArray(sql`referente`, f.referente) : sql`true`}))::bigint as do_fornecedor,
+        (sum(valor) filter (where ${f.fornecedor ? inArray(sql`fornecedor`, f.fornecedor) : sql`true`}))::bigint as do_referente
+      from (select ${FORNECEDOR} as fornecedor, referente, valor from fatia where ${onde}) x
+      group by grouping sets ((fornecedor), (referente))`,
+  );
+  const daColuna = (coluna: ColunaComNomes, valor: "do_fornecedor" | "do_referente"): NomeDaColuna[] => {
+    // Escolhido que não soma mais nada (mudou o mês, por exemplo) continua na lista, para poder ser desmarcado.
+    const valores = new Map((f[coluna] ?? []).map((nome) => [nome, 0]));
+    const escolhidos = new Set(valores.keys());
+    for (const l of linhas) if (l[coluna] !== null && l[valor] !== null) valores.set(l[coluna], n(l[valor]));
+    return [...valores]
+      .map(([nome, valor]) => ({ nome, valor }))
+      .sort((a, b) => Number(escolhidos.has(b.nome)) - Number(escolhidos.has(a.nome)) || b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"))
+      .slice(0, MAX_NOMES_NA_LISTA);
+  };
+  return { fornecedor: daColuna("fornecedor", "do_fornecedor"), referente: daColuna("referente", "do_referente") };
+}
+
+const COLUNA: Record<ColunaComOrdem, SQL> = {
+  data: sql`d.data`,
+  fornecedor: sql`d.contraparte collate "pt-BR-x-icu"`,
+  referente: sql`d.referente collate "pt-BR-x-icu"`,
+  valor: sql`d.valor`,
+};
+
+/** A ordem pedida; empate segue a data, como a tela abre, e o maior valor. Os últimos só garantem que nenhuma conta repita ou suma entre as páginas. */
+function ordenar(tela: TelaDeContas, ordem: Ordem = ORDEM_PADRAO[tela]): SQL {
+  const por = (o: Ordem) => sql`${COLUNA[o.replace("-", "") as ColunaComOrdem]} ${sql.raw(o.startsWith("-") ? "desc" : "asc")} nulls last`;
+  return sql`${por(ordem)}, ${por(ORDEM_PADRAO[tela])}, d.valor desc, d.chave, d.obra_id, d.is_previsao`;
+}
 
 async function listar(tx: Tx, base: SQL, docs: SQL, ordem: SQL, pagina: number, tamanho: number) {
   const [t] = await linhasDe<{ total: number; soma: string }>(tx, sql`${base} select count(*)::int as total, coalesce(sum(valor), 0)::bigint as soma from ${docs}`);
@@ -144,14 +192,15 @@ export type ContasAPagar = {
   prazos: Vencimentos;
   totais: { vencidas: number; comNota: number; previsao: number; total: number; foraDoCusto: number };
   lista: ListaContas;
+  nomes: NomesDasColunas;
 };
 
-const ORDEM_A_PAGAR = sql`d.data nulls last, d.valor desc, d.chave`;
-const ORDEM_PAGAS = sql`d.data desc, d.valor desc, d.chave`;
+/** O que a lista pode mostrar, antes dos nomes escolhidos no alto das colunas. */
+const noPrazo = (f: FiltrosAPagar, hoje: string): SQL => and(emAberto(f), entre(sql`vencimento`, intervaloDoPrazo(f.prazo, hoje)))!;
+const noPeriodo = (f: FiltrosPagas): SQL => and(pagas(f), entre(sql`pago_em`, intervaloDasPagas(f)))!;
 
-const listaAPagar = (f: FiltrosAPagar, hoje: string) => documentos(sql`vencimento`, and(emAberto(f), entre(sql`vencimento`, intervaloDoPrazo(f.prazo, hoje)))!);
-const doMes = (mes: Mes) => ({ de: primeiroDiaDoMes(mes), ate: ultimoDiaDoMes(mes) });
-const listaPagas = (f: FiltrosPagas) => documentos(sql`pago_em`, and(pagas(f), entre(sql`pago_em`, doMes(f.mes)))!);
+const listaAPagar = (f: FiltrosAPagar, hoje: string) => documentos(sql`vencimento`, and(noPrazo(f, hoje), dosNomes(f))!);
+const listaPagas = (f: FiltrosPagas) => documentos(sql`pago_em`, and(noPeriodo(f), dosNomes(f))!);
 
 export async function carregarContasAPagar(ctx: AppContext, pedido: FiltrosAPagar, hoje: string): Promise<ContasAPagar> {
   return withScope(ctx, async (tx) => {
@@ -179,12 +228,13 @@ export async function carregarContasAPagar(ctx: AppContext, pedido: FiltrosAPaga
         total: soma(() => true),
         foraDoCusto: soma(() => true, "fora"),
       },
-      lista: await listar(tx, base, listaAPagar(f, hoje), ORDEM_A_PAGAR, f.pagina, TAMANHO_PAGINA),
+      lista: await listar(tx, base, listaAPagar(f, hoje), ordenar("a_pagar", f.ordem), f.pagina, TAMANHO_PAGINA),
+      nomes: await nomesDasColunas(tx, base, noPrazo(f, hoje), f),
     };
   });
 }
 
-export type BaixaDoMes = { tipo: string; quantidade: number; valor: number };
+export type BaixaDoPeriodo = { tipo: string; quantidade: number; valor: number };
 
 export type ContasPagas = {
   filtros: FiltrosPagas;
@@ -195,9 +245,10 @@ export type ContasPagas = {
   meses: { mes: Mes; valor: number }[];
   /** `doOrcado` = a parte do custo pago nas obras que têm orçamento: é ela que se compara com `orcado`. */
   totais: { pago: number; foraDoCusto: number; orcado: number; doOrcado: number; doMes: number; doMesAnterior: number };
-  /** Baixas do mês que não são pagamento (da obra inteira: elas não são divididas por unidade nem etapa). */
-  foraDaSoma: BaixaDoMes[];
+  /** Baixas do mês ou do período que não são pagamento (da obra inteira: elas não são divididas por unidade nem etapa). */
+  foraDaSoma: BaixaDoPeriodo[];
   lista: ListaContas;
+  nomes: NomesDasColunas;
 };
 
 /** Do primeiro mês com pagamento ao atual, sempre com o escolhido; datas absurdas não esticam a lista. */
@@ -226,12 +277,11 @@ export async function carregarContasPagas(ctx: AppContext, pedido: FiltrosPagas,
     );
     const [o] = await linhasDe<{ total: string }>(tx, sql`${base} select coalesce(sum(valor), 0)::bigint as total from orcada where ${doRecorte(recorteDe(f))}`);
     const b = alias(baixaSemPagamento, "b");
-    const { de, ate } = doMes(f.mes);
     const fora = await linhasDe<{ tipo: string; quantidade: number; valor: string }>(
       tx,
       sql`select b.tipo_baixa as tipo, count(distinct (b.integracao_id, b.titulo, b.parcela, split_part(b.id_origem, ':', 3)))::int as quantidade, sum(b.valor_centavos)::bigint as valor
         from baixa_sem_pagamento b
-        where b.tipo = 'custo' and ${daCarteira(ctx, recorteDe(f), b)} and b.data_baixa between ${de}::date and ${ate}::date
+        where b.tipo = 'custo' and ${daCarteira(ctx, recorteDe(f), b)} and ${entre(sql`b.data_baixa`, intervaloDasPagas(f))}
         group by b.tipo_baixa order by 3 desc`,
     );
 
@@ -251,7 +301,8 @@ export async function carregarContasPagas(ctx: AppContext, pedido: FiltrosPagas,
         doMesAnterior: valorDo.get(adicionarMeses(f.mes, -1)) ?? 0,
       },
       foraDaSoma: fora.map((x) => ({ tipo: x.tipo, quantidade: x.quantidade, valor: n(x.valor) })),
-      lista: await listar(tx, base, listaPagas(f), ORDEM_PAGAS, f.pagina, TAMANHO_PAGINA),
+      lista: await listar(tx, base, listaPagas(f), ordenar("pagas", f.ordem), f.pagina, TAMANHO_PAGINA),
+      nomes: await nomesDasColunas(tx, base, noPeriodo(f), f),
     };
   });
 }
@@ -265,9 +316,8 @@ export async function contasParaExportar(
   return withScope(ctx, async (tx) => {
     const op = await opcoes(tx, ctx, pedido.filtros.obra);
     const base = comBase(ctx, recorteDe(pedido.filtros));
-    const [docs, ordem] =
-      pedido.tela === "a_pagar" ? [listaAPagar(soDaObra(pedido.filtros, op), pedido.hoje), ORDEM_A_PAGAR] : [listaPagas(soDaObra(pedido.filtros, op)), ORDEM_PAGAS];
-    const lista = await listar(tx, base, docs, ordem, 1, limite);
+    const docs = pedido.tela === "a_pagar" ? listaAPagar(soDaObra(pedido.filtros, op), pedido.hoje) : listaPagas(soDaObra(pedido.filtros, op));
+    const lista = await listar(tx, base, docs, ordenar(pedido.tela, pedido.filtros.ordem), 1, limite);
     return { ...lista, opcoes: op, excedeLimite: lista.total > limite };
   });
 }

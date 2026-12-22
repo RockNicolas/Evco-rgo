@@ -44,6 +44,27 @@ export const configIntegracaoSchema = z.object({
 
 export type ConfigIntegracao = z.infer<typeof configIntegracaoSchema>;
 
+/**
+ * Pacotes de API do Sienge: consultas por dia de cada tipo.
+ * Fonte: https://api.sienge.com.br/v1/docs/general/pacotes-de-apis.html (conferida em 22/12/2026).
+ */
+export const PLANOS_API_SIENGE = [
+  { value: "free", label: "Free", rest: 100, bulk: 10 },
+  { value: "start", label: "Start", rest: 1_000, bulk: 20 },
+  { value: "special", label: "Special", rest: 2_500, bulk: 50 },
+  { value: "essencial", label: "Essencial", rest: 5_000, bulk: 100 },
+  { value: "enterprise", label: "Enterprise", rest: 10_000, bulk: 200 },
+  { value: "business", label: "Business", rest: 30_000, bulk: 600 },
+  { value: "ultimate", label: "Ultimate", rest: 75_000, bulk: 28_800 },
+  { value: "infinity", label: "Infinity", rest: 200_000, bulk: 40_000 },
+] as const;
+
+/** Qual pacote os limites salvos representam. O que não bate com nenhum é "outro". */
+export function planoPelosLimites(rest: number | null, bulk: number | null): (typeof PLANOS_API_SIENGE)[number]["value"] | "sem_limite" | "outro" {
+  if (rest === null && bulk === null) return "sem_limite";
+  return PLANOS_API_SIENGE.find((p) => p.rest === rest && p.bulk === bulk)?.value ?? "outro";
+}
+
 /** Lê o jsonb do banco aplicando os padrões. Config inválida cai nos padrões (nunca quebra a sincronização). */
 export function lerConfig(bruto: unknown): ConfigIntegracao {
   const r = configIntegracaoSchema.safeParse(bruto ?? {});

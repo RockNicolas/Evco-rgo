@@ -12,7 +12,7 @@ export async function entrar(page: Page, email: string, senha: string = E2E.senh
 
 /** Escolhe uma opção num Select do shadcn (Radix): abre o combobox pelo rótulo e clica na opção. */
 export async function escolher(page: Page, rotulo: string, opcao: string | RegExp) {
-  await page.getByRole("combobox", { name: rotulo }).click();
+  await page.getByRole("combobox", { name: rotulo, exact: true }).click();
   await page.getByRole("option", { name: opcao }).click();
 }
 
@@ -27,3 +27,8 @@ export async function baixar(page: Page, formato: "Excel" | "PDF") {
 
 /** Sufixo curto e único por execução, para criar registros sem colidir com execuções anteriores. */
 export const sufixo = () => Date.now().toString(36).slice(-6);
+
+/** A lista de obras pagina. A busca deixa a obra pedida na primeira página. */
+export async function buscarObra(page: Page, nome: string) {
+  await page.getByPlaceholder("Buscar obra...").fill(nome);
+}

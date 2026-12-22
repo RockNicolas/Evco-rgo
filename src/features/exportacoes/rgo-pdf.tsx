@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { FAIXAS_VENCIMENTO, rotuloDaColuna } from "@/features/dashboards/faixas";
 import { acimaDoOrcado } from "@/features/resultado/calculos";
 import { PARTE_DO_ORCADO } from "@/features/resultado/components/barra-do-orcado";
-import { type BarraDeInsumo, type LinhaDoQuadro, PARTES_DO_INSUMO, barrasDeInsumo, maiorBarra, quadroFinanceiro, quadroTecnico } from "@/features/rgo/calculos";
-import type { Foto } from "@/features/rgo/foto";
+import { type BarraDeInsumo, type LinhaDoQuadro, PARTES_DO_INSUMO, barrasDeInsumo, maiorBarra, orcadoPorEtapa, quadroFinanceiro, quadroTecnico } from "@/features/rgo/calculos";
+import { type Foto, fotoCompleta } from "@/features/rgo/foto";
 import type { RgoDoMes } from "@/features/rgo/queries";
-import { type Unidade, nomeDoMes, observacoesDoRgo, semEtapaAcima, situacaoDoRgo, textoDaMudanca, textoDoExcesso, textoDoValor, unidadeDoRgo } from "@/features/rgo/textos";
+import { type Unidade, nomeDoMes, numerosDoRetrato, observacoesDoRgo, semEtapaAcima, situacaoDoRgo, textoDaMudanca, textoDoExcesso, textoDoPrazo, textoDoValor, unidadeDoRgo } from "@/features/rgo/textos";
 import { formatDateBR } from "@/lib/dates";
-import { formatBRL, formatBRLCurto } from "@/lib/money";
+import { formatBRL, formatDecimalBR } from "@/lib/money";
+import { formatPct } from "@/lib/percent";
 import type { MetaRelatorio } from "./meta";
 import { COR, Rodape, Tabela, s, texto } from "./pdf-componentes";
 
@@ -20,7 +21,7 @@ export async function gerarRgoPdf(r: RgoDoMes, hoje: string, meta: MetaRelatorio
   const { foto, fechamento } = r;
   const tecnico = quadroTecnico(r.mes, foto, r.anterior);
   const financeiro = quadroFinanceiro(foto, r.anterior);
-  const unidade = unidadeDoRgo([...tecnico, ...financeiro]);
+  const unidade = unidadeDoRgo();
 
   const documento = (
     <Document title={meta.titulo} author={meta.usuario} creator="EVCO" producer="EVCO" language="pt-BR">
@@ -28,6 +29,20 @@ export async function gerarRgoPdf(r: RgoDoMes, hoje: string, meta: MetaRelatorio
         <Text style={s.titulo}>{meta.titulo}</Text>
         <Text style={[NEGRITO, { marginTop: 3 }]}>{texto(meta.filtros.map((f) => f.valor).join(", "))}</Text>
         <Text style={s.subtitulo}>{situacaoDoRgo(r, hoje)}</Text>
+        {fotoCompleta(foto) && (
+          <View>
+            {textoDoPrazo(foto) && <Text style={s.subtitulo}>{texto(textoDoPrazo(foto)!)}</Text>}
+            <View style={s.kpis}>
+              {numerosDoRetrato(foto).map((n) => (
+                <View key={n.rotulo} style={s.kpi}>
+                  <Text style={s.kpiRotulo}>{n.rotulo}</Text>
+                  <Text style={[s.kpiValor, n.alerta ? { color: COR.alerta } : {}]}>{texto(n.valor)}</Text>
+                  {n.detalhe && <Text style={s.kpiRotulo}>{texto(n.detalhe)}</Text>}
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
 
         <View style={[s.par, { gap: 22 }]}>
           <View style={s.coluna}>
@@ -45,6 +60,48 @@ export async function gerarRgoPdf(r: RgoDoMes, hoje: string, meta: MetaRelatorio
             <Prazos prazos={foto.prazos} />
           </View>
         </View>
+
+        {foto.etapas.length > 0 && (
+          <View>
+            <Titulo nota="R$">Orçado x comprometido</Titulo>
+            <Tabela
+              compacta
+              colunas={[
+                { titulo: "Etapa", largura: 3.4 },
+                { titulo: "Orçado", largura: 1.8, direita: true },
+                { titulo: "Comprometido", largura: 1.8, direita: true },
+                { titulo: "Do orçado", largura: 1.4, direita: true },
+              ]}
+              linhas={orcadoPorEtapa(foto).map((e) => [
+                texto(e.nome),
+                e.orcado > 0 ? formatDecimalBR(e.orcado) : "-",
+                formatDecimalBR(e.comprometido),
+                e.doOrcado === null ? "-" : formatPct(e.doOrcado, 1),
+              ])}
+            />
+          </View>
+        )}
+
+        {(foto.apropriacao && (foto.apropriacao.semEtapa !== 0 || foto.apropriacao.semItem !== 0)) || foto.suprimentos ? (
+          <View style={[s.par, { gap: 22, marginTop: 8 }]}>
+            {foto.apropriacao && (foto.apropriacao.semEtapa !== 0 || foto.apropriacao.semItem !== 0) && (
+              <View style={s.coluna}>
+                <Titulo>Apropriação incompleta</Titulo>
+                {foto.apropriacao.semEtapa !== 0 && <Text>{texto(`Custo sem etapa do orçamento: ${formatBRL(foto.apropriacao.semEtapa)}`)}</Text>}
+                {foto.apropriacao.semItem !== 0 && <Text>{texto(`Custo sem item do orçamento: ${formatBRL(foto.apropriacao.semItem)}`)}</Text>}
+              </View>
+            )}
+            {foto.suprimentos && (
+              <View style={s.coluna}>
+                <Titulo>Suprimentos</Titulo>
+                <Text>{texto(`Solicitado: ${formatBRL(foto.suprimentos.solicitado)}`)}</Text>
+                <Text>{texto(`Pedidos a entregar: ${formatBRL(foto.suprimentos.pedidos.falta)}`)}</Text>
+                <Text>{texto(`Contratos a medir: ${formatBRL(foto.suprimentos.contratos.falta)}`)}</Text>
+                <Text>{texto(`Entra no comprometido: ${formatBRL(foto.suprimentos.entra)}`)}</Text>
+              </View>
+            )}
+          </View>
+        ) : null}
 
         {fechamento?.comentario && (
           <View>
@@ -155,7 +212,7 @@ function Prazos({ prazos }: { prazos: Foto["prazos"] }) {
           <View style={{ flexDirection: "row", alignItems: "flex-end", borderBottomWidth: 1, borderBottomColor: COR.tinta }}>
             {colunas.map((c) => (
               <View key={c.faixa} style={[s.coluna, { alignItems: "center" }]}>
-                <Text style={{ fontSize: 7, marginBottom: 2 }}>{c.total === 0 ? "0" : texto(formatBRLCurto(c.total)).replace("R$ ", "")}</Text>
+                <Text style={{ fontSize: 6, marginBottom: 2 }}>{c.total === 0 ? "0,00" : texto(formatDecimalBR(c.total))}</Text>
                 <View style={{ width: "62%", height: altura(c.previsao), backgroundColor: c.faixa === "vencidas" ? COR.alerta : COR.previsao }} />
                 <View style={{ width: "62%", height: altura(c.comNota), backgroundColor: c.faixa === "vencidas" ? COR.alerta : COR.aPagar }} />
               </View>

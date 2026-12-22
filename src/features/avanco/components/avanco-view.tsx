@@ -147,7 +147,7 @@ export function AvancoView({
     <div className="grid gap-6">
       <section className="grid gap-3">
         <h2 className="text-sm font-medium">Planejado × realizado (acumulado)</h2>
-        <div className="rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-2xl border border-linha bg-card shadow-bloco">
           <Table>
             <TableHeader>
               <TableRow>

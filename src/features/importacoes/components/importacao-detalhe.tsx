@@ -44,7 +44,7 @@ function Contagem({ rotulo, c }: { rotulo: string; c?: ContagemConjunto }) {
   );
 }
 
-export function ImportacaoDetalhe({ d }: { d: DetalheImportacao }) {
+export function ImportacaoDetalhe({ d, podeConfirmar }: { d: DetalheImportacao; podeConfirmar: boolean }) {
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [erroGravacao, setErroGravacao] = useState<string | null>(null);
@@ -154,7 +154,7 @@ export function ImportacaoDetalhe({ d }: { d: DetalheImportacao }) {
         </Alert>
       )}
 
-      {aguardando && (
+      {aguardando && podeConfirmar && (
         <Card>
           <CardHeader>
             <CardTitle>Confirmar importação</CardTitle>

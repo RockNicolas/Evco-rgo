@@ -2,8 +2,9 @@ import ExcelJS from "exceljs";
 import { FAIXAS_VENCIMENTO } from "@/features/dashboards/faixas";
 import { somar } from "@/features/resultado/calculos";
 import { type LinhaDoQuadro, barrasDeInsumo, quadroFinanceiro, quadroTecnico } from "@/features/rgo/calculos";
+import { fotoCompleta } from "@/features/rgo/foto";
 import type { RgoDoMes } from "@/features/rgo/queries";
-import { nomeDoMes, observacoesDoRgo, situacaoDoRgo } from "@/features/rgo/textos";
+import { nomeDoMes, numerosDoRetrato, observacoesDoRgo, situacaoDoRgo, textoDoPrazo } from "@/features/rgo/textos";
 import { formatDateBR } from "@/lib/dates";
 import { type MetaRelatorio, textoGeradoEm } from "./meta";
 import { abaPorEtapa } from "./orcamento-xlsx";
@@ -58,6 +59,13 @@ export async function gerarRgoXlsx(r: RgoDoMes, hoje: string, meta: MetaRelatori
   ws.addRow([meta.filtros.map((f) => f.valor).join(", ")]).font = { bold: true };
   ws.addRow([situacaoDoRgo(r, hoje)]).font = SUAVE;
   ws.addRow([`Gerado em ${textoGeradoEm(meta)} por ${meta.usuario}`]).font = SUAVE;
+  if (fotoCompleta(foto)) {
+    const prazo = textoDoPrazo(foto);
+    if (prazo) ws.addRow([prazo]).font = SUAVE;
+    ws.addRow([]);
+    pintarCabecalho(ws.addRow(["Retrato da obra", "Valor", "Observação"]));
+    for (const n of numerosDoRetrato(foto)) ws.addRow([n.rotulo, n.valor, n.detalhe ?? ""]);
+  }
   quadro(ws, "Gestão técnica", quadroTecnico(r.mes, foto, r.anterior), r);
   quadro(ws, "Gestão financeira", quadroFinanceiro(foto, r.anterior), r);
 
@@ -74,6 +82,24 @@ export async function gerarRgoXlsx(r: RgoDoMes, hoje: string, meta: MetaRelatori
   for (const o of observacoesDoRgo(r)) ws.addRow([o]).font = { italic: true, ...SUAVE };
 
   abaPorEtapa(wb, foto.etapas, total);
+
+  if (foto.apropriacao || foto.suprimentos) {
+    const extra = abaTabela(wb, "Apropriação e suprimentos", [
+      { titulo: "Item", chave: "item", largura: 42 },
+      dinheiro("Valor", "valor"),
+      { titulo: "Observação", chave: "nota", largura: 36 },
+    ]);
+    if (foto.apropriacao) {
+      extra.addRow({ item: "Custo sem etapa do orçamento", valor: reais(foto.apropriacao.semEtapa) });
+      extra.addRow({ item: "Custo sem item do orçamento", valor: reais(foto.apropriacao.semItem) });
+    }
+    if (foto.suprimentos) {
+      extra.addRow({ item: "Solicitado", valor: reais(foto.suprimentos.solicitado), nota: "ainda não é compromisso" });
+      extra.addRow({ item: "Pedidos a entregar", valor: reais(foto.suprimentos.pedidos.falta), nota: `${foto.suprimentos.pedidos.quantidade} pedido(s), ${foto.suprimentos.pedidos.atrasados} atrasado(s)` });
+      extra.addRow({ item: "Contratos a medir", valor: reais(foto.suprimentos.contratos.falta), nota: `${foto.suprimentos.contratos.quantidade} contrato(s), ${foto.suprimentos.contratos.atrasados} atrasado(s)` });
+      extra.addRow({ item: "Entra no comprometido", valor: reais(foto.suprimentos.entra) });
+    }
+  }
 
   const barras = barrasDeInsumo(foto);
   const insumos = abaTabela(wb, "Por tipo de insumo", [

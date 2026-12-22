@@ -14,7 +14,7 @@ const columns: ColumnDef<IntegracaoRow>[] = [
     accessorKey: "nome",
     header: "Integração",
     cell: ({ row }) => (
-      <Link href={`/admin/integracoes/${row.original.id}`} className="font-medium underline-offset-4 hover:underline">
+      <Link href={`/integracoes/${row.original.id}`} className="font-medium underline-offset-4 hover:underline">
         {row.original.nome}
       </Link>
     ),
@@ -37,14 +37,14 @@ const columns: ColumnDef<IntegracaoRow>[] = [
       );
     },
   },
-  { id: "obras", header: "Obras vinculadas", accessorFn: (i) => i.totalVinculos, cell: ({ row }) => <span className="tabular-nums">{row.original.totalVinculos}</span> },
+  { id: "obras", header: "Obras vinculadas", accessorFn: (i) => i.totalObras, cell: ({ row }) => <span className="tabular-nums">{row.original.totalObras}</span> },
   {
     id: "abrir",
     header: () => <span className="sr-only">Abrir</span>,
     enableSorting: false,
     cell: ({ row }) => (
       <Button asChild variant="ghost" size="sm">
-        <Link href={`/admin/integracoes/${row.original.id}`}>Abrir</Link>
+        <Link href={`/integracoes/${row.original.id}`}>Abrir</Link>
       </Button>
     ),
   },

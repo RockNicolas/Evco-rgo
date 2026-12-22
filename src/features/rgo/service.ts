@@ -8,7 +8,7 @@ import { ActionError } from "@/lib/action-result";
 import { obra as tabelaObra, rgoMensal } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
 import { saldoEmCaixa } from "./calculos";
-import type { Foto, Guardado } from "./foto";
+import { type Foto, type Guardado, fotoCompleta } from "./foto";
 import { lerAvanco, lerCalendario, lerPosicaoDoMes } from "./queries";
 import type { FecharMesInput, MesDaObra } from "./schema";
 
@@ -35,10 +35,11 @@ export async function fecharMes(ctx: AppContext, d: FecharMesInput, hoje: string
 
     const avanco = await lerAvanco(tx, ctx, obra.id);
     const { foto } = await lerPosicaoDoMes(tx, ctx, obra, d.mes, avanco, hoje);
+    if (!fotoCompleta(foto)) throw new ActionError("Não foi possível guardar o retrato deste mês.");
     const mesAnterior = adicionarMeses(d.mes, -1);
     const semAnterior = fechamentos.length > 0 || inicio === null || mesAnterior < inicio;
     const guardado: Guardado = {
-      versao: 1,
+      versao: 2,
       foto,
       anterior: semAnterior ? null : { mes: mesAnterior, foto: (await lerPosicaoDoMes(tx, ctx, obra, mesAnterior, avanco, hoje)).foto },
     };
