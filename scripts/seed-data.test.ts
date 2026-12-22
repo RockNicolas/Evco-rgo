@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cnpjValido } from "../src/lib/cnpj";
+import { contarCompromissos } from "../src/features/suprimentos/conta";
 import { EMPRESAS, ETAPAS, GRUPOS, HOJE, OBRAS, OBRA_DO_ERP, etapasEntre, gerarObra, obrasEm, somaMeses } from "./seed-data";
 import { gerarObraErp } from "./seed-erp";
 
@@ -81,6 +82,71 @@ describe("gerarObraErp", () => {
     expect(new Set(d.baixas.map((b) => b.tipoBaixa)).size).toBe(3);
     const fundacao = soma(d.lancamentos.filter((l) => l.etapaCodigo === "02"));
     expect(fundacao).toBeGreaterThan(soma(d.orcamento.filter((o) => o.etapaCodigo === "02")));
+  });
+});
+
+describe("compras da obra de demonstração", () => {
+  const obra = OBRAS.find((o) => o.codigo === OBRA_DO_ERP)!;
+  const soma = (xs: { valorCentavos: number }[]) => xs.reduce((s, x) => s + x.valorCentavos, 0);
+
+  it("em qualquer dia do mês: fatias somam o saldo, itens existem e a previsão ligada ao pedido está no contas a pagar", () => {
+    for (const hoje of [HOJE, "2026-12-01", "2026-12-22", "2027-01-31"]) {
+      const d = gerarObraErp(obrasEm(hoje).find((o) => o.codigo === obra.codigo)!, hoje);
+      const itens = new Set(d.itens.map((i) => `${i.unidadeCodigo}:${i.itemOrigem}`));
+      const abertos = new Set(d.lancamentos.filter((l) => l.isPrevisao).map((l) => l.titulo));
+      for (const c of d.compromissos) {
+        expect(c.apropriacoes.reduce((s, a) => s + a.saldoCentavos, 0), `${hoje} ${c.numero}`).toBe(c.saldoCentavos);
+        expect(c.apropriacoes.every((a) => itens.has(`${a.unidadeCodigo}:${a.itemCodigo}`))).toBe(true);
+        expect(c.valorCentavos).toBeGreaterThanOrEqual(c.saldoCentavos);
+        if (c.tituloPrevisao) expect(abertos.has(c.tituloPrevisao)).toBe(true);
+        // O medido e o que falta fecham com o contratado.
+        if (c.tipo === "contrato") expect(c.medicoes.reduce((s, m) => s + m.valorCentavos, 0) + c.saldoCentavos - c.aLiberarCentavos, c.numero).toBe(c.valorCentavos);
+      }
+    }
+  });
+
+  it("pago + a pagar + previsão + pedidos e contratos = contratado, sem sobra nem repetição", () => {
+    const d = gerarObraErp(obrasEm("2026-12-22").find((o) => o.codigo === obra.codigo)!, "2026-12-22");
+    const contas = contarCompromissos(
+      d.compromissos.map((c) => ({ ...c, id: c.numero, integracaoId: "1", saldo: c.saldoCentavos })),
+      d.lancamentos.filter((l) => l.isPrevisao).map((l) => ({ integracaoId: "1", titulo: l.titulo, documento: l.documento, modulo: l.moduloOrigem, credorOrigem: l.credorOrigem, contraparte: l.contraparte, valor: l.valorCentavos })),
+      [
+        ...d.lancamentos.filter((l) => l.tipoBaixa === "Adiantamento").map((l) => ({ ...l, integracaoId: "1", valor: l.valorCentavos })),
+        ...d.baixas.filter((b) => b.tipoBaixa === "Abatimento de adiantamento").map((b) => ({ ...b, integracaoId: "1", valor: -b.valorCentavos })),
+      ],
+      "descobrir",
+    );
+    for (const c of d.compromissos.filter((x) => x.tipo === "contrato")) {
+      const notas = soma(d.lancamentos.filter((l) => l.credorOrigem === c.fornecedorOrigem && l.tipo === "custo" && !l.isPrevisao));
+      const { previsto, conta } = contas.get(c.numero)!;
+      expect(notas + previsto + conta, c.numero).toBe(c.valorCentavos);
+    }
+    // Um pedido só com previsão ligada não acrescenta nada; o de faturamento direto está no contrato.
+    expect([contas.get("PC 1182")!.conta, contas.get("PC 1201")!.conta]).toEqual([0, 0]);
+    expect(contas.get("PC 1209")!.duvida).toBeGreaterThan(0);
+
+    // As compras cabem no orçamento: só a Fundação estoura, e é pelo que já foi pago.
+    for (const e of d.etapas) {
+      const itens = new Set(d.itens.filter((i) => !i.agrupador && i.codigo.startsWith(`${e.codigo}.`)).map((i) => i.itemOrigem));
+      const compras = d.compromissos.filter((c) => itens.has(c.apropriacoes[0]!.itemCodigo)).reduce((s, c) => s + contas.get(c.numero)!.conta, 0);
+      const comprometido = soma(d.lancamentos.filter((l) => l.etapaCodigo === e.codigo)) + compras;
+      const orcado = soma(d.orcamento.filter((o) => o.etapaCodigo === e.codigo));
+      if (e.nome === "Fundação") expect(comprometido / orcado).toBeGreaterThan(1.05);
+      else expect(comprometido / orcado, e.nome).toBeLessThan(1.04);
+    }
+  });
+
+  it("tem um caso de cada: com previsão, sem ligação, atrasado, sem autorização, dentro do contrato, medido sem título e adiantado", () => {
+    const { compromissos: cs, solicitacoes, lancamentos } = gerarObraErp(obra, HOJE);
+    expect(cs.some((c) => c.tituloPrevisao)).toBe(true);
+    expect(cs.some((c) => c.atrasado)).toBe(true);
+    expect(cs.some((c) => c.situacao === "a_autorizar" && !c.iniciado)).toBe(true);
+    expect(cs.some((c) => c.tipo === "pedido" && c.contrato !== null)).toBe(true);
+    expect(cs.some((c) => c.aLiberarCentavos > 0)).toBe(true);
+    expect(lancamentos.some((l) => l.isPrevisao && l.moduloOrigem === "CP" && cs.some((c) => c.fornecedorOrigem === l.credorOrigem))).toBe(true);
+    expect(lancamentos.some((l) => l.tipoBaixa === "Adiantamento")).toBe(true);
+    expect(solicitacoes.some((s) => s.estimadoCentavos === null)).toBe(true);
+    expect(new Set(cs.map((c) => c.idOrigem)).size).toBe(cs.length);
   });
 });
 

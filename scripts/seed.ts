@@ -6,22 +6,27 @@ import {
   avancoFisico,
   baixaSemPagamento,
   categoria,
+  compromisso,
+  compromissoApropriacao,
   etapa,
   importacao,
   integracao,
   integracaoObra,
   lancamento,
   lancamentoApropriacao,
+  medicao,
   member,
   obra,
   obraAcesso,
   orcamento,
   orcamentoItem,
   organization,
+  solicitacaoCompra,
   user,
 } from "../src/server/db/schema";
 import { CATEGORIAS_PADRAO } from "../src/features/categorias/service";
 import { hojeEmSaoPaulo } from "../src/features/dashboards/periodo";
+import { marcarLeitura, recalcularCompromissos } from "../src/features/suprimentos/recalcular";
 import { type LancamentoSeed, EMPRESAS, ETAPAS, OBRA_DO_ERP, SUBETAPAS, gerarObra, obrasEm, reais, somaMeses } from "./seed-data";
 import { gerarObraErp } from "./seed-erp";
 
@@ -46,7 +51,7 @@ async function limpar() {
   const db = getDb();
   await db.delete(lancamento).where(inArray(lancamento.empresaId, idsDemo));
   await db.delete(importacao).where(inArray(importacao.empresaId, idsDemo)); // depois dos lançamentos (FK)
-  await db.delete(obra).where(inArray(obra.empresaId, idsDemo)); // cascata: etapa, orçamento e itens, avanço, baixas, obra_acesso
+  await db.delete(obra).where(inArray(obra.empresaId, idsDemo)); // cascata: etapa, orçamento e itens, avanço, baixas, pedidos e contratos, obra_acesso
   await db.delete(categoria).where(inArray(categoria.empresaId, idsDemo));
   await db.delete(integracao).where(inArray(integracao.empresaId, idsDemo)); // cascata: vínculos e execuções
   await db.delete(auditoria).where(inArray(auditoria.empresaId, idsDemo));
@@ -78,7 +83,7 @@ async function criarObraDoErp(alvo: { empresaId: string; obraId: string }, categ
   const lidoEm = new Date();
   const [integ] = await db.insert(integracao).values({ empresaId: alvo.empresaId, erp: "sienge", nome: "Sienge (demonstração)", endereco: "demonstracao", ultimaSyncEm: lidoEm }).returning({ id: integracao.id });
   const integracaoId = integ!.id;
-  await db.insert(integracaoObra).values({ ...alvo, integracaoId, idOrigem: "1", planejamentoLidoEm: lidoEm });
+  await db.insert(integracaoObra).values({ ...alvo, integracaoId, idOrigem: "1", planejamentoLidoEm: lidoEm, suprimentosLidoEm: lidoEm });
   await db.update(obra).set({ erpLidoEm: lidoEm }).where(eq(obra.id, alvo.obraId));
 
   const etapas = await db.insert(etapa).values(dados.etapas.map((e) => ({ ...alvo, ...e }))).returning({ id: etapa.id, codigo: etapa.codigo });
@@ -96,12 +101,25 @@ async function criarObraDoErp(alvo: { empresaId: string; obraId: string }, categ
   for (const parte of chunk(dados.lancamentos, 300)) {
     const gravados = await db
       .insert(lancamento)
-      .values(parte.map((l) => ({ ...alvo, ...comIds(l, etapaId, categorias), titulo: l.titulo, parcela: l.parcela, tipoBaixa: l.tipoBaixa, origem: "erp" as const, integracaoId, idOrigem: l.idOrigem })))
+      .values(parte.map((l) => ({ ...alvo, ...comIds(l, etapaId, categorias), titulo: l.titulo, parcela: l.parcela, tipoBaixa: l.tipoBaixa, credorOrigem: l.credorOrigem, moduloOrigem: l.moduloOrigem, origem: "erp" as const, integracaoId, idOrigem: l.idOrigem })))
       .returning({ id: lancamento.id, idOrigem: lancamento.idOrigem });
     const idDe = new Map(gravados.map((g) => [g.idOrigem, g.id]));
     const fatias = parte.flatMap((l) => l.apropriacoes.map((a) => ({ ...alvo, lancamentoId: idDe.get(l.idOrigem)!, ...a })));
     for (const p of chunk(fatias, 1000)) await db.insert(lancamentoApropriacao).values(p);
   }
+
+  for (const { apropriacoes, medicoes, ...c } of dados.compromissos) {
+    const [criado] = await db.insert(compromisso).values({ ...alvo, integracaoId, obraOrigem: "1", detalhado: true, ...c }).returning({ id: compromisso.id });
+    const dela = { ...alvo, compromissoId: criado!.id };
+    await db.insert(compromissoApropriacao).values(apropriacoes.map((a) => ({ ...dela, ...a })));
+    if (medicoes.length > 0) await db.insert(medicao).values(medicoes.map((m) => ({ ...dela, ...m })));
+  }
+  await db.insert(solicitacaoCompra).values(dados.solicitacoes.map((s) => ({ ...alvo, integracaoId, obraOrigem: "1", ...s })));
+  // Quanto de cada compra entra no comprometido é a mesma conta da sincronização.
+  await db.transaction(async (tx) => {
+    await recalcularCompromissos(tx, [alvo.obraId]);
+    await marcarLeitura(tx, [alvo.obraId]);
+  });
   return dados.lancamentos.length;
 }
 
