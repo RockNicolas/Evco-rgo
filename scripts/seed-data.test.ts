@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cnpjValido } from "../src/lib/cnpj";
-import { EMPRESAS, GRUPOS, HOJE, OBRAS, gerarObra, somaMeses } from "./seed-data";
+import { EMPRESAS, ETAPAS, GRUPOS, HOJE, OBRAS, OBRA_DO_ERP, etapasEntre, gerarObra, obrasEm, somaMeses } from "./seed-data";
+import { gerarObraErp } from "./seed-erp";
 
 describe("dados do seed", () => {
   it("as fatias de custo somam 100%", () => {
@@ -23,6 +24,66 @@ describe("dados do seed", () => {
   });
 });
 
+describe("obrasEm", () => {
+  it("anda os meses que passaram, para o cenário continuar no meio da obra", () => {
+    expect(obrasEm(HOJE)).toEqual(OBRAS);
+    const emDezembro = obrasEm("2026-12-21");
+    expect(emDezembro[0]!.inicio).toBe(somaMeses(OBRAS[0]!.inicio, 2));
+    expect(emDezembro.find((o) => o.paradaEm)!.paradaEm).toBe("2026-07");
+  });
+
+  it("no dia real, nada fica pago no futuro", () => {
+    const hoje = "2027-03-15";
+    for (const o of obrasEm(hoje)) for (const l of gerarObra(o, hoje).lancamentos) if (l.dataLiquidacao) expect(l.dataLiquidacao <= hoje, `${o.codigo} ${l.dataLiquidacao}`).toBe(true);
+  });
+});
+
+describe("gerarObraErp", () => {
+  const obra = OBRAS.find((o) => o.codigo === OBRA_DO_ERP)!;
+  const d = gerarObraErp(obra, HOJE);
+  const soma = (xs: { valorCentavos: number }[]) => xs.reduce((s, x) => s + x.valorCentavos, 0);
+
+  it("é determinística", () => {
+    expect(gerarObraErp(obra, HOJE)).toEqual(d);
+  });
+
+  it("o orçado é o mesmo nos itens, nos agrupadores e no resumo por etapa", () => {
+    const itens = d.itens.filter((i) => !i.agrupador).reduce((s, i) => s + i.valorOrcadoCentavos, 0);
+    expect(itens).toBe(obra.orcamentoReais * 100);
+    expect(d.itens.filter((i) => i.agrupador).reduce((s, i) => s + i.valorOrcadoCentavos, 0)).toBe(itens);
+    expect(soma(d.orcamento)).toBe(itens);
+  });
+
+  it("a apropriação de cada parcela soma o valor dela e aponta para itens que existem", () => {
+    const itens = new Set(d.itens.map((i) => `${i.unidadeCodigo}:${i.itemOrigem}`));
+    for (const l of d.lancamentos.filter((x) => x.apropriacoes.length > 0)) {
+      expect(soma(l.apropriacoes), l.idOrigem).toBe(l.valorCentavos);
+      expect(l.apropriacoes.every((a) => itens.has(`${a.unidadeCodigo}:${a.itemCodigo}`))).toBe(true);
+      expect(l.valorCentavos).toBeGreaterThan(0);
+    }
+  });
+
+  it("ids únicos; pago tem data até hoje; previsão nunca está paga", () => {
+    expect(new Set(d.lancamentos.map((l) => l.idOrigem)).size).toBe(d.lancamentos.length);
+    expect(new Set(d.baixas.map((b) => b.idOrigem)).size).toBe(d.baixas.length);
+    expect(new Set(d.itens.map((i) => i.idOrigem)).size).toBe(d.itens.length);
+    for (const l of d.lancamentos) {
+      if (l.situacao === "realizado") expect([l.dataLiquidacao! <= HOJE, l.isPrevisao]).toEqual([true, false]);
+      else expect(l.dataLiquidacao).toBeNull();
+    }
+  });
+
+  it("tem o que cada tela precisa mostrar: vencida, com nota, previsão, sem etapa, estouro e baixa fora", () => {
+    const aberto = d.lancamentos.filter((l) => l.tipo === "custo" && l.situacao === "a_realizar");
+    expect(aberto.some((l) => l.isPrevisao)).toBe(true);
+    expect(aberto.some((l) => !l.isPrevisao && l.dataVencimento! >= HOJE)).toBe(true);
+    expect(d.lancamentos.some((l) => l.tipo === "custo" && l.etapaCodigo === null)).toBe(true);
+    expect(new Set(d.baixas.map((b) => b.tipoBaixa)).size).toBe(3);
+    const fundacao = soma(d.lancamentos.filter((l) => l.etapaCodigo === "02"));
+    expect(fundacao).toBeGreaterThan(soma(d.orcamento.filter((o) => o.etapaCodigo === "02")));
+  });
+});
+
 describe("gerarObra", () => {
   it("é determinística: a mesma obra gera exatamente os mesmos dados", () => {
     const o = OBRAS[0]!;
@@ -34,6 +95,19 @@ describe("gerarObra", () => {
       const total = gerarObra(o).orcamento.reduce((s, i) => s + i.valorCentavos, 0);
       // Cada grupo é arredondado individualmente: tolera diferença de poucos centavos.
       expect(Math.abs(total - o.orcamentoReais * 100), o.codigo).toBeLessThanOrEqual(GRUPOS.length * 6);
+    }
+  });
+
+  it("o custo de cada etapa acompanha o orçado dela: nenhuma estoura muito além do desvio da obra", () => {
+    expect(etapasEntre(0.02, 0.06)).toEqual([{ codigo: "01", fracao: expect.closeTo(0.5) }, { codigo: "02", fracao: expect.closeTo(0.5) }]);
+    expect(etapasEntre(0.9, 1)).toEqual([{ codigo: "06", fracao: 1 }]);
+    for (const o of OBRAS) {
+      const { lancamentos, orcamento } = gerarObra(o);
+      for (const e of ETAPAS) {
+        const orcado = orcamento.filter((x) => x.etapaCodigo === e.codigo).reduce((s, x) => s + x.valorCentavos, 0);
+        const gasto = lancamentos.filter((l) => l.tipo === "custo" && l.classe === "operacional" && l.etapaCodigo === e.codigo).reduce((s, l) => s + l.valorCentavos, 0);
+        expect(gasto / orcado, `${o.codigo} ${e.nome}`).toBeLessThan(1.25);
+      }
     }
   });
 

@@ -4,7 +4,7 @@
  */
 import type { CategoriaGrupo, LancamentoClasse, LancamentoSituacao, LancamentoTipo, ObraStatus } from "../src/lib/domain";
 
-/** Hoje, para o cenário: o seed assume que setembro/2026 é o último mês fechado. */
+/** Dia em que o cenário foi escrito. As obras são movidas para o dia real por `obrasEm`. */
 export const HOJE = "2026-10-04";
 
 export type EmpresaSeed = { key: string; id: string; nome: string; razaoSocial: string; cnpj: string };
@@ -36,7 +36,7 @@ export type ObraSeed = {
 };
 
 export const OBRAS: ObraSeed[] = [
-  { empresa: "aurora", codigo: "AUR-001", nome: "Residencial Jardim das Acácias", status: "ativa", inicio: "2025-01", meses: 24, cidade: "Campinas", uf: "SP", orcamentoReais: 18_500_000, receitaReais: 23_800_000, desvio: 0.03, atraso: 0.04 },
+  { empresa: "aurora", codigo: "AUR-001", nome: "Residencial Jardim das Acácias", status: "ativa", inicio: "2025-09", meses: 28, cidade: "Campinas", uf: "SP", orcamentoReais: 18_500_000, receitaReais: 23_800_000, desvio: 0.03, atraso: 0.08 },
   { empresa: "aurora", codigo: "AUR-002", nome: "Edifício Comercial Torre Central", status: "ativa", inicio: "2025-06", meses: 30, cidade: "São Paulo", uf: "SP", orcamentoReais: 42_000_000, receitaReais: 54_000_000, desvio: 0.09, atraso: 0.12 },
   { empresa: "aurora", codigo: "AUR-003", nome: "Galpão Logístico Rodovia", status: "concluida", inicio: "2024-10", meses: 15, cidade: "Jundiaí", uf: "SP", orcamentoReais: 9_200_000, receitaReais: 11_000_000, desvio: -0.02, atraso: 0 },
   { empresa: "horizonte", codigo: "HOR-001", nome: "Condomínio Vila Verde", status: "ativa", inicio: "2024-10", meses: 36, cidade: "Belo Horizonte", uf: "MG", orcamentoReais: 31_000_000, receitaReais: 40_000_000, desvio: 0.01, atraso: 0.02 },
@@ -46,6 +46,16 @@ export const OBRAS: ObraSeed[] = [
   { empresa: "vertice", codigo: "VER-002", nome: "Loteamento Bosque Azul", status: "planejada", inicio: "2026-11", meses: 18, cidade: "Londrina", uf: "PR", orcamentoReais: 12_000_000, receitaReais: 16_000_000, desvio: 0, atraso: 0 },
 ];
 
+/** Obra que imita o que vem do Sienge (ver seed-erp.ts); as demais imitam planilha e digitação. */
+export const OBRA_DO_ERP = "AUR-001";
+
+/** As obras como estariam em `hoje`: o início e a parada andam os meses que passaram desde o cenário. */
+export function obrasEm(hoje: string): ObraSeed[] {
+  const indice = (data: string) => Number(data.slice(0, 4)) * 12 + Number(data.slice(5, 7));
+  const n = indice(hoje) - indice(HOJE);
+  return OBRAS.map((o) => ({ ...o, inicio: somaMeses(o.inicio, n), paradaEm: o.paradaEm && somaMeses(o.paradaEm, n) }));
+}
+
 export const ETAPAS = [
   { codigo: "01", nome: "Serviços preliminares", peso: 0.04 },
   { codigo: "02", nome: "Fundação", peso: 0.14 },
@@ -54,6 +64,20 @@ export const ETAPAS = [
   { codigo: "05", nome: "Instalações", peso: 0.18 },
   { codigo: "06", nome: "Acabamento", peso: 0.2 },
 ] as const;
+
+/**
+ * Em que etapas cai o trabalho feito entre dois avanços (0 a 1), e quanto dele em cada uma. As etapas vêm
+ * uma depois da outra e cada uma ocupa o próprio peso: assim o custo dela acompanha o orçado dela.
+ */
+export function etapasEntre(de: number, ate: number): { codigo: string; fracao: number }[] {
+  let inicio = 0;
+  return ETAPAS.flatMap((e, i) => {
+    const fim = i === ETAPAS.length - 1 ? 1 : inicio + e.peso;
+    const dentro = Math.min(ate, fim) - Math.max(de, inicio);
+    inicio = fim;
+    return dentro > 1e-9 ? [{ codigo: e.codigo, fracao: dentro / (ate - de) }] : [];
+  });
+}
 
 export const SUBETAPAS = [
   { pai: "03", codigo: "03.1", nome: "Formas e armação" },
@@ -73,7 +97,8 @@ export const GRUPOS: { grupo: CategoriaGrupo; nome: string; fatia: number; forne
 ];
 
 export type LancamentoSeed = {
-  etapaCodigo: string;
+  /** null = custo indireto e despesa, que o orçamento também não divide por etapa. */
+  etapaCodigo: string | null;
   categoriaGrupo: CategoriaGrupo | "receita";
   tipo: LancamentoTipo;
   situacao: LancamentoSituacao;
@@ -119,7 +144,7 @@ export function somaMeses(anoMes: string, n: number): string {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
 }
 
-function somaDias(iso: string, dias: number): string {
+export function somaDias(iso: string, dias: number): string {
   const [a, m, d] = iso.split("-").map(Number) as [number, number, number];
   const dt = new Date(Date.UTC(a, m - 1, d + dias));
   return dt.toISOString().slice(0, 10);
@@ -136,13 +161,16 @@ export const curvaS = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 
-const reais = (v: number) => Math.round(v * 100);
+export const reais = (v: number) => Math.round(v * 100);
 
 // ---------- geração por obra ----------
 
-export function gerarObra(obra: ObraSeed) {
+/** Grupos orçados e gastos na obra inteira, sem etapa. */
+const SEM_ETAPA = new Set<CategoriaGrupo>(["mao_obra_indireta", "outros"]);
+
+export function gerarObra(obra: ObraSeed, hoje = HOJE) {
   const rnd = prng(hashTexto(obra.codigo));
-  const mesHoje = HOJE.slice(0, 7);
+  const mesHoje = hoje.slice(0, 7);
   const ultimoMesFechado = somaMeses(mesHoje, -1);
   const lancamentos: LancamentoSeed[] = [];
   const avanco: AvancoSeed[] = [];
@@ -152,7 +180,7 @@ export function gerarObra(obra: ObraSeed) {
   const custoTotal = reais(obra.orcamentoReais);
   for (const g of GRUPOS) {
     const totalGrupo = Math.round(custoTotal * g.fatia);
-    if (g.grupo === "mao_obra_indireta" || g.grupo === "outros") {
+    if (SEM_ETAPA.has(g.grupo)) {
       orcamento.push({ etapaCodigo: null, categoriaGrupo: g.grupo, valorCentavos: totalGrupo });
       continue;
     }
@@ -190,6 +218,7 @@ export function gerarObra(obra: ObraSeed) {
     if (!fechado) continue;
 
     const ritmo = parada ? 0 : 1 - obra.atraso * (0.6 + rnd() * 0.8);
+    const realAntes = realizadoAnt;
     const realAcum = Math.min(1, realizadoAnt + planMes * ritmo);
     const realMes = realAcum - realizadoAnt;
     realizadoAnt = realAcum;
@@ -202,22 +231,23 @@ export function gerarObra(obra: ObraSeed) {
     if (realMes <= 0.0001) continue;
 
     // Custos do mês: proporcionais ao avanço, com desvio e ruído.
-    const etapaIdx = Math.min(ETAPAS.length - 1, Math.floor(realAcum * ETAPAS.length));
+    const etapasDoMes = etapasEntre(realAntes, realAcum);
     for (const g of GRUPOS) {
       const base = custoTotal * g.fatia * realMes * (1 + obra.desvio);
       const n = 1 + Math.floor(rnd() * 2);
-      for (let k = 0; k < n; k++) {
-        const valor = reais((base / n / 100) * (0.85 + rnd() * 0.3));
+      const partes: { codigo: string | null; fracao: number }[] = SEM_ETAPA.has(g.grupo) ? [{ codigo: null, fracao: 1 }] : etapasDoMes;
+      for (const p of partes.flatMap((x) => Array.from({ length: n }, () => ({ ...x, fracao: x.fracao / n })))) {
+        const valor = reais(((base * p.fracao) / 100) * (0.85 + rnd() * 0.3));
         if (valor <= 0) continue;
         const dia = 3 + Math.floor(rnd() * 24);
         const comp = `${mes}-${String(dia).padStart(2, "0")}`;
         const pago = somaDias(comp, 10 + Math.floor(rnd() * 20));
-        const liquidacao = pago > HOJE ? somaDias(HOJE, -1) : pago;
+        const liquidacao = pago > hoje ? somaDias(hoje, -1) : pago;
         const forn = g.fornecedores[Math.floor(rnd() * g.fornecedores.length)]!;
         const origem = rnd() < 0.55 ? "planilha" : "manual";
         idSeq++;
         lancamentos.push({
-          etapaCodigo: ETAPAS[Math.max(0, Math.min(ETAPAS.length - 1, etapaIdx + (rnd() < 0.3 ? -1 : 0)))]!.codigo,
+          etapaCodigo: p.codigo,
           categoriaGrupo: g.grupo,
           tipo: "custo",
           situacao: "realizado",
@@ -243,16 +273,16 @@ export function gerarObra(obra: ObraSeed) {
       const rec = somaDias(comp, 20);
       idSeq++;
       lancamentos.push({
-        etapaCodigo: ETAPAS[etapaIdx]!.codigo,
+        etapaCodigo: etapasDoMes.at(-1)!.codigo,
         categoriaGrupo: "receita",
         tipo: "receita",
-        situacao: rec <= HOJE ? "realizado" : "a_realizar",
+        situacao: rec <= hoje ? "realizado" : "a_realizar",
         classe: "operacional",
         isPrevisao: false,
         valorCentavos: medicao,
         dataCompetencia: comp,
         dataVencimento: rec,
-        dataLiquidacao: rec <= HOJE ? rec : null,
+        dataLiquidacao: rec <= hoje ? rec : null,
         contraparte: "Medição mensal - contratante",
         documento: `MED ${mes}`,
         descricao: `Medição ${mes}`,
@@ -299,25 +329,35 @@ export function gerarObra(obra: ObraSeed) {
     const pesosReceita = prazos.map(() => 0.6 + rnd() * 0.5);
     const somaPesosReceita = pesosReceita.reduce((acc, w) => acc + w, 0);
 
+    // O que vence agora paga o trabalho que vem a seguir: o avanço continua de onde a obra está.
+    const avancoFuturo = Math.min(1 - realizadoAnt, custoFuturo / (custoTotal * (1 + obra.desvio)));
+    let avancoAte = realizadoAnt;
     prazos.forEach((dias, i) => {
-      const venc = somaDias(HOJE, dias);
-      for (const { g, w } of pesosCusto.filter((p) => p.i === i)) {
+      const venc = somaDias(hoje, dias);
+      const doPrazo = pesosCusto.filter((p) => p.i === i);
+      const avancoDe = avancoAte;
+      avancoAte += (avancoFuturo * doPrazo.reduce((s, p) => s + p.w, 0)) / somaPesosCusto;
+      const partes = doPrazo.flatMap(({ g, w }): { g: (typeof GRUPOS)[number]; w: number; etapa: string | null }[] =>
+        SEM_ETAPA.has(g.grupo) ? [{ g, w, etapa: null }] : etapasEntre(avancoDe, avancoAte).map((e) => ({ g, w: w * e.fracao, etapa: e.codigo })),
+      );
+      for (const { g, w, etapa } of partes) {
         const valor = Math.round((custoFuturo * w) / somaPesosCusto);
         if (valor <= 0) continue;
+        const isPrevisao = i >= 4 || rnd() < 0.2;
         idSeq++;
         lancamentos.push({
-          etapaCodigo: ETAPAS[Math.min(ETAPAS.length - 1, 2 + Math.floor(i / 3))]!.codigo,
+          etapaCodigo: etapa,
           categoriaGrupo: g.grupo,
           tipo: "custo",
           situacao: "a_realizar",
           classe: "operacional",
-          isPrevisao: i >= 4 || rnd() < 0.2,
+          isPrevisao,
           valorCentavos: valor,
           dataCompetencia: `${venc.slice(0, 7)}-01`,
           dataVencimento: venc,
           dataLiquidacao: null,
           contraparte: g.fornecedores[i % g.fornecedores.length]!,
-          documento: i >= 4 ? "PREVISÃO" : `NF ${2000 + idSeq}`,
+          documento: isPrevisao ? "PREVISÃO" : `NF ${2000 + idSeq}`,
           descricao: `${g.nome} - vencimento ${venc}`,
           origem: "planilha",
           idOrigem: `${obra.codigo}-AP-${idSeq}`,

@@ -1,22 +1,29 @@
-import { inArray, like } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { upsertUsuarioCredencial } from "../src/server/auth-users";
 import { getDb, getPool } from "../src/server/db/client";
 import {
   auditoria,
   avancoFisico,
+  baixaSemPagamento,
   categoria,
   etapa,
   importacao,
+  integracao,
+  integracaoObra,
   lancamento,
+  lancamentoApropriacao,
   member,
   obra,
   obraAcesso,
   orcamento,
+  orcamentoItem,
   organization,
   user,
 } from "../src/server/db/schema";
 import { CATEGORIAS_PADRAO } from "../src/features/categorias/service";
-import { EMPRESAS, ETAPAS, OBRAS, SUBETAPAS, gerarObra, somaMeses } from "./seed-data";
+import { hojeEmSaoPaulo } from "../src/features/dashboards/periodo";
+import { type LancamentoSeed, EMPRESAS, ETAPAS, OBRA_DO_ERP, SUBETAPAS, gerarObra, obrasEm, reais, somaMeses } from "./seed-data";
+import { gerarObraErp } from "./seed-erp";
 
 /**
  * Dados fictícios para ver o sistema funcionando.
@@ -39,12 +46,63 @@ async function limpar() {
   const db = getDb();
   await db.delete(lancamento).where(inArray(lancamento.empresaId, idsDemo));
   await db.delete(importacao).where(inArray(importacao.empresaId, idsDemo)); // depois dos lançamentos (FK)
-  await db.delete(obra).where(inArray(obra.empresaId, idsDemo)); // cascata: etapa, orcamento, avanco, obra_acesso
+  await db.delete(obra).where(inArray(obra.empresaId, idsDemo)); // cascata: etapa, orçamento e itens, avanço, baixas, obra_acesso
   await db.delete(categoria).where(inArray(categoria.empresaId, idsDemo));
+  await db.delete(integracao).where(inArray(integracao.empresaId, idsDemo)); // cascata: vínculos e execuções
   await db.delete(auditoria).where(inArray(auditoria.empresaId, idsDemo));
   await db.delete(organization).where(inArray(organization.id, idsDemo)); // cascata: member
   await db.delete(user).where(like(user.email, "%@rgo.demo"));
   console.log("Dados de demonstração removidos.");
+}
+
+/** Troca códigos por ids e deixa só as colunas da tabela de lançamentos. */
+const comIds = ({ etapaCodigo, categoriaGrupo, ...l }: Omit<LancamentoSeed, "origem" | "idOrigem">, etapaId: Map<string, string>, categorias: Map<string, string>) => ({
+  etapaId: etapaCodigo ? etapaId.get(etapaCodigo)! : null,
+  categoriaId: categorias.get(categoriaGrupo)!,
+  tipo: l.tipo,
+  situacao: l.situacao,
+  classe: l.classe,
+  isPrevisao: l.isPrevisao,
+  valorCentavos: l.valorCentavos,
+  dataCompetencia: l.dataCompetencia,
+  dataVencimento: l.dataVencimento,
+  dataLiquidacao: l.dataLiquidacao,
+  contraparte: l.contraparte,
+  documento: l.documento,
+  descricao: l.descricao,
+});
+
+/** Grava a obra de demonstração como a sincronização gravaria. A integração fica pausada e sem credenciais: nada a chama. */
+async function criarObraDoErp(alvo: { empresaId: string; obraId: string }, categorias: Map<string, string>, dados: ReturnType<typeof gerarObraErp>): Promise<number> {
+  const db = getDb();
+  const lidoEm = new Date();
+  const [integ] = await db.insert(integracao).values({ empresaId: alvo.empresaId, erp: "sienge", nome: "Sienge (demonstração)", endereco: "demonstracao", ultimaSyncEm: lidoEm }).returning({ id: integracao.id });
+  const integracaoId = integ!.id;
+  await db.insert(integracaoObra).values({ ...alvo, integracaoId, idOrigem: "1", planejamentoLidoEm: lidoEm });
+  await db.update(obra).set({ erpLidoEm: lidoEm }).where(eq(obra.id, alvo.obraId));
+
+  const etapas = await db.insert(etapa).values(dados.etapas.map((e) => ({ ...alvo, ...e }))).returning({ id: etapa.id, codigo: etapa.codigo });
+  const etapaId = new Map(etapas.map((e) => [e.codigo, e.id]));
+  await db.insert(orcamento).values(
+    dados.orcamento.map((i) => ({
+      ...alvo, etapaId: etapaId.get(i.etapaCodigo!)!, categoriaId: categorias.get(i.categoriaGrupo)!, valorPrevistoCentavos: i.valorCentavos, versao: 1, vigente: true,
+      origem: "erp" as const, idOrigem: `${integracaoId}:bud:1:v1:${i.etapaCodigo}:${i.categoriaGrupo}`,
+    })),
+  );
+  await db.insert(orcamentoItem).values(dados.itens.map((i) => ({ ...alvo, ...i, origem: "erp" as const, idOrigem: `${integracaoId}:${i.idOrigem}` })));
+  await db.insert(avancoFisico).values(dados.avanco.map((a) => ({ ...alvo, versao: a.tipo === "planejado" ? 1 : 0, ...a })));
+  await db.insert(baixaSemPagamento).values(dados.baixas.map((b) => ({ ...alvo, integracaoId, tipo: "custo" as const, ...b })));
+
+  for (const parte of chunk(dados.lancamentos, 300)) {
+    const gravados = await db
+      .insert(lancamento)
+      .values(parte.map((l) => ({ ...alvo, ...comIds(l, etapaId, categorias), titulo: l.titulo, parcela: l.parcela, tipoBaixa: l.tipoBaixa, origem: "erp" as const, integracaoId, idOrigem: l.idOrigem })))
+      .returning({ id: lancamento.id, idOrigem: lancamento.idOrigem });
+    const idDe = new Map(gravados.map((g) => [g.idOrigem, g.id]));
+    const fatias = parte.flatMap((l) => l.apropriacoes.map((a) => ({ ...alvo, lancamentoId: idDe.get(l.idOrigem)!, ...a })));
+    for (const p of chunk(fatias, 1000)) await db.insert(lancamentoApropriacao).values(p);
+  }
+  return dados.lancamentos.length;
 }
 
 async function criar() {
@@ -52,7 +110,7 @@ async function criar() {
 
   const existentes = await db.select({ id: organization.id }).from(organization).where(inArray(organization.id, idsDemo));
   if (existentes.length > 0) {
-    console.log("Os dados de demonstração já existem. Rode `pnpm db:seed --limpar` para recriar.");
+    console.log("Os dados de demonstração já existem. Para recriar, rode `pnpm db:seed --limpar` e depois `pnpm db:seed` de novo.");
     return;
   }
 
@@ -93,8 +151,10 @@ async function criar() {
   // 3) Obras, etapas, orçamento, avanço e lançamentos
   const obraIdPorCodigo = new Map<string, string>();
   let totalLancamentos = 0;
+  const hoje = hojeEmSaoPaulo();
+  const obras = obrasEm(hoje);
 
-  for (const o of OBRAS) {
+  for (const o of obras) {
     const empresa = EMPRESAS.find((e) => e.key === o.empresa)!;
     const [criada] = await db
       .insert(obra)
@@ -107,10 +167,20 @@ async function criar() {
         dataFimPrevista: `${somaMeses(o.inicio, o.meses)}-01`,
         cidade: o.cidade,
         uf: o.uf,
+        receitaContratadaCentavos: reais(o.receitaReais),
       })
       .returning({ id: obra.id });
     const obraId = criada!.id;
     obraIdPorCodigo.set(o.codigo, obraId);
+    const categorias = categoriaPorEmpresa.get(empresa.id)!;
+    const alvo = { empresaId: empresa.id, obraId };
+
+    if (o.codigo === OBRA_DO_ERP) {
+      const n = await criarObraDoErp(alvo, categorias, gerarObraErp(o, hoje));
+      totalLancamentos += n;
+      console.log(`  ${o.codigo} ${o.nome}: ${n} lançamentos (como viriam do Sienge)`);
+      continue;
+    }
 
     const etapasCriadas = await db
       .insert(etapa)
@@ -125,8 +195,7 @@ async function criar() {
       .returning({ id: etapa.id, codigo: etapa.codigo });
     for (const f of filhas) etapaId.set(f.codigo, f.id);
 
-    const dados = gerarObra(o);
-    const categorias = categoriaPorEmpresa.get(empresa.id)!;
+    const dados = gerarObra(o, hoje);
 
     await db.insert(orcamento).values(
       dados.orcamento.map((i) => ({
@@ -149,25 +218,7 @@ async function criar() {
 
     for (const parte of chunk(dados.lancamentos, 400)) {
       await db.insert(lancamento).values(
-        parte.map((l) => ({
-          empresaId: empresa.id,
-          obraId,
-          etapaId: etapaId.get(l.etapaCodigo)!,
-          categoriaId: categorias.get(l.categoriaGrupo)!,
-          tipo: l.tipo,
-          situacao: l.situacao,
-          classe: l.classe,
-          isPrevisao: l.isPrevisao,
-          valorCentavos: l.valorCentavos,
-          dataCompetencia: l.dataCompetencia,
-          dataVencimento: l.dataVencimento,
-          dataLiquidacao: l.dataLiquidacao,
-          contraparte: l.contraparte,
-          documento: l.documento,
-          descricao: l.descricao,
-          origem: l.origem,
-          idOrigem: l.idOrigem,
-        })),
+        parte.map((l) => ({ ...alvo, ...comIds(l, etapaId, categorias), origem: l.origem, idOrigem: l.idOrigem })),
       );
     }
     totalLancamentos += dados.lancamentos.length;
@@ -191,7 +242,7 @@ async function criar() {
     usuarioNome: "Sistema",
   });
 
-  console.log(`\nPronto: ${EMPRESAS.length} empresas, ${OBRAS.length} obras, ${totalLancamentos} lançamentos.`);
+  console.log(`\nPronto: ${EMPRESAS.length} empresas, ${obras.length} obras, ${totalLancamentos} lançamentos.`);
   console.log("\nLogins de demonstração (senha de todos: " + SENHA_DEMO + "):");
   console.log("  admin@rgo.demo       Administrador (vê tudo)");
   console.log("  aurora@rgo.demo      Empresa: Construtora Aurora");
