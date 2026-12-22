@@ -31,11 +31,11 @@ export function CurvaDaObra({ curva, mesAtual }: { curva: PontoDaCurva[]; mesAtu
   return (
     <div className="grid flex-1 gap-2">
       <ChartContainer config={config} className="aspect-auto h-56 w-full" role="img" aria-label="Previsto, executado e pago, acumulados mês a mês">
-        <LineChart data={curva} margin={{ left: 0, right: 12, top: 14, bottom: 0 }}>
+        <LineChart data={curva} margin={{ left: 0, right: 16, top: 22, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--linha)" />
           <XAxis dataKey="mes" tickFormatter={curto} tickLine={false} axisLine={{ stroke: "var(--border)" }} tickMargin={6} minTickGap={28} />
           <YAxis domain={[0, topo]} ticks={Array.from({ length: topo / 2_500 + 1 }, (_, i) => i * 2_500)} tickFormatter={(v) => formatPct(Number(v), 0)} width={42} tickLine={false} axisLine={false} />
-          {curva.some((p) => p.mes === mesAtual) && <ReferenceLine x={mesAtual} stroke="var(--muted-foreground)" strokeDasharray="2 3" label={{ value: "hoje", position: "insideTopRight", fontSize: 13, fill: "var(--muted-foreground)" }} />}
+          {curva.some((p) => p.mes === mesAtual) && <ReferenceLine x={mesAtual} stroke="var(--muted-foreground)" strokeDasharray="2 3" label={{ value: "hoje", position: "top", fontSize: 13, fill: "var(--muted-foreground)" }} />}
           <ChartTooltip
             content={
               <ChartTooltipContent
