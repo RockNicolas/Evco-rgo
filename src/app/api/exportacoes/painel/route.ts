@@ -33,18 +33,18 @@ export async function GET(request: Request) {
     const filtros = resolverFiltros(Object.fromEntries(params), hoje);
     const opcoes = await opcoesDeFiltro(ctx);
     const dados = await carregarDashboard(ctx, filtros, hoje);
-    const meta = { titulo: "Painel de indicadores", geradoEm, usuario: ctx.nome, filtros: descreverFiltrosPainel(filtros, opcoes) };
+    const meta = { titulo: "Análise por período", geradoEm, usuario: ctx.nome, filtros: descreverFiltrosPainel(filtros, opcoes) };
 
     const arquivo = formato.data === "xlsx" ? await gerarPainelXlsx(dados, meta) : await gerarPainelPdf(dados, meta);
 
     await registrarExportacao(ctx, {
       empresaId: empresaDaAuditoria(opcoes.empresas, filtros.empresaId),
       entidade: "painel",
-      resumo: `Painel exportado em ${formato.data.toUpperCase()} (${filtros.de} a ${filtros.ate})`,
+      resumo: `Análise por período exportada em ${formato.data.toUpperCase()} (${filtros.de} a ${filtros.ate})`,
       depois: { formato: formato.data, filtros, obras: dados.obras.length },
     });
 
-    return respostaArquivo(arquivo, nomeDeArquivo(["painel", filtros.de, "a", filtros.ate], formato.data), formato.data);
+    return respostaArquivo(arquivo, nomeDeArquivo(["analise", filtros.de, "a", filtros.ate], formato.data), formato.data);
   } catch (erro) {
     console.error("[exportacao] painel:", erro instanceof Error ? erro.message : erro);
     return respostaErro(500, "Não foi possível gerar o relatório. Tente novamente.");

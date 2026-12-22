@@ -9,6 +9,11 @@ export function formatBps(bps: Bps): string {
   return `${pct.format(bps / 100)}%`;
 }
 
+/** Com 0 ou 1 casa, para leitura rápida: 2275 → "22,8%" (1 casa) ou "23%" (0 casas). */
+export function formatPct(bps: Bps, casas: 0 | 1): string {
+  return `${new Intl.NumberFormat("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(bps / 100 || 0)}%`;
+}
+
 /** 1250 → "12,5" (sem símbolo, para campos de entrada). */
 export function formatBpsInput(bps: Bps): string {
   const texto = pct.format(bps / 100);

@@ -1,6 +1,7 @@
 import { Font, G, Line, Polyline, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { formatBRLCompact } from "@/lib/money";
+import { type MetaRelatorio, textoGeradoEm } from "./meta";
 
 /**
  * Peças do relatório em PDF. Só usa fontes padrão do PDF (Helvetica, codificação WinAnsi): então os
@@ -10,16 +11,18 @@ import { formatBRLCompact } from "@/lib/money";
 // Sem hifenização automática: "Horizonte" não deve virar "Hori-zonte" numa célula estreita.
 Font.registerHyphenationCallback((palavra) => [palavra]);
 
+/** As cores das telas (tema claro em globals.css): no papel, a mesma cor quer dizer a mesma coisa. */
 export const COR = {
-  tinta: "#1f2937",
-  suave: "#6b7280",
-  linha: "#e5e7eb",
-  zebra: "#f8fafc",
-  cabecalho: "#1f2937",
-  azul: "#3b6fd4",
-  verde: "#3da565",
-  ambar: "#e0a526",
-  vermelho: "#d9534f",
+  tinta: "#0a3440",
+  suave: "#48626a",
+  linha: "#e1eaec",
+  zebra: "#f7f9fa",
+  cabecalho: "#0a3440",
+  pago: "#0a3440",
+  aPagar: "#0083a3",
+  previsao: "#84bdcd",
+  entra: "#7d9b1e",
+  entraPrevisao: "#c3d38c",
 };
 
 export const s = StyleSheet.create({
@@ -29,8 +32,8 @@ export const s = StyleSheet.create({
   subtitulo: { fontSize: 8, color: COR.suave, marginTop: 2 },
   secao: { fontSize: 10.5, fontFamily: "Helvetica-Bold", marginTop: 12, marginBottom: 2 },
   nota: { fontSize: 7.5, color: COR.suave, marginBottom: 5 },
-  kpis: { flexDirection: "row", marginTop: 10 },
-  kpi: { flexGrow: 1, flexBasis: 0, borderWidth: 1, borderColor: COR.linha, borderRadius: 4, padding: 7, marginRight: 8 },
+  kpis: { flexDirection: "row", gap: 8, marginTop: 10 },
+  kpi: { flexGrow: 1, flexBasis: 0, borderWidth: 1, borderColor: COR.linha, borderRadius: 2, padding: 7 },
   kpiRotulo: { fontSize: 7.5, color: COR.suave },
   kpiValor: { fontSize: 13, fontFamily: "Helvetica-Bold", marginTop: 2 },
   kpiDetalhe: { fontSize: 7, color: COR.suave, marginTop: 2 },
@@ -44,6 +47,18 @@ export const s = StyleSheet.create({
 /** Intl usa espaço não separável em "R$ 1,00"; no PDF vira espaço comum. */
 export const texto = (t: string): string => t.replace(/ /g, " ");
 
+/** Em todas as páginas: de que relatório é, quem gerou, quando e a numeração. */
+export function Rodape({ meta }: { meta: MetaRelatorio }) {
+  return (
+    <View style={s.rodape} fixed>
+      <Text>
+        EVCO · {meta.titulo} · gerado em {textoGeradoEm(meta)} por {meta.usuario}
+      </Text>
+      <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
+    </View>
+  );
+}
+
 export type Col = { titulo: string; largura: number; direita?: boolean };
 
 /** Tabela simples: cabeçalho escuro, linhas zebradas que não se partem entre páginas. */
@@ -53,6 +68,7 @@ export function Tabela({
   total,
   vazio = "Sem dados nos filtros escolhidos.",
   compacta = false,
+  cabecalhoFixo = false,
 }: {
   colunas: Col[];
   linhas: (string | ReactNode)[][];
@@ -60,14 +76,22 @@ export function Tabela({
   vazio?: string;
   /** Linhas mais baixas, para tabelas que precisam caber numa página com outros blocos. */
   compacta?: boolean;
+  /** Repete o cabeçalho em cada página que a tabela ocupar. */
+  cabecalhoFixo?: boolean;
 }) {
   const soma = colunas.reduce((a, c) => a + c.largura, 0);
-  const estilo = (c: Col) => ({ width: `${(c.largura / soma) * 100}%`, textAlign: c.direita ? ("right" as const) : ("left" as const), paddingRight: 3 });
+  const estilos = colunas.map((c, i) => ({
+    width: `${(c.largura / soma) * 100}%`,
+    textAlign: c.direita ? ("right" as const) : ("left" as const),
+    paddingRight: 3,
+    // Texto logo depois de um número alinhado à direita: sem respiro, os dois se leem como um só.
+    paddingLeft: !c.direita && colunas[i - 1]?.direita ? 12 : 0,
+  }));
   return (
     <View>
-      <View style={s.thead} wrap={false}>
-        {colunas.map((c) => (
-          <Text key={c.titulo} style={estilo(c)}>
+      <View style={s.thead} wrap={false} fixed={cabecalhoFixo}>
+        {colunas.map((c, j) => (
+          <Text key={c.titulo} style={estilos[j]}>
             {c.titulo}
           </Text>
         ))}
@@ -76,7 +100,7 @@ export function Tabela({
       {linhas.map((l, i) => (
         <View key={i} style={[s.tr, compacta ? { paddingVertical: 1.8 } : {}, i % 2 === 1 ? { backgroundColor: COR.zebra } : {}]} wrap={false}>
           {l.map((celula, j) => (
-            <Text key={j} style={estilo(colunas[j]!)}>
+            <Text key={j} style={estilos[j]}>
               {celula}
             </Text>
           ))}
@@ -85,7 +109,7 @@ export function Tabela({
       {total && (
         <View style={s.linhaTotal} wrap={false}>
           {total.map((celula, j) => (
-            <Text key={j} style={estilo(colunas[j]!)}>
+            <Text key={j} style={estilos[j]}>
               {celula}
             </Text>
           ))}
@@ -109,6 +133,7 @@ export function GraficoBarras({
   largura = 760,
   altura = 170,
   empilhar = false,
+  comTotal = false,
 }: {
   pontos: PontoBarras[];
   series: Serie[];
@@ -116,6 +141,8 @@ export function GraficoBarras({
   largura?: number;
   altura?: number;
   empilhar?: boolean;
+  /** Escreve o total em cima de cada coluna empilhada. */
+  comTotal?: boolean;
 }) {
   const margemE = 54;
   const margemB = 22;
@@ -157,7 +184,7 @@ export function GraficoBarras({
           return (
             <G key={p.rotulo + i}>
               {p.valores.map((v, k) => {
-                const cor = series[k]?.cor ?? COR.azul;
+                const cor = series[k]?.cor ?? COR.aPagar;
                 let topo: number;
                 let base: number;
                 let x = x0 + (empilhar ? 0 : k * largBarra);
@@ -183,6 +210,12 @@ export function GraficoBarras({
             </G>
           );
         })}
+        {comTotal &&
+          pontos.map((p, i) => (
+            <Text key={`t${i}`} x={margemE + i * grupo + grupo / 2} y={y(topos[i]!) - 3} fill={COR.tinta} textAnchor="middle" style={{ fontSize: 7 }}>
+              {texto(formatBRLCompact(p.valores.reduce((a, v) => a + v, 0)))}
+            </Text>
+          ))}
         {pontos.map((p, i) =>
           i % passoRotulo === 0 ? (
             <Text key={`x${i}`} x={margemE + i * grupo + grupo / 2} y={altura - 8} fill={COR.suave} textAnchor="middle" style={{ fontSize: 6.5 }}>

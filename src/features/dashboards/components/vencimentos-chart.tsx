@@ -6,13 +6,14 @@ import { formatBRL, formatBRLCompact } from "@/lib/money";
 import type { Vencimentos } from "../faixas";
 import { tooltipBRL } from "./formatadores";
 
-const config = {
-  efetivo: { label: "Títulos efetivos", color: "var(--chart-1)" },
-  previsao: { label: "Títulos de previsão", color: "var(--chart-3)" },
-} satisfies ChartConfig;
+const configs = {
+  pagar: { efetivo: { label: "Títulos efetivos", color: "var(--a-pagar)" }, previsao: { label: "Títulos de previsão", color: "var(--previsao)" } },
+  receber: { efetivo: { label: "Títulos efetivos", color: "var(--entra)" }, previsao: { label: "Títulos de previsão", color: "var(--entra-previsao)" } },
+} satisfies Record<string, ChartConfig>;
 
 /** Contas a pagar/receber por faixa de vencimento (dias a partir de hoje: 30/45/60/90/120), com e sem título de previsão. */
-export function VencimentosChart({ dados, titulo }: { dados: Vencimentos; titulo: string }) {
+export function VencimentosChart({ dados, titulo, lado }: { dados: Vencimentos; titulo: string; lado: keyof typeof configs }) {
+  const config = configs[lado];
   const total = dados.faixas.reduce((s, f) => s + f.efetivo + f.previsao, 0);
   if (total === 0 && dados.semVencimento === 0) return <p className="text-sm text-muted-foreground">Nada a vencer nos filtros escolhidos.</p>;
   return (
@@ -25,7 +26,7 @@ export function VencimentosChart({ dados, titulo }: { dados: Vencimentos; titulo
           <ChartTooltip content={<ChartTooltipContent formatter={tooltipBRL(config)} />} />
           <ChartLegend content={<ChartLegendContent />} />
           <Bar dataKey="efetivo" stackId="v" fill="var(--color-efetivo)" />
-          <Bar dataKey="previsao" stackId="v" fill="var(--color-previsao)" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="previsao" stackId="v" fill="var(--color-previsao)" />
         </BarChart>
       </ChartContainer>
       <p className="text-xs text-muted-foreground">

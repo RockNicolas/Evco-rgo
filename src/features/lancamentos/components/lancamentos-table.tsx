@@ -29,7 +29,7 @@ export function LancamentosTable({
   isAdmin: boolean;
 }) {
   return (
-    <div className="rounded-lg border">
+    <div className="rounded-lg border bg-card">
       <Table>
         <TableHeader>
           <TableRow>

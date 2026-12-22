@@ -14,7 +14,8 @@ describe("gerarPainelPdf", () => {
     const texto = pdf.toString("latin1");
     expect(texto.startsWith("%PDF-")).toBe(true);
     expect(texto.trimEnd().endsWith("%%EOF")).toBe(true);
-    expect(texto).toContain("Painel de indicadores"); // /Title nos metadados
+    // /Title nos metadados: com acento, o PDF guarda o texto em UTF-16.
+    expect(texto).toContain(Buffer.from("Análise por período", "utf16le").swap16().toString("latin1"));
     expect(paginas(pdf)).toBe(5); // resumo, obras, custos, avanço+vencimentos, fora da margem
   });
 

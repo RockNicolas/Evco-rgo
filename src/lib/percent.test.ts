@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBps, formatBpsInput, parsePercentBps } from "./percent";
+import { formatBps, formatBpsInput, formatPct, parsePercentBps } from "./percent";
 
 describe("formatBps", () => {
   it("formata pontos-base em percentual pt-BR", () => {
@@ -7,6 +7,15 @@ describe("formatBps", () => {
     expect(formatBps(0)).toBe("0,00%");
     expect(formatBps(10000)).toBe("100,00%");
     expect(formatBps(1)).toBe("0,01%");
+  });
+});
+
+describe("formatPct", () => {
+  it("0 ou 1 casa, arredondado", () => {
+    expect(formatPct(2275, 1)).toBe("22,8%");
+    expect(formatPct(8100, 1)).toBe("81,0%");
+    expect(formatPct(3649, 0)).toBe("36%");
+    expect(formatPct(-20, 0)).toMatch(/^-?0%$/);
   });
 });
 

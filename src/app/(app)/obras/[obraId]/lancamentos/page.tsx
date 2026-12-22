@@ -12,7 +12,7 @@ import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoe
 import { LancamentoFormDialog } from "@/features/lancamentos/components/lancamento-form-dialog";
 import { LancamentosTable } from "@/features/lancamentos/components/lancamentos-table";
 import { filtrosLancamentoSchema } from "@/features/lancamentos/schema";
-import { listarLancamentos } from "@/features/lancamentos/service";
+import { LIMITE_EXPORTACAO_LANCAMENTOS, listarLancamentos } from "@/features/lancamentos/service";
 import { obterObra } from "@/features/obras/queries";
 import {
   LANCAMENTO_CLASSES,
@@ -53,7 +53,7 @@ export default async function LancamentosPage({
 
   return (
     <div className="grid gap-4">
-      <form method="get" action={base} className="flex flex-wrap items-end gap-3 rounded-lg border p-3">
+      <form method="get" action={base} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
         <NativeSelect
           name="tipo"
           label="Tipo"
@@ -103,6 +103,8 @@ export default async function LancamentosPage({
             <ExportarBotoes
               rota="/api/exportacoes/lancamentos"
               formatos={["xlsx"]}
+              total={pagina.total}
+              limites={{ xlsx: LIMITE_EXPORTACAO_LANCAMENTOS }}
               params={{ obra: obra.id, tipo: filtros.tipo, situacao: filtros.situacao, classe: filtros.classe, de: filtros.de, ate: filtros.ate, q: filtros.q }}
             />
           )}

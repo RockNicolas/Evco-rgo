@@ -28,7 +28,7 @@ describe("gerarPainelXlsx", () => {
       "Vencimentos",
       "Fora da margem",
     ]);
-    expect(wb.title).toBe("Painel de indicadores");
+    expect(wb.title).toBe("Análise por período");
   });
 
   it("resumo: filtros com nomes, quem gerou e KPIs como números (reais e fração)", async () => {
@@ -39,7 +39,7 @@ describe("gerarPainelXlsx", () => {
       const rotulo = r.getCell(1).value;
       if (typeof rotulo === "string") linhas.set(rotulo, r.getCell(2));
     });
-    expect(ws.getCell("A1").value).toBe("Painel de indicadores");
+    expect(ws.getCell("A1").value).toBe("Análise por período");
     expect(String(ws.getCell("A2").value)).toContain("Ana Admin");
     expect(linhas.get("Período")?.value).toBe("jan/2026 a mar/2026");
     expect(linhas.get("Obra")?.value).toBe("Todas as obras");

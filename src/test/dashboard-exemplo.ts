@@ -85,7 +85,7 @@ export function dashboardExemplo(obras = 3, meses = 3): DashboardDados {
 }
 
 export const metaExemplo = {
-  titulo: "Painel de indicadores",
+  titulo: "Análise por período",
   geradoEm: new Date("2026-03-15T15:30:00Z"),
   usuario: "Ana Admin",
   filtros: [

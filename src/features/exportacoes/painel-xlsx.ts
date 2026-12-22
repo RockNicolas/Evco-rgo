@@ -13,7 +13,7 @@ const DEFINICOES = [
   "Desvio: comprometido − orçado; positivo = acima do orçamento.",
   "Margem realizada: receita realizada − custo realizado. Margem projetada: (receita realizada + a receber) − comprometido.",
   "Só lançamentos operacionais entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem (aba própria).",
-  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período.",
+  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora, então o comprometido pode ser menor que o do Painel geral.",
   "Vencimentos: o que está a pagar/receber a partir da data de geração, independente do período.",
 ];
 

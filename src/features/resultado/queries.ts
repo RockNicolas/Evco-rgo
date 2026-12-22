@@ -21,11 +21,11 @@ const soma = (r: SomaBruta): Soma => ({ orcado: n(r.orcado), pago: n(r.pago), aP
 
 /** Orçado e gasto empilhados, já no recorte: cada linha tem orçado OU gasto, e quem lê soma por grupo. */
 const empilhado = (r: Recorte, natureza?: CustoNatureza): SQL => sql`(
-  select natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
+  select obra_id, natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
     valor as orcado, 0::bigint as pago, 0::bigint as a_pagar, 0::bigint as previsao
   from orcada where ${doRecorte(r)} ${natureza ? sql`and natureza = ${natureza}::custo_natureza` : sql``}
   union all
-  select natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
+  select obra_id, natureza, etapa_id, etapa_codigo, etapa_nome, unidade_codigo, unidade_nome, linha, linha_codigo, linha_nome,
     0, case when situacao = 'realizado' then valor else 0 end, case when situacao = 'a_realizar' then valor else 0 end,
     case when situacao = 'a_realizar' and is_previsao then valor else 0 end
   from fatia where classe = 'operacional' and ${doRecorte(r)} ${natureza ? sql`and natureza = ${natureza}::custo_natureza` : sql``}
@@ -33,14 +33,14 @@ const empilhado = (r: Recorte, natureza?: CustoNatureza): SQL => sql`(
 
 const SOMAS = sql`sum(orcado)::bigint as orcado, sum(pago)::bigint as pago, sum(a_pagar)::bigint as a_pagar, sum(previsao)::bigint as previsao`;
 
-/** Uma linha por natureza e etapa de primeiro nível. */
-export async function somasPorEtapa(tx: Tx, ctx: AppContext, r: RecorteObra, natureza?: CustoNatureza): Promise<LinhaEtapa[]> {
-  const linhas = await linhasDe<SomaBruta & { natureza: CustoNatureza; etapa_id: string | null; codigo: string | null; nome: string | null }>(
+/** Uma linha por obra, natureza e etapa de primeiro nível. */
+export async function somasPorEtapa(tx: Tx, ctx: AppContext, r: Recorte, natureza?: CustoNatureza): Promise<(LinhaEtapa & { obraId: string })[]> {
+  const linhas = await linhasDe<SomaBruta & { obra_id: string; natureza: CustoNatureza; etapa_id: string | null; codigo: string | null; nome: string | null }>(
     tx,
-    sql`${comBase(ctx, r)} select natureza, etapa_id, max(etapa_codigo) as codigo, max(etapa_nome) as nome, ${SOMAS}
-      from ${empilhado(r, natureza)} group by natureza, etapa_id`,
+    sql`${comBase(ctx, r)} select obra_id, natureza, etapa_id, max(etapa_codigo) as codigo, max(etapa_nome) as nome, ${SOMAS}
+      from ${empilhado(r, natureza)} group by obra_id, natureza, etapa_id`,
   );
-  return linhas.map((x) => ({ ...soma(x), natureza: x.natureza, etapaId: x.etapa_id, codigo: x.codigo, nome: x.nome ?? "Sem etapa do orçamento" }));
+  return linhas.map((x) => ({ ...soma(x), obraId: x.obra_id, natureza: x.natureza, etapaId: x.etapa_id, codigo: x.codigo, nome: x.nome ?? "Sem etapa do orçamento" }));
 }
 
 export type LinhaUnidade = Soma & { codigo: string; nome: string };
@@ -54,6 +54,8 @@ export async function somasPorUnidade(tx: Tx, ctx: AppContext, r: RecorteObra, n
 }
 
 export type LinhaItem = Soma & {
+  natureza: CustoNatureza;
+  etapaId: string | null;
   /** Chave da linha (ver base.ts): identifica o item na URL e na composição. */
   linha: string;
   codigo: string | null;
@@ -62,14 +64,25 @@ export type LinhaItem = Soma & {
   unidadeNome: string | null;
 };
 
-/** O que há dentro de uma etapa: itens por unidade, subetapas ou categorias. */
-export async function linhasDaEtapa(tx: Tx, ctx: AppContext, r: RecorteObra & { etapa: string }, natureza: CustoNatureza): Promise<LinhaItem[]> {
-  const linhas = await linhasDe<SomaBruta & { linha: string; codigo: string | null; nome: string; unidade: string; unidade_nome: string | null }>(
+/** O que há dentro das etapas do recorte: itens por unidade, subetapas ou categorias. */
+export async function linhasDoOrcamento(tx: Tx, ctx: AppContext, r: RecorteObra, natureza?: CustoNatureza): Promise<LinhaItem[]> {
+  const linhas = await linhasDe<
+    SomaBruta & { natureza: CustoNatureza; etapa_id: string | null; linha: string; codigo: string | null; nome: string; unidade: string; unidade_nome: string | null }
+  >(
     tx,
-    sql`${comBase(ctx, r)} select linha, max(linha_codigo) as codigo, max(linha_nome) as nome, max(unidade_codigo) as unidade, max(unidade_nome) as unidade_nome, ${SOMAS}
-      from ${empilhado(r, natureza)} group by linha`,
+    sql`${comBase(ctx, r)} select natureza, etapa_id, linha, max(linha_codigo) as codigo, max(linha_nome) as nome, max(unidade_codigo) as unidade, max(unidade_nome) as unidade_nome, ${SOMAS}
+      from ${empilhado(r, natureza)} group by natureza, etapa_id, linha`,
   );
-  return linhas.map((x) => ({ ...soma(x), linha: x.linha, codigo: x.codigo, nome: x.nome, unidadeCodigo: x.unidade, unidadeNome: x.unidade_nome }));
+  return linhas.map((x) => ({
+    ...soma(x),
+    natureza: x.natureza,
+    etapaId: x.etapa_id,
+    linha: x.linha,
+    codigo: x.codigo,
+    nome: x.nome,
+    unidadeCodigo: x.unidade,
+    unidadeNome: x.unidade_nome,
+  }));
 }
 
 export type DocumentoDaLinha = {

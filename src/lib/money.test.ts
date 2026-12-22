@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatBRLCompact, formatDecimalBR, parseBRL } from "./money";
+import { formatBRL, formatBRLCompact, formatBRLCurto, formatDecimalBR, formatMil, formatReais, parseBRL } from "./money";
 
 // Intl usa espaço não separável entre "R$" e o valor.
 const norm = (s: string) => s.replace(/ /g, " ");
@@ -30,6 +30,36 @@ describe("formatBRLCompact", () => {
   it("negativos mantêm o sinal e aceita não inteiros (o eixo interpola)", () => {
     expect(norm(formatBRLCompact(-123_456_789))).toBe("-R$ 1,2 mi");
     expect(() => formatBRLCompact(12_345.5)).not.toThrow();
+  });
+});
+
+describe("formatBRLCurto", () => {
+  it.each([
+    [2_400_000_000, "R$ 24,00 mi"],
+    [64_200_000, "R$ 642 mil"],
+    [81_240, "R$ 812,40"],
+    [0, "R$ 0,00"],
+    [99_960_000, "R$ 1,00 mi"], // arredondado já é um milhão
+    [99_940_000, "R$ 999 mil"],
+    [-38_400_000, "-R$ 384 mil"],
+  ])("%i centavos → %s", (centavos, esperado) => {
+    expect(formatBRLCurto(centavos).replaceAll("\u00a0", " ")).toBe(esperado);
+  });
+});
+
+it("formatMil: milhares de reais, sem casas", () => {
+  expect(formatMil(1_850_000_000)).toBe("18.500");
+  expect(formatMil(36_449_999)).toBe("364");
+  expect(formatMil(-120_000)).toBe("-1");
+  expect(formatMil(-10_000)).toBe("0");
+});
+
+describe("formatReais", () => {
+  it("arredonda para reais inteiros, com milhar", () => {
+    expect(formatReais(1_490_000_049)).toBe("14.900.000");
+    expect(formatReais(1_490_000_050)).toBe("14.900.001");
+    expect(formatReais(-14_000_000)).toBe("-140.000");
+    expect(formatReais(-10)).toBe("0");
   });
 });
 

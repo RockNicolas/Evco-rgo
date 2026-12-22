@@ -44,7 +44,9 @@ export function LoginForm({ next }: { next?: string }) {
       password: values.password,
     });
     if (error) {
-      setErro(MENSAGENS[error.code ?? ""] ?? "Não foi possível entrar. Tente novamente.");
+      // O limite de tentativas responde 429 sem código.
+      const codigo = error.status === 429 ? "TOO_MANY_REQUESTS" : (error.code ?? "");
+      setErro(MENSAGENS[codigo] ?? "Não foi possível entrar. Tente novamente.");
       return;
     }
     router.replace(safeNextPath(next));

@@ -1,15 +1,15 @@
-import { type SQL, eq, sql } from "drizzle-orm";
+import { type SQL, and, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { and } from "drizzle-orm";
 import type { AppContext } from "@/features/auth/context";
 import { type Vencimentos, agruparPorFaixa } from "@/features/dashboards/faixas";
-import { type Mes, adicionarMeses, diasEntre, primeiroDiaDoMes, ultimoDiaDoMes } from "@/features/dashboards/periodo";
+import { type Mes, adicionarMeses, diasEntre, mesDe, mesesEntre, primeiroDiaDoMes, ultimoDiaDoMes } from "@/features/dashboards/periodo";
 import { type Recorte, comBase, daCarteira, doRecorte } from "@/features/resultado/base";
+import { porCodigo } from "@/features/resultado/calculos";
+import { SEM_ETAPA } from "@/features/resultado/constantes";
 import { type ObraEscolhida, type Unidade, obrasVisiveis, unidadesDaObra } from "@/features/resultado/queries";
 import type { LancamentoClasse } from "@/lib/domain";
 import { baixaSemPagamento, etapa } from "@/server/db/schema";
 import { type Tx, withScope } from "@/server/db/scope";
-import { porCodigo } from "@/features/resultado/calculos";
 import { type FiltrosAPagar, type FiltrosPagas, intervaloDoPrazo, mesesDoGrafico } from "./filtros";
 
 /**
@@ -21,7 +21,8 @@ import { type FiltrosAPagar, type FiltrosPagas, intervaloDoPrazo, mesesDoGrafico
  * que aparece somado à parte para a conta fechar com o painel.
  */
 export const TAMANHO_PAGINA = 25;
-export const LIMITE_EXPORTACAO_CONTAS = 20_000;
+/** Quantas contas cabem em cada arquivo: o PDF fica lento e pesado muito antes do Excel. */
+export const LIMITES_CONTAS = { xlsx: 20_000, pdf: 500 } as const;
 
 export type Conta = {
   chave: string;
@@ -143,6 +144,15 @@ async function opcoes(tx: Tx, ctx: AppContext, obraId: string | undefined): Prom
   return { empresas, obras, unidades, etapas: etapas.sort(porCodigo) };
 }
 
+/** Ao trocar de obra, a unidade e a etapa da anterior ficam na URL: aqui elas deixam de valer. */
+function soDaObra<T extends { unidade?: string; etapa?: string }>(f: T, op: OpcoesContas): T {
+  return {
+    ...f,
+    unidade: op.unidades.some((u) => u.codigo === f.unidade) ? f.unidade : undefined,
+    etapa: f.etapa === SEM_ETAPA || op.etapas.some((e) => e.id === f.etapa) ? f.etapa : undefined,
+  };
+}
+
 export type ContasAPagar = {
   filtros: FiltrosAPagar;
   hoje: string;
@@ -159,10 +169,11 @@ const listaAPagar = (f: FiltrosAPagar, hoje: string) => documentos(sql`venciment
 const doMes = (mes: Mes) => ({ de: primeiroDiaDoMes(mes), ate: ultimoDiaDoMes(mes) });
 const listaPagas = (f: FiltrosPagas) => documentos(sql`pago_em`, and(pagas(f), entre(sql`pago_em`, doMes(f.mes)))!);
 
-export async function carregarContasAPagar(ctx: AppContext, f: FiltrosAPagar, hoje: string): Promise<ContasAPagar> {
+export async function carregarContasAPagar(ctx: AppContext, pedido: FiltrosAPagar, hoje: string): Promise<ContasAPagar> {
   return withScope(ctx, async (tx) => {
+    const op = await opcoes(tx, ctx, pedido.obra);
+    const f = soDaObra(pedido, op);
     const base = comBase(ctx, recorteDe(f));
-    const op = await opcoes(tx, ctx, f.obra);
     const porData = await linhasDe<{ is_previsao: boolean; vencimento: string | null; valor: string; fora: string }>(
       tx,
       sql`${base} select is_previsao, to_char(vencimento, 'YYYY-MM-DD') as vencimento, sum(valor)::bigint as valor,
@@ -195,21 +206,38 @@ export type ContasPagas = {
   filtros: FiltrosPagas;
   hoje: string;
   opcoes: OpcoesContas;
+  /** Meses que podem ser escolhidos, do mais novo para o mais antigo. */
+  mesesDisponiveis: Mes[];
   meses: { mes: Mes; valor: number }[];
-  totais: { pago: number; foraDoCusto: number; orcado: number; doMes: number; doMesAnterior: number };
+  /** `doOrcado` = a parte do custo pago nas obras que têm orçamento: é ela que se compara com `orcado`. */
+  totais: { pago: number; foraDoCusto: number; orcado: number; doOrcado: number; doMes: number; doMesAnterior: number };
   /** Baixas do mês que não são pagamento (da obra inteira: elas não são divididas por unidade nem etapa). */
   foraDaSoma: BaixaDoMes[];
   lista: ListaContas;
 };
 
-export async function carregarContasPagas(ctx: AppContext, f: FiltrosPagas, hoje: string): Promise<ContasPagas> {
+/** Do primeiro mês com pagamento ao atual, sempre com o escolhido; datas absurdas não esticam a lista. */
+function mesesParaEscolher(comPagamento: Mes[], escolhido: Mes, hoje: string): Mes[] {
+  const atual = mesDe(hoje);
+  const limite = adicionarMeses(atual, -(MAX_MESES_NA_LISTA - 1));
+  const todos = [...comPagamento, atual, escolhido].sort();
+  const lista = mesesEntre(todos[0]! < limite ? limite : todos[0]!, todos[todos.length - 1]!).slice(-MAX_MESES_NA_LISTA);
+  return [...new Set([...lista, escolhido])].sort().reverse();
+}
+
+const MAX_MESES_NA_LISTA = 60;
+
+export async function carregarContasPagas(ctx: AppContext, pedido: FiltrosPagas, hoje: string): Promise<ContasPagas> {
   return withScope(ctx, async (tx) => {
+    const op = await opcoes(tx, ctx, pedido.obra);
+    const f = soDaObra(pedido, op);
     const base = comBase(ctx, recorteDe(f));
-    const op = await opcoes(tx, ctx, f.obra);
-    const porMes = await linhasDe<{ mes: Mes; valor: string; fora: string }>(
+    const porMes = await linhasDe<{ mes: Mes; valor: string; fora: string; do_orcado: string }>(
       tx,
       sql`${base} select to_char(pago_em, 'YYYY-MM') as mes, sum(valor)::bigint as valor,
-        coalesce(sum(valor) filter (where classe <> 'operacional'), 0)::bigint as fora
+        coalesce(sum(valor) filter (where classe <> 'operacional'), 0)::bigint as fora,
+        coalesce(sum(valor) filter (where classe = 'operacional' and obra_id in (
+          select obra_id from orcada where ${doRecorte(recorteDe(f))} group by 1 having sum(valor) > 0)), 0)::bigint as do_orcado
         from fatia where ${pagas(f)} group by 1`,
     );
     const [o] = await linhasDe<{ total: string }>(tx, sql`${base} select coalesce(sum(valor), 0)::bigint as total from orcada where ${doRecorte(recorteDe(f))}`);
@@ -228,11 +256,13 @@ export async function carregarContasPagas(ctx: AppContext, f: FiltrosPagas, hoje
       filtros: f,
       hoje,
       opcoes: op,
+      mesesDisponiveis: mesesParaEscolher(porMes.map((m) => m.mes), f.mes, hoje),
       meses: mesesDoGrafico(f.mes, hoje).map((mes) => ({ mes, valor: valorDo.get(mes) ?? 0 })),
       totais: {
         pago: porMes.reduce((s, m) => s + n(m.valor), 0),
         foraDoCusto: porMes.reduce((s, m) => s + n(m.fora), 0),
         orcado: n(o?.total),
+        doOrcado: porMes.reduce((s, m) => s + n(m.do_orcado), 0),
         doMes: valorDo.get(f.mes) ?? 0,
         doMesAnterior: valorDo.get(adicionarMeses(f.mes, -1)) ?? 0,
       },
@@ -242,16 +272,18 @@ export async function carregarContasPagas(ctx: AppContext, f: FiltrosPagas, hoje
   });
 }
 
-/** As contas da tela, sem paginar, para os relatórios. Acima do limite, só o total. */
+/** As contas da tela, sem paginar, para os relatórios. */
 export async function contasParaExportar(
   ctx: AppContext,
   pedido: { tela: "a_pagar"; filtros: FiltrosAPagar; hoje: string } | { tela: "pagas"; filtros: FiltrosPagas },
+  limite: number = LIMITES_CONTAS.xlsx,
 ): Promise<ListaContas & { excedeLimite: boolean; opcoes: OpcoesContas }> {
   return withScope(ctx, async (tx) => {
-    const base = comBase(ctx, recorteDe(pedido.filtros));
     const op = await opcoes(tx, ctx, pedido.filtros.obra);
-    const [docs, ordem] = pedido.tela === "a_pagar" ? [listaAPagar(pedido.filtros, pedido.hoje), ORDEM_A_PAGAR] : [listaPagas(pedido.filtros), ORDEM_PAGAS];
-    const lista = await listar(tx, base, docs, ordem, 1, LIMITE_EXPORTACAO_CONTAS);
-    return { ...lista, opcoes: op, excedeLimite: lista.total > LIMITE_EXPORTACAO_CONTAS };
+    const base = comBase(ctx, recorteDe(pedido.filtros));
+    const [docs, ordem] =
+      pedido.tela === "a_pagar" ? [listaAPagar(soDaObra(pedido.filtros, op), pedido.hoje), ORDEM_A_PAGAR] : [listaPagas(soDaObra(pedido.filtros, op)), ORDEM_PAGAS];
+    const lista = await listar(tx, base, docs, ordem, 1, limite);
+    return { ...lista, opcoes: op, excedeLimite: lista.total > limite };
   });
 }

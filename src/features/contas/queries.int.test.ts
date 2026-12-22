@@ -2,6 +2,7 @@ import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { getDb, getPool } from "@/server/db/client";
+import { montarRelatorioDeContas } from "@/features/exportacoes/contas";
 import { baixaSemPagamento, categoria, etapa, integracao, lancamento, lancamentoApropriacao, orcamento } from "@/server/db/schema";
 import { type FiltrosAPagar, filtrosAPagarSchema, resolverPagas } from "./filtros";
 import { type ListaContas, carregarContasAPagar, carregarContasPagas, contasParaExportar } from "./queries";
@@ -144,6 +145,12 @@ describe("contas a pagar", () => {
     expect(await listar({ prazo: "vencidas" })).toEqual(["NF-1-1"]);
   });
 
+  it("unidade e etapa que sobraram de outra obra na URL não filtram nada", async () => {
+    const d = await carregarContasAPagar(fx.ctx.empresaA, f({ obra: fx.obraId["A-2"], unidade: "101/1", etapa: fundacao, prazo: "todas" }), HOJE);
+    expect(d.filtros).toMatchObject({ unidade: undefined, etapa: undefined });
+    expect(resumo(d.lista)).toEqual([["NF-5-1", "2027-12-01", 70]]);
+  });
+
   it("página além do fim volta para a última", async () => {
     expect((await carregarContasAPagar(fx.ctx.empresaA, f({ pagina: 99 }), HOJE)).lista).toMatchObject({ pagina: 1, total: 3 });
   });
@@ -152,7 +159,8 @@ describe("contas a pagar", () => {
 describe("contas pagas", () => {
   it("só o que saiu do caixa, por data de pagamento; a baixa sem pagamento aparece à parte", async () => {
     const d = await carregarContasPagas(fx.ctx.empresaA, resolverPagas({}, HOJE), HOJE);
-    expect(d.totais).toEqual({ pago: 3075_00, foraDoCusto: 600_00, orcado: 10_000_00, doMes: 675_00, doMesAnterior: 400_00 });
+    // Do orçado só entra o custo da A-1 (1.000 + 400 + 75): os 1.000 da A-2 não têm orçamento para comparar.
+    expect(d.totais).toEqual({ pago: 3075_00, foraDoCusto: 600_00, orcado: 10_000_00, doOrcado: 1475_00, doMes: 675_00, doMesAnterior: 400_00 });
     expect(resumo(d.lista)).toEqual([["NF-7-1", "2026-12-15", 25], ["NF-9-1", "2026-12-05", 600], ["NF-7-1", "2026-12-03", 50]]);
     expect(d.meses).toHaveLength(12);
     expect(d.meses.filter((m) => m.valor !== 0).map((m) => [m.mes, m.valor / 100])).toEqual([["2026-01", 2000], ["2026-11", 400], ["2026-12", 675]]);
@@ -163,6 +171,10 @@ describe("contas pagas", () => {
     const d = await carregarContasPagas(fx.ctx.empresaA, resolverPagas({ mes: "2026-11" }, HOJE), HOJE);
     expect(resumo(d.lista)).toEqual([["NF-8-1", "2026-11-20", 400]]);
     expect(d.foraDaSoma).toEqual([{ tipo: "Substituição", quantidade: 1, valor: 5_00 }]);
+    // Do primeiro pagamento até hoje, do mais novo para o mais antigo.
+    expect([d.mesesDisponiveis[0], d.mesesDisponiveis.at(-1), d.mesesDisponiveis.length]).toEqual(["2026-12", "2026-01", 12]);
+    const antigo = await carregarContasPagas(fx.ctx.empresaA, resolverPagas({ mes: "1999-02" }, HOJE), HOJE);
+    expect([antigo.mesesDisponiveis.length, antigo.mesesDisponiveis.at(-1)]).toEqual([61, "1999-02"]);
   });
 });
 
@@ -201,4 +213,40 @@ it("o relatório traz as mesmas contas da tela, sem paginar", async () => {
   const arquivo = await contasParaExportar(fx.ctx.empresaA, { tela: "a_pagar", filtros, hoje: HOJE });
   expect(arquivo).toMatchObject({ total: 6, soma: 1180_00, excedeLimite: false });
   expect(resumo(arquivo)).toEqual(resumo(tela.lista));
+});
+
+describe("relatório em Excel e PDF", () => {
+  const montar = async (quem: keyof TenantFixture["ctx"], pedido: Parameters<typeof montarRelatorioDeContas>[1], limite = 100) => montarRelatorioDeContas(fx.ctx[quem], pedido, HOJE, limite);
+
+  it("a pagar: totais e quadro da tela, e os filtros por nome", async () => {
+    const r = await montar("empresaA", { tela: "a_pagar", filtros: f({ obra: fx.obraId["A-1"], unidade: "101/1", etapa: fundacao, tipo: "nota", prazo: "todas" }) });
+    if (!r.ok) throw new Error("devia montar");
+    expect(r.relatorio).toMatchObject({ titulo: "Contas a pagar", filtroDaLista: "Todas em aberto", soma: 150_00 });
+    expect(Object.fromEntries(r.relatorio.filtros.map((x) => [x.rotulo, x.valor]))).toEqual({
+      Empresa: `Empresa A ${fx.tag}`, Obra: "A-1 Obra A1", Unidade: "Torre A", Etapa: "Fundação", Tipo: "Com nota", "Contas listadas": "Todas em aberto",
+    });
+    expect(r.relatorio.resumo).toContainEqual({ rotulo: "Total em aberto", valor: 150_00 });
+    expect(r.relatorio.quadro.linhas.filter((l) => l.valores.some(Boolean))).toEqual([{ rotulo: expect.any(String), valores: [150_00, 0] }]);
+  });
+
+  it("pagas: o mês pedido, com o que ficou fora da soma", async () => {
+    const r = await montar("empresaA", { tela: "pagas", filtros: resolverPagas({ mes: "2026-11" }, HOJE) });
+    if (!r.ok) throw new Error("devia montar");
+    expect(r.relatorio).toMatchObject({ titulo: "Contas pagas", filtroDaLista: "Pagamentos de novembro de 2026", soma: 400_00, foraDaSoma: [{ tipo: "Substituição", quantidade: 1, valor: 5_00 }] });
+    expect(r.relatorio.resumo[0]).toEqual({ rotulo: "Pago em novembro de 2026", valor: 400_00 });
+  });
+
+  it("acima do limite não monta nada: só diz quantas são", async () => {
+    const pedido = { tela: "a_pagar", filtros: f({ prazo: "todas" }) } as const;
+    expect(await montar("empresaA", pedido, 5)).toEqual({ ok: false, total: 6 });
+    expect((await montar("empresaA", pedido, 6)).ok).toBe(true);
+  });
+
+  it("obra de outra empresa sai vazia e sem o nome dela", async () => {
+    const r = await montar("empresaA", { tela: "a_pagar", filtros: f({ obra: fx.obraId["B-1"], prazo: "todas" }) });
+    if (!r.ok) throw new Error("devia montar");
+    expect([r.relatorio.contas, r.relatorio.soma]).toEqual([[], 0]);
+    expect(JSON.stringify(r.relatorio)).not.toContain("Obra B1");
+    expect(r.relatorio.filtros).toContainEqual({ rotulo: "Obra", valor: "(não disponível)" });
+  });
 });

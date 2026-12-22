@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type LinhaEtapa, acimaDoOrcado, comprometido, custoNoFim, porNatureza, saldo, somar } from "./calculos";
+import { type LinhaEtapa, acimaDoOrcado, comprometido, comprometidoBps, custoNoFim, passouDoOrcado, porNatureza, saldo, somar, somarComOrcado } from "./calculos";
 
 const etapa = (codigo: string | null, orcado: number, pago: number, aPagar: number, natureza: LinhaEtapa["natureza"] = "direto"): LinhaEtapa => ({
   etapaId: codigo,
@@ -18,6 +18,13 @@ describe("somas", () => {
     expect(comprometido(e)).toBe(120);
     expect(saldo(e)).toBe(-20);
     expect(somar([e, etapa("2", 10, 1, 2)])).toEqual({ orcado: 110, pago: 71, aPagar: 52, previsao: 0 });
+  });
+
+  it("várias obras contra o orçado: a que não tem orçamento não parece estouro", () => {
+    const obras = [etapa("1", 100, 70, 20), etapa("2", 0, 500, 0)];
+    expect(passouDoOrcado(somar(obras))).toBe(true);
+    expect(somarComOrcado(obras)).toEqual({ orcado: 100, pago: 70, aPagar: 20, previsao: 0 });
+    expect(passouDoOrcado(somarComOrcado(obras))).toBe(false);
   });
 });
 
@@ -46,6 +53,13 @@ describe("porNatureza", () => {
     ]);
     expect(g[0]!.soma).toEqual({ orcado: 2, pago: 5, aPagar: 0, previsao: 0 });
   });
+});
+
+it("percentual só existe com orçado; diferença que a tela não mostra não é estouro", () => {
+  expect(comprometidoBps(etapa("1", 200, 100, 50))).toBe(7500);
+  expect(comprometidoBps(etapa("1", 0, 100, 50))).toBeNull();
+  expect([100_000, 100_044, 100_050].map((pago) => passouDoOrcado(etapa("1", 100_000, pago, 0)))).toEqual([false, false, true]);
+  expect(passouDoOrcado(etapa(null, 0, 900, 0))).toBe(false);
 });
 
 describe("acimaDoOrcado", () => {

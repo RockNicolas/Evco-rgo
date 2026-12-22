@@ -21,6 +21,25 @@ export function formatBRLCompact(centavos: number): string {
 }
 
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inteiro = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+/** Números grandes de painel: "R$ 24,00 mi", "R$ 642 mil", "R$ 812,40". O sinal vem antes do R$. */
+export function formatBRLCurto(centavos: Centavos): string {
+  const reais = Math.abs(centavos) / 100;
+  const prefixo = `${centavos < 0 ? "-" : ""}R$\u00a0`;
+  // Compara já arredondado: 999.600 é "R$ 1,00 mi", não "R$ 1.000 mil".
+  if (Math.round(reais / 1000) >= 1000) return `${prefixo}${decimal.format(reais / 1_000_000)}\u00a0mi`;
+  if (reais >= 1000) return `${prefixo}${inteiro.format(reais / 1000)}\u00a0mil`;
+  return `${prefixo}${decimal.format(reais)}`;
+}
+
+/** Tabelas largas: reais inteiros, sem símbolo nem centavos ("14.900.000"). Zero é "0", nunca "-0". */
+export function formatReais(centavos: Centavos): string {
+  return inteiro.format(Math.round(centavos / 100) || 0);
+}
+
+/** Tabelas que comparam obras: em milhares de reais ("18.500" = R$ 18,5 milhões). */
+export const formatMil = (centavos: Centavos): string => formatReais(centavos / 1000);
 
 /** Sem símbolo, para campos de entrada: 123456 → "1.234,56". */
 export function formatDecimalBR(centavos: Centavos): string {

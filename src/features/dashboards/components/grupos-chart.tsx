@@ -9,9 +9,9 @@ import { rotuloGrupo } from "../rotulos";
 import { tooltipBRL } from "./formatadores";
 
 const config = {
-  orcado: { label: "Orçado", color: "var(--chart-3)" },
-  comprometido: { label: "Comprometido", color: "var(--chart-1)" },
-  incorrido: { label: "Incorrido (pago)", color: "var(--chart-2)" },
+  orcado: { label: "Orçado", color: "var(--chart-6)" },
+  comprometido: { label: "Comprometido", color: "var(--a-pagar)" },
+  incorrido: { label: "Incorrido (pago)", color: "var(--pago)" },
 } satisfies ChartConfig;
 
 /** Orçado × comprometido × incorrido por grupo de custo (materiais, M&E, MOD/MOI...), com o % comprometido. */
@@ -27,9 +27,9 @@ export function GruposChart({ grupos }: { grupos: LinhaGrupo[] }) {
           <YAxis tickFormatter={(v) => formatBRLCompact(Number(v))} width={78} tickLine={false} axisLine={false} />
           <ChartTooltip content={<ChartTooltipContent formatter={tooltipBRL(config)} />} />
           <ChartLegend content={<ChartLegendContent />} />
-          <Bar dataKey="orcado" fill="var(--color-orcado)" radius={4} />
-          <Bar dataKey="comprometido" fill="var(--color-comprometido)" radius={4} />
-          <Bar dataKey="incorrido" fill="var(--color-incorrido)" radius={4} />
+          <Bar dataKey="orcado" fill="var(--color-orcado)" />
+          <Bar dataKey="comprometido" fill="var(--color-comprometido)" />
+          <Bar dataKey="incorrido" fill="var(--color-incorrido)" />
         </BarChart>
       </ChartContainer>
       <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">

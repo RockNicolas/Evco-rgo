@@ -15,13 +15,13 @@ type Opcoes = {
  * o usuário enxerga. O período mexe no resultado (KPIs, evolução, distribuição); o fim do período
  * também é a data-limite dos acumulados.
  */
-export function FiltrosForm({ filtros, opcoes, action = "/dashboard" }: { filtros: FiltrosDashboard; opcoes: Opcoes; action?: string }) {
+export function FiltrosForm({ filtros, opcoes, action = "/dashboard/periodo" }: { filtros: FiltrosDashboard; opcoes: Opcoes; action?: string }) {
   const varias = opcoes.empresas.length > 1;
   const todos = (rotulo: string) => ({ value: "", label: rotulo });
   const padrao = !filtros.empresaId && !filtros.obraId && !filtros.grupo;
 
   return (
-    <form method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-lg border p-3" aria-label="Filtros do painel">
+    <form method="get" action={action} className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3" aria-label="Filtros do painel">
       {varias && (
         <NativeSelect name="empresa" label="Empresa" defaultValue={filtros.empresaId} options={[todos("Todas as empresas"), ...opcoes.empresas.map((e) => ({ value: e.id, label: e.nome }))]} />
       )}

@@ -45,11 +45,13 @@ export async function withScope<T>(
   const obraIds = joinIds(scope.obraIds);
 
   return db.transaction(async (tx) => {
+    // JIT: nas consultas das telas, o Postgres gastava mais tempo compilando do que lendo.
     await tx.execute(sql`select
       set_config('app.is_admin', ${scope.isAdmin ? "true" : "false"}, true),
       set_config('app.empresa_ids', ${empresaIds}, true),
       set_config('app.membro_empresa_ids', ${membroEmpresaIds}, true),
-      set_config('app.obra_ids', ${obraIds}, true)`);
+      set_config('app.obra_ids', ${obraIds}, true),
+      set_config('jit', 'off', true)`);
     await tx.execute(sql`set local role rgo_app`);
     return fn(tx);
   });

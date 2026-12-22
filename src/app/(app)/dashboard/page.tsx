@@ -1,143 +1,123 @@
 import Link from "next/link";
-import { PageHeader } from "@/components/page-header";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { can } from "@/features/auth/policies";
+import { BarraDaTela } from "@/components/barra-da-tela";
+import { Bloco, Legenda, type Numero, Numeros } from "@/components/painel/bloco";
+import { FiltroSelect, FormFiltros, SeletorDeEmpresa } from "@/components/painel/filtros";
+import { SemObra } from "@/components/painel/sem-obra";
+import { Button } from "@/components/ui/button";
 import { requireContext } from "@/features/auth/session";
-import { AvancoCurva, AvancoTabela } from "@/features/dashboards/components/avanco-chart";
-import { EvolucaoChart } from "@/features/dashboards/components/evolucao-chart";
-import { FiltrosForm } from "@/features/dashboards/components/filtros-form";
-import { GruposChart } from "@/features/dashboards/components/grupos-chart";
-import { KpiCards } from "@/features/dashboards/components/kpi-cards";
-import { ObrasComparativoTable } from "@/features/dashboards/components/obras-table";
-import { RankingChart } from "@/features/dashboards/components/ranking-chart";
-import { Secao } from "@/features/dashboards/components/secoes";
-import { VencimentosChart } from "@/features/dashboards/components/vencimentos-chart";
-import { filtrosParaParams, resolverFiltros } from "@/features/dashboards/filtros";
-import { hojeEmSaoPaulo, rotuloMes } from "@/features/dashboards/periodo";
-import { carregarDashboard, opcoesDeFiltro } from "@/features/dashboards/queries";
-import { ExportarBotoes } from "@/features/exportacoes/components/exportar-botoes";
-import { LANCAMENTO_CLASSE_LABEL } from "@/lib/domain";
-import { formatBRL } from "@/lib/money";
+import { hojeEmSaoPaulo } from "@/features/dashboards/periodo";
+import { PrecisamDeAtencao } from "@/features/painel/components/atencao";
+import { ColunasDoOrcado } from "@/features/painel/components/colunas-do-orcado";
+import { TabelaDeObras } from "@/features/painel/components/tabela-de-obras";
+import { filtrosPainelGeralSchema } from "@/features/painel/filtros";
+import { type PainelGeral, carregarPainelGeral } from "@/features/painel/queries";
+import { type Soma, comprometido, passouDoOrcado, somarComOrcado } from "@/features/resultado/calculos";
+import { LEGENDA_DO_ORCADO } from "@/features/resultado/components/barra-do-orcado";
+import { textoDaLeitura } from "@/features/resultado/lido";
+import { formatDateBR } from "@/lib/dates";
+import type { ObraStatus } from "@/lib/domain";
+import { formatBRLCurto } from "@/lib/money";
+import { formatPct } from "@/lib/percent";
+import { umValorPorParam } from "@/lib/url";
 
-export const metadata = { title: "Visão geral — EVCO" };
+export const metadata = { title: "Painel geral — EVCO" };
 
-const primeiro = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+const SITUACAO: Record<ObraStatus, string> = { planejada: "planejadas", ativa: "em andamento", pausada: "pausadas", concluida: "concluídas" };
 
-export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
+export default async function PainelGeralPage({ searchParams }: PageProps<"/dashboard">) {
   const ctx = await requireContext();
-  const bruto = await searchParams;
   const hoje = hojeEmSaoPaulo();
-  const filtros = resolverFiltros(Object.fromEntries(Object.entries(bruto).map(([k, v]) => [k, primeiro(v)])), hoje);
-  const [d, opcoes] = await Promise.all([carregarDashboard(ctx, filtros, hoje), opcoesDeFiltro(ctx)]);
-
-  const periodo = filtros.de === filtros.ate ? rotuloMes(filtros.de) : `${rotuloMes(filtros.de)} a ${rotuloMes(filtros.ate)}`;
-  const ate = rotuloMes(filtros.ate);
-  const primeiroNome = ctx.nome.split(" ")[0];
+  const p = await carregarPainelGeral(ctx, filtrosPainelGeralSchema.parse(umValorPorParam(await searchParams)), hoje);
+  const { empresas, situacoes } = p.opcoes;
+  const leitura = textoDaLeitura(p.lidoEm);
 
   return (
     <>
-      <PageHeader
-        title="Visão geral"
-        description={`Olá, ${primeiroNome}. Custo, receita e margem das obras que você acompanha. Resultado de ${periodo}; acumulados até ${ate}.`}
-        actions={can(ctx, "exportar", "relatorio") && opcoes.obras.length > 0 ? <ExportarBotoes rota="/api/exportacoes/painel" params={filtrosParaParams(filtros)} /> : undefined}
-      />
+      <BarraDaTela
+        titulo="Painel geral"
+        descricao="Como estão as obras: quanto do orçado já foi assumido, que resultado cada uma vai dar e quais precisam de atenção."
+        acoes={
+          empresas.length > 0 ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href="/dashboard/periodo">Análise por período</Link>
+            </Button>
+          ) : undefined
+        }
+      >
+        {empresas.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <FormFiltros action="/dashboard" rotulo="Filtros do painel geral">
+              <SeletorDeEmpresa empresas={empresas} valor={empresas.some((e) => e.id === p.filtros.empresa) ? p.filtros.empresa : undefined} />
+              {situacoes.length > 1 && <FiltroSelect name="situacao" rotulo="Obras" valor={p.filtros.situacao} opcoes={[{ value: "", label: "todas" }, ...situacoes.map((s) => ({ value: s, label: SITUACAO[s] }))]} />}
+            </FormFiltros>
+            <span className="text-xs text-muted-foreground">
+              Posição de {formatDateBR(hoje)}
+              {leitura && `. ${leitura}`}
+            </span>
+          </div>
+        )}
+      </BarraDaTela>
 
-      <FiltrosForm filtros={filtros} opcoes={opcoes} />
-
-      {opcoes.obras.length === 0 ? (
-        <Alert>
-          <AlertTitle>Nenhuma obra para exibir</AlertTitle>
-          <AlertDescription>
-            {ctx.isAdmin ? (
-              <>
-                Cadastre uma obra em <Link href="/obras" className="underline underline-offset-4">Obras</Link> e importe ou sincronize os dados para ver os indicadores.
-              </>
-            ) : (
-              "Quando houver obras liberadas para você, os indicadores aparecem aqui."
-            )}
-          </AlertDescription>
-        </Alert>
+      {empresas.length === 0 ? (
+        <SemObra admin={ctx.isAdmin} temObras={false} rota="/dashboard" />
+      ) : p.obras.length === 0 ? (
+        <p className="rounded-md border bg-card px-4 py-6 text-sm text-muted-foreground">
+          Nenhuma obra com esses filtros.{" "}
+          <Link href="/dashboard" className="underline underline-offset-4">
+            Ver todas as obras
+          </Link>
+        </p>
       ) : (
-        <>
-          <KpiCards k={d.kpis} />
-
-          <Secao titulo="Receita, custo e margem por mês" descricao={`Realizados (pagos e recebidos), por competência, de ${periodo}. Só lançamentos operacionais.`}>
-            <EvolucaoChart dados={d.evolucao} />
-          </Secao>
-
-          <Secao titulo="Obras: orçado × comprometido × incorrido" descricao={`Acumulado até ${ate}. Comprometido = pago + a pagar. Desvio positivo = acima do orçamento vigente. Clique no título da coluna para ordenar.`}>
-            <ObrasComparativoTable obras={d.obras} />
-          </Secao>
-
-          <Secao titulo="Custo por grupo" descricao={`Quanto do orçamento de cada grupo já está comprometido (materiais, máquinas e equipamentos, mão de obra direta e indireta...). Acumulado até ${ate}.`}>
-            <GruposChart grupos={d.grupos} />
-          </Secao>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Secao titulo="Custo por categoria" descricao={`Custo comprometido por categoria, de ${periodo}.`}>
-              <RankingChart fatias={d.categorias} descricao="Custo comprometido por categoria" />
-            </Secao>
-            <Secao titulo="Custo por etapa" descricao={`Custo comprometido por etapa da obra, de ${periodo}. Lançamentos sem etapa ficam em “Sem etapa”.`}>
-              <RankingChart fatias={d.etapas} descricao="Custo comprometido por etapa" />
-            </Secao>
-          </div>
-
-          <Secao
-            titulo="Avanço físico: planejado × realizado"
-            descricao={`Percentual acumulado até ${ate}. O planejado é a linha de base cadastrada; o realizado, o último mês informado.`}
-          >
-            {d.avanco.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum avanço físico informado nos filtros escolhidos.</p>
-            ) : (
-              <div className="grid gap-4">
-                {d.avanco.length === 1 ? (
-                  <AvancoCurva obra={d.avanco[0]!} />
-                ) : (
-                  <p className="text-sm text-muted-foreground">Escolha uma obra no filtro para ver a curva mês a mês.</p>
-                )}
-                <AvancoTabela obras={d.avanco} />
-              </div>
-            )}
-          </Secao>
-
-          <div className="grid gap-4 xl:grid-cols-2">
-            <Secao titulo="Contas a pagar por vencimento" descricao={`A partir de hoje (${hoje.split("-").reverse().join("/")}), por faixa de dias, com e sem título de previsão. Não depende do período.`}>
-              <VencimentosChart dados={d.aPagar} titulo="Contas a pagar por faixa de vencimento" />
-            </Secao>
-            <Secao titulo="Contas a receber por vencimento" descricao="Mesmas faixas, para o que ainda será recebido.">
-              <VencimentosChart dados={d.aReceber} titulo="Contas a receber por faixa de vencimento" />
-            </Secao>
-          </div>
-
-          {d.foraDaMargem.length > 0 && (
-            <Secao titulo="Fora da margem" descricao={`Movimentos de caixa de ${periodo} que não entram em custo, receita nem margem.`}>
-              <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                {d.foraDaMargem.map((f) => (
-                  <div key={`${f.classe}-${f.tipo}`} className="flex items-baseline justify-between gap-3 rounded-lg border px-3 py-2">
-                    <dt className="text-muted-foreground">
-                      {LANCAMENTO_CLASSE_LABEL[f.classe]} ({f.tipo === "receita" ? "entrada" : "saída"})
-                    </dt>
-                    <dd className="font-medium tabular-nums">{formatBRL(f.valor)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </Secao>
-          )}
-
-          <details className="rounded-lg border px-4 py-3 text-sm">
-            <summary className="cursor-pointer font-medium">Como os números são calculados</summary>
-            <ul className="mt-3 grid gap-1.5 text-muted-foreground">
-              <li><strong className="text-foreground">Incorrido</strong>: custo já pago (realizado).</li>
-              <li><strong className="text-foreground">Comprometido</strong>: custo pago + custo a pagar.</li>
-              <li><strong className="text-foreground">Orçado</strong>: orçamento vigente da obra (versões antigas não contam).</li>
-              <li><strong className="text-foreground">Desvio</strong>: comprometido − orçado; positivo = acima do orçamento.</li>
-              <li><strong className="text-foreground">Margem realizada</strong>: receita realizada − custo realizado. <strong className="text-foreground">Margem projetada</strong>: (receita realizada + a receber) − comprometido.</li>
-              <li>Só lançamentos <em>operacionais</em> entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem.</li>
-              <li>Período: resultado por data de competência, de {periodo}. Acumulados (obras, grupos, avanço): tudo até {ate}.</li>
-            </ul>
-          </details>
-        </>
+        <Painel p={p} />
       )}
+    </>
+  );
+}
+
+function Painel({ p }: { p: PainelGeral }) {
+  const { obras, total, resultado } = p;
+  const quantas = (n: number) => (n === 1 ? "1 obra" : `${n} obras`);
+  // O percentual compara só as obras que têm orçamento: com o gasto das outras, pareceria um estouro.
+  const comparavel = somarComOrcado(obras.map((o) => o.soma));
+  const comOrcado = obras.filter((o) => o.soma.orcado > 0).length;
+  const doOrcado = (valor: (s: Soma) => number) =>
+    comparavel.orcado > 0 ? `${formatPct(Math.round((valor(comparavel) / comparavel.orcado) * 10_000), 0)} do orçado${comOrcado < obras.length ? " nas obras com orçamento" : ""}` : undefined;
+  const incompletas = obras.filter((o) => o.resultado.resultado === null).length;
+  const semContar = incompletas > 0 && `Sem contar ${quantas(incompletas)} sem receita ou sem orçamento`;
+
+  const numeros: Numero[] = [
+    { rotulo: "Orçado", valor: formatBRLCurto(total.orcado), detalhe: `em ${quantas(comOrcado)}${comOrcado < obras.length ? `. ${quantas(obras.length - comOrcado)} sem orçamento` : ""}` },
+    { rotulo: "Comprometido", valor: formatBRLCurto(comprometido(total)), detalhe: doOrcado(comprometido), alerta: passouDoOrcado(comparavel) },
+    { rotulo: "Pago", valor: formatBRLCurto(total.pago), detalhe: doOrcado((s) => s.pago) },
+    {
+      rotulo: "Resultado previsto",
+      valor: resultado.resultado === null ? "Sem previsão" : formatBRLCurto(resultado.resultado),
+      detalhe: [resultado.bps !== null && `${formatPct(resultado.bps, 1)} da receita`, semContar].filter(Boolean).join(". ") || undefined,
+      alerta: resultado.resultado !== null && resultado.resultado < 0,
+    },
+  ];
+
+  return (
+    <>
+      <Numeros rotulo="Totais das obras" itens={numeros} />
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Bloco titulo="Quanto do orçado já foi assumido?">
+          <ColunasDoOrcado obras={obras.map((o) => ({ id: o.obra.id, codigo: o.obra.codigo, nome: o.obra.nome, soma: o.soma }))} />
+          <Legenda itens={LEGENDA_DO_ORCADO} />
+        </Bloco>
+        <Bloco titulo="Precisam de atenção">
+          <PrecisamDeAtencao obras={obras} />
+        </Bloco>
+      </div>
+
+      <Bloco titulo="Resultado por obra" nota="em milhares de reais">
+        <TabelaDeObras obras={obras} total={total} resultado={resultado} comEmpresa={new Set(obras.map((o) => o.obra.empresaId)).size > 1} />
+        <p className="text-xs text-muted-foreground">
+          Executado e previsto são do último mês medido de cada obra. Comprometido é o que já foi pago mais o que está a pagar; pedidos e contratos ainda não entram. Custo no fim: em cada etapa, o maior entre o orçado e o comprometido;
+          na obra concluída, o que ela gastou. Resultado previsto: a receita da obra menos o custo no fim.
+        </p>
+      </Bloco>
     </>
   );
 }

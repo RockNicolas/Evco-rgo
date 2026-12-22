@@ -1,8 +1,8 @@
 import ExcelJS from "exceljs";
 import type { LancamentoRow } from "@/features/lancamentos/service";
 import { LANCAMENTO_CLASSE_LABEL, LANCAMENTO_SITUACAO_LABEL, LANCAMENTO_TIPO_LABEL, ORIGEM_LABEL } from "@/lib/domain";
-import { type MetaRelatorio, textoGeradoEm } from "./meta";
-import { FMT, abaTabela, dataExcel, reais } from "./xlsx-comum";
+import type { MetaRelatorio } from "./meta";
+import { FMT, abaFiltros, abaTabela, dataExcel, reais } from "./xlsx-comum";
 
 export type TotaisLancamentos = { total: number; somaCustoCentavos: number; somaReceitaCentavos: number };
 
@@ -52,13 +52,7 @@ export async function gerarLancamentosXlsx(rows: LancamentoRow[], totais: Totais
     });
   }
 
-  const info = wb.addWorksheet("Filtros e totais");
-  info.columns = [{ width: 30 }, { width: 50 }];
-  info.addRow([meta.titulo]).font = { bold: true, size: 14 };
-  info.addRow([`Gerado em ${textoGeradoEm(meta)} por ${meta.usuario}`]).font = { color: { argb: "FF6B7280" } };
-  info.addRow([]);
-  info.addRow(["Filtros"]).font = { bold: true };
-  for (const f of meta.filtros) info.addRow([f.rotulo, f.valor]);
+  const info = abaFiltros(wb, "Filtros e totais", meta);
   info.addRow([]);
   info.addRow(["Totais (com os filtros)"]).font = { bold: true };
   for (const [rotulo, valor] of [
@@ -72,7 +66,6 @@ export async function gerarLancamentosXlsx(rows: LancamentoRow[], totais: Totais
   }
   info.addRow([]);
   info.addRow(["Valores negativos são estornos. Custos e receitas incluem todas as classes (operacional, aporte, adiantamento, devolução)."]).font = { italic: true, color: { argb: "FF6B7280" } };
-
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

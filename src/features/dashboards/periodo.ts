@@ -48,6 +48,13 @@ export function rotuloMes(mes: Mes): string {
   return m ? `${NOMES[Number(m[2]) - 1]}/${m[1]}` : mes;
 }
 
+/** "2026-03" → "março de 2026". */
+const POR_EXTENSO = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+export function mesPorExtenso(mes: Mes): string {
+  const m = MES.exec(mes);
+  return m ? `${POR_EXTENSO[Number(m[2]) - 1]} de ${m[1]}` : mes;
+}
+
 /** "2026-03-30" + 3 → "2026-04-02"; aceita n negativo. */
 export function somarDias(data: string, n: number): string {
   const [y, m, d] = data.split("-").map(Number) as [number, number, number];

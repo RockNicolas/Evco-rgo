@@ -1,13 +1,15 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTenantFixture, type TenantFixture } from "@/test/fixtures";
 import { getDb, getPool } from "@/server/db/client";
 import { withScope } from "@/server/db/scope";
 import { categoria, etapa, integracao, lancamento, lancamentoApropriacao, orcamento, orcamentoItem } from "@/server/db/schema";
 import type { AppContext } from "@/features/auth/context";
-import { custoNoFim } from "./calculos";
+import { custoNoFim, somar } from "./calculos";
 import { edtSql, normalizarEdt } from "./edt";
-import { documentosDaLinha, linhasDaEtapa, obrasVisiveis, somasPorEtapa, somasPorUnidade, unidadesDaObra } from "./queries";
+import { filtrosOrcamentoSchema } from "./filtros";
+import { ITENS_POR_PAGINA, carregarOrcamento, orcamentoParaExportar } from "./orcamento";
+import { documentosDaLinha, linhasDoOrcamento, obrasVisiveis, somasPorEtapa, somasPorUnidade, unidadesDaObra } from "./queries";
 
 let fx: TenantFixture;
 let integracaoId: string;
@@ -156,7 +158,7 @@ describe("orçado × comprometido × pago", () => {
   });
 
   it("itens da etapa por unidade; item fora do orçamento aparece com orçado zero", async () => {
-    const linhas = await como(fx.ctx.empresaA, (tx) => linhasDaEtapa(tx, fx.ctx.empresaA, { ...A1(), etapa: etapas["02"]! }, "direto"));
+    const linhas = await como(fx.ctx.empresaA, (tx) => linhasDoOrcamento(tx, fx.ctx.empresaA, { ...A1(), etapa: etapas["02"]! }, "direto"));
     expect(linhas.map((x) => [x.linha, x.codigo, x.nome, x.unidadeNome, ...reais(x)]).sort()).toEqual([
       ["i:101/1:2.1", "02.001", "Concreto usinado", "Torre A", 5000, 750, 300, 300],
       ["i:101/1:2.777", "02.777", "Escoramento extra", "Torre A", 0, 400, 0, 0],
@@ -195,11 +197,81 @@ describe("orçado × comprometido × pago", () => {
     const r = { obraId: fx.obraId["A-2"] };
     const daObra = await como(fx.ctx.empresaA, (tx) => somasPorEtapa(tx, fx.ctx.empresaA, r));
     expect(daObra.map((e) => [e.codigo, ...reais(e)])).toEqual([["1", 1000, 150, 100, 0]]);
-    const linhas = await como(fx.ctx.empresaA, (tx) => linhasDaEtapa(tx, fx.ctx.empresaA, { ...r, etapa: etapas.raiz! }, "direto"));
+    const linhas = await como(fx.ctx.empresaA, (tx) => linhasDoOrcamento(tx, fx.ctx.empresaA, { ...r, etapa: etapas.raiz! }, "direto"));
     expect(linhas.map((x) => [x.nome, ...reais(x)]).sort()).toEqual([
       ["Cimento", 800, 0, 100, 0],
       ["Filha", 200, 150, 0, 0],
     ]);
+  });
+});
+
+describe("tela do Orçamento", () => {
+  const f = (extra: Record<string, unknown> = {}) => filtrosOrcamentoSchema.parse({ obra: fx.obraId["A-1"], ...extra });
+  const abrir = async (extra: Record<string, unknown> = {}) => (await carregarOrcamento(fx.ctx.empresaA, f(extra))).dados!;
+
+  it("abre na etapa que mais passou do orçado; os itens somam a etapa e as etapas somam a obra", async () => {
+    const d = await abrir();
+    expect(reais(d.total)).toEqual([12_570, 3_100, 1_200, 300]);
+    expect(d.aberta).toMatchObject({ natureza: "direto", etapa: etapas["01"], pagina: 1, totalPaginas: 1 });
+    expect(reais(somar(d.aberta!.itens))).toEqual([1070, 600, 900, 0]);
+    expect(d.composicao).toBeNull();
+    expect((await abrir({ aberta: "nenhuma" })).aberta).toBeNull();
+  });
+
+  it("os documentos do item somam o comprometido dele; item que não é da etapa aberta não abre", async () => {
+    const d = await abrir({ aberta: `direto:${etapas["02"]}`, item: "i:101/1:2.1" });
+    expect(d.composicao).toMatchObject({ linha: "i:101/1:2.1", total: 3 });
+    expect(d.composicao!.documentos.reduce((s, x) => s + x.entra, 0)).toBe((750 + 300) * 100);
+    expect((await abrir({ aberta: `direto:${etapas["01"]}`, item: "i:101/1:2.1" })).composicao).toBeNull();
+  });
+
+  it("filtra por unidade e por tipo de custo; ver por unidade soma o mesmo total", async () => {
+    expect(reais((await abrir({ unidade: "101/2" })).total)).toEqual([4000, 400, 0, 0]);
+    expect((await abrir({ custo: "indireto" })).etapas.map((e) => [e.codigo, ...reais(e)])).toEqual([["09", 2000, 0, 0, 0]]);
+    const d = await abrir({ ver: "unidade" });
+    expect([d.porUnidade!.map((u) => u.nome), d.aberta]).toEqual([["Torre A", "Torre B", "Sem unidade"], null]);
+    expect(somar(d.porUnidade!)).toEqual(d.total);
+  });
+
+  it("unidade e etapa que sobraram de outra obra na URL não filtram nada", async () => {
+    const d = await abrir({ obra: fx.obraId["A-2"], unidade: "101/1", aberta: `direto:${etapas["02"]}` });
+    expect(d.filtros.unidade).toBeUndefined();
+    expect(reais(d.total)).toEqual([1000, 150, 100, 0]);
+    expect(d.aberta!.etapa).toBe(etapas.raiz);
+  });
+
+  it("etapa com muitos itens sai em páginas; a que passa do fim vira a última", async () => {
+    const nome = `Item de volume ${fx.tag}`;
+    await getDb().insert(orcamentoItem).values(
+      Array.from({ length: ITENS_POR_PAGINA }, (_, i) => ({ empresaId: fx.ids.empresaA, obraId: fx.obraId["A-1"], versao: 2, origem: "erp" as const, codigo: `09.${100 + i}`, descricao: nome, valorOrcadoCentavos: 0, idOrigem: `${integracaoId}:item:101:v2::vol${i}` })),
+    );
+    try {
+      const paginas = [];
+      for (const pagina of [1, 2, 99]) paginas.push((await abrir({ aberta: `indireto:${etapas["09"]}`, pagina })).aberta!);
+      expect(paginas.map((p) => [p.pagina, p.totalPaginas, p.totalItens, p.itens.length])).toEqual([[1, 2, 101, 100], [2, 2, 101, 1], [2, 2, 101, 1]]);
+      expect(paginas[0]!.itens[0]!.nome).toBe("Engenheiro residente");
+    } finally {
+      await getDb().delete(orcamentoItem).where(eq(orcamentoItem.descricao, nome));
+    }
+  });
+
+  it("a planilha leva todos os itens de todas as etapas, com os totais da tela", async () => {
+    const [tela, planilha] = [await abrir(), (await orcamentoParaExportar(fx.ctx.empresaA, f()))!];
+    expect(planilha.total).toEqual(tela.total);
+    expect(somar(planilha.itens)).toEqual(tela.total);
+    expect(planilha.etapas).toHaveLength(tela.etapas.length);
+    const torreB = (await orcamentoParaExportar(fx.ctx.empresaA, f({ unidade: "101/2" })))!;
+    expect([torreB.unidade?.nome, torreB.itens.map((i) => i.linha)]).toEqual(["Torre B", ["i:101/2:2.1"]]);
+  });
+
+  it("obra que o usuário não enxerga não abre nem vira planilha", async () => {
+    for (const quem of ["empresaB", "semVinculo"] as const) {
+      const tela = await carregarOrcamento(fx.ctx[quem], f());
+      expect([tela.dados, tela.obras.some((o) => o.id === fx.obraId["A-1"])], quem).toEqual([null, false]);
+      expect(await orcamentoParaExportar(fx.ctx[quem], f()), quem).toBeNull();
+    }
+    const cliente = await carregarOrcamento(fx.ctx.clienteA, f({ obra: fx.obraId["A-2"] }));
+    expect([cliente.obras.map((o) => o.codigo), cliente.dados]).toEqual([["A-1"], null]);
   });
 });
 

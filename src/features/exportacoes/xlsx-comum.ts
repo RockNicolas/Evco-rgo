@@ -1,4 +1,5 @@
 import type ExcelJS from "exceljs";
+import { type MetaRelatorio, textoGeradoEm } from "./meta";
 
 /** Formatos de célula. Dinheiro vai como número em REAIS (centavos ÷ 100) e percentual como fração. */
 export const FMT = {
@@ -42,6 +43,18 @@ export function abaTabela(wb: ExcelJS.Workbook, nome: string, colunas: ColunaPla
     cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
   });
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: colunas.length } };
+  return ws;
+}
+
+/** Aba de texto com o título, quem gerou, quando e com que filtros; o chamador acrescenta o resto. */
+export function abaFiltros(wb: ExcelJS.Workbook, nome: string, meta: MetaRelatorio): ExcelJS.Worksheet {
+  const ws = wb.addWorksheet(nome);
+  ws.columns = [{ width: 34 }, { width: 50 }, { width: 24 }];
+  ws.addRow([meta.titulo]).font = { bold: true, size: 14 };
+  ws.addRow([`Gerado em ${textoGeradoEm(meta)} por ${meta.usuario}`]).font = { color: { argb: "FF6B7280" } };
+  ws.addRow([]);
+  ws.addRow(["Filtros"]).font = { bold: true };
+  for (const f of meta.filtros) ws.addRow([f.rotulo, f.valor]);
   return ws;
 }
 

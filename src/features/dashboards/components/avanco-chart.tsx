@@ -8,8 +8,8 @@ import { rotuloMes } from "../periodo";
 import type { AvancoObra } from "../queries";
 
 const config = {
-  planejado: { label: "Planejado (acumulado)", color: "var(--chart-3)" },
-  realizado: { label: "Realizado (acumulado)", color: "var(--chart-2)" },
+  planejado: { label: "Planejado (acumulado)", color: "var(--entra)" },
+  realizado: { label: "Realizado (acumulado)", color: "var(--entra)" },
 } satisfies ChartConfig;
 
 const pct = (v: unknown) => formatBps(Math.round(Number(v) || 0));
@@ -33,8 +33,8 @@ export function AvancoCurva({ obra }: { obra: AvancoObra }) {
           </div>
         )} />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Line dataKey="planejado" type="monotone" stroke="var(--color-planejado)" strokeWidth={2} dot={{ r: 3 }} connectNulls />
-        <Line dataKey="realizado" type="monotone" stroke="var(--color-realizado)" strokeWidth={2} dot={{ r: 3 }} connectNulls />
+        <Line dataKey="planejado" type="monotone" stroke="var(--color-planejado)" strokeWidth={2} strokeDasharray="6 4" dot={false} connectNulls />
+        <Line dataKey="realizado" type="monotone" stroke="var(--color-realizado)" strokeWidth={3} dot={{ r: 3, fill: "var(--color-realizado)" }} connectNulls />
       </LineChart>
     </ChartContainer>
   );

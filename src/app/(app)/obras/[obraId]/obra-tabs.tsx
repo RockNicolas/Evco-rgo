@@ -17,7 +17,7 @@ export function ObraTabs({ obraId }: { obraId: string }) {
   const base = `/obras/${obraId}`;
 
   return (
-    <nav aria-label="Seções da obra" className="-mb-px flex gap-1 overflow-x-auto border-b">
+    <nav aria-label="Seções da obra" className="-mx-1 -mb-4 flex gap-1 overflow-x-auto">
       {ABAS.map((aba) => {
         const href = base + aba.href;
         const ativa = aba.href === "" ? pathname === base : pathname.startsWith(href);
@@ -37,12 +37,11 @@ export function ObraTabs({ obraId }: { obraId: string }) {
           </Link>
         );
       })}
-      {/* Os indicadores desta obra vivem no painel, já filtrados por ela. */}
       <Link
-        href={`/dashboard?obra=${obraId}`}
+        href={`/painel-da-obra?obra=${obraId}`}
         className="ml-auto whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        Painel da obra →
+        Painel da obra
       </Link>
     </nav>
   );

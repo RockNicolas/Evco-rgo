@@ -8,9 +8,9 @@ import { rotuloMes } from "../periodo";
 import { tooltipBRL } from "./formatadores";
 
 const config = {
-  receita: { label: "Receita realizada", color: "var(--chart-2)" },
-  custo: { label: "Custo realizado", color: "var(--chart-4)" },
-  margem: { label: "Margem", color: "var(--chart-1)" },
+  receita: { label: "Receita realizada", color: "var(--entra)" },
+  custo: { label: "Custo realizado", color: "var(--pago)" },
+  margem: { label: "Margem", color: "var(--a-pagar)" },
 } satisfies ChartConfig;
 
 /** Receita × custo (realizados) por mês, com a margem do mês em linha. Só operacional. */
@@ -24,8 +24,8 @@ export function EvolucaoChart({ dados }: { dados: PontoEvolucao[] }) {
         <YAxis tickFormatter={(v) => formatBRLCompact(Number(v))} width={78} tickLine={false} axisLine={false} />
         <ChartTooltip content={<ChartTooltipContent formatter={tooltipBRL(config)} />} />
         <ChartLegend content={<ChartLegendContent />} />
-        <Bar dataKey="receita" fill="var(--color-receita)" radius={4} />
-        <Bar dataKey="custo" fill="var(--color-custo)" radius={4} />
+        <Bar dataKey="receita" fill="var(--color-receita)" />
+        <Bar dataKey="custo" fill="var(--color-custo)" />
         <Line dataKey="margem" type="monotone" stroke="var(--color-margem)" strokeWidth={2} dot={{ r: 3 }} />
       </ComposedChart>
     </ChartContainer>

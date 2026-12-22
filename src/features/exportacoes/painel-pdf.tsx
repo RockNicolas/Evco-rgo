@@ -6,8 +6,8 @@ import { rotuloGrupo } from "@/features/dashboards/rotulos";
 import { LANCAMENTO_CLASSE_LABEL, OBRA_STATUS_LABEL } from "@/lib/domain";
 import { formatBRL } from "@/lib/money";
 import { formatBps } from "@/lib/percent";
-import { type MetaRelatorio, textoGeradoEm } from "./meta";
-import { COR, GraficoBarras, Tabela, s, texto } from "./pdf-componentes";
+import type { MetaRelatorio } from "./meta";
+import { COR, GraficoBarras, Rodape, Tabela, s, texto } from "./pdf-componentes";
 
 const LINHAS_POR_PAGINA = 16;
 
@@ -20,20 +20,9 @@ const DEFINICOES = [
   "Desvio: comprometido - orçado; positivo = acima do orçamento.",
   "Margem realizada: receita realizada - custo realizado. Margem projetada: (receita realizada + a receber) - comprometido.",
   "Só lançamentos operacionais entram. Aportes, adiantamentos e devoluções a sócios ficam fora da margem.",
-  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período.",
+  "Resultado do período (KPIs, evolução, categorias, etapas): por data de competência. Acumulados (obras, grupos, avanço): tudo até o mês final do período; contas de meses seguintes ficam de fora, então o comprometido pode ser menor que o do Painel geral.",
   "Vencimentos: o que está a pagar/receber a partir da data de geração, independente do período.",
 ];
-
-function Rodape({ meta }: { meta: MetaRelatorio }) {
-  return (
-    <View style={s.rodape} fixed>
-      <Text>
-        EVCO · {meta.titulo} · gerado em {textoGeradoEm(meta)} por {meta.usuario}
-      </Text>
-      <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
-    </View>
-  );
-}
 
 function Cabecalho({ meta, continuacao }: { meta: MetaRelatorio; continuacao?: string }) {
   return (
@@ -108,10 +97,10 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
         <GraficoBarras
           pontos={d.evolucao.map((p) => ({ rotulo: rotuloMes(p.mes), valores: [p.receita, p.custo] }))}
           series={[
-            { nome: "Receita realizada", cor: COR.verde },
-            { nome: "Custo realizado", cor: COR.vermelho },
+            { nome: "Receita realizada", cor: COR.entra },
+            { nome: "Custo realizado", cor: COR.pago },
           ]}
-          linha={{ nome: "Margem", cor: COR.azul, valores: d.evolucao.map((p) => p.margem) }}
+          linha={{ nome: "Margem", cor: COR.aPagar, valores: d.evolucao.map((p) => p.margem) }}
           altura={d.evolucao.length <= 12 ? 135 : 200}
         />
         {d.evolucao.length <= 12 && (
@@ -137,7 +126,7 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
       {paginasObras.map((lote, i) => (
         <Page key={i} size="A4" orientation="landscape" style={s.pagina}>
           <Cabecalho meta={meta} continuacao={paginasObras.length > 1 ? `Obras (${i + 1}/${paginasObras.length})` : "Obras"} />
-          <Text style={s.nota}>Orçado × comprometido × incorrido, acumulado até {rotuloMes(d.filtros.ate)}. Desvio positivo = acima do orçamento vigente.</Text>
+          <Text style={s.nota}>Orçado × comprometido × incorrido, acumulado até {rotuloMes(d.filtros.ate)}, por competência: contas de meses seguintes ficam de fora. Desvio positivo = acima do orçamento vigente.</Text>
           <Tabela
             colunas={[
               { titulo: "Obra", largura: varias ? 4.4 : 6.4 },
@@ -232,7 +221,7 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
         />
 
         <View style={[s.par, { marginTop: 4 }]}>
-          {([["Contas a pagar por vencimento", d.aPagar], ["Contas a receber por vencimento", d.aReceber]] as const).map(([titulo, v]) => (
+          {([["Contas a pagar por vencimento", d.aPagar, COR.aPagar, COR.previsao], ["Contas a receber por vencimento", d.aReceber, COR.entra, COR.entraPrevisao]] as const).map(([titulo, v, cor, corPrevisao]) => (
             <View key={titulo} style={[s.coluna, { marginRight: 10 }]}>
               <Text style={s.secao}>{titulo}</Text>
               <Text style={s.nota}>Dias a partir de hoje, com e sem título de previsão.</Text>
@@ -242,8 +231,8 @@ export async function gerarPainelPdf(d: DashboardDados, meta: MetaRelatorio): Pr
                 empilhar
                 pontos={v.faixas.map((f) => ({ rotulo: FAIXAS_VENCIMENTO.find((x) => x.id === f.faixa)?.curto ?? f.rotulo, valores: [f.efetivo, f.previsao] }))}
                 series={[
-                  { nome: "Títulos efetivos", cor: COR.azul },
-                  { nome: "Títulos de previsão", cor: COR.ambar },
+                  { nome: "Títulos efetivos", cor },
+                  { nome: "Títulos de previsão", cor: corPrevisao },
                 ]}
               />
               <Text style={[s.nota, { marginTop: 3 }]}>

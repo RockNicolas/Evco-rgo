@@ -1,6 +1,7 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BarraDaTela } from "@/components/barra-da-tela";
 import { requireContext } from "@/features/auth/session";
 import { listarEmpresas } from "@/features/empresas/service";
 import { ObraFormDialog } from "@/features/obras/components/obra-form-dialog";
@@ -20,7 +21,7 @@ export default async function ObraLayout({ children, params }: LayoutProps<"/obr
 
   return (
     <>
-      <div className="grid gap-3">
+      <BarraDaTela>
         <Link href="/obras" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ChevronLeft className="size-4" />
           Obras
@@ -38,7 +39,7 @@ export default async function ObraLayout({ children, params }: LayoutProps<"/obr
           {ctx.isAdmin && <ObraFormDialog obra={obra} empresas={empresas} triggerVariant="button" />}
         </div>
         <ObraTabs obraId={obra.id} />
-      </div>
+      </BarraDaTela>
       {children}
     </>
   );

@@ -19,8 +19,17 @@ export const comprometido = (s: Pick<Soma, "pago" | "aPagar">): number => s.pago
 /** Quanto do orçado ainda não foi assumido (negativo = passou do orçado). */
 export const saldo = (s: Soma): number => s.orcado - comprometido(s);
 
+/** Comprometido sobre o orçado, em pontos-base. null = não há orçado para comparar. */
+export const comprometidoBps = (s: Soma): number | null => (s.orcado > 0 ? Math.round((comprometido(s) / s.orcado) * 10_000) : null);
+
+/** Passou do orçado o bastante para aparecer: abaixo de 100,05% a tela mostraria "100,0%" como estouro. */
+export const passouDoOrcado = (s: Soma): boolean => (comprometidoBps(s) ?? 0) >= 10_005;
+
 export const somar = (partes: readonly Soma[]): Soma =>
   partes.reduce<Soma>((t, p) => ({ orcado: t.orcado + p.orcado, pago: t.pago + p.pago, aPagar: t.aPagar + p.aPagar, previsao: t.previsao + p.previsao }), SOMA_ZERO);
+
+/** Várias obras contra o orçado delas. Quem não tem orçamento fica de fora: o gasto dela não passou de nada. */
+export const somarComOrcado = (partes: readonly Soma[]): Soma => somar(partes.filter((p) => p.orcado > 0));
 
 export type LinhaEtapa = Soma & {
   /** null = custo ou orçamento que não está em nenhuma etapa. */
@@ -73,7 +82,7 @@ export function porNatureza(etapas: readonly LinhaEtapa[]): GrupoNatureza[] {
 /** Etapas que passaram do orçado, da maior para a menor. Custo sem etapa não conta: não tem orçado para comparar. */
 export function acimaDoOrcado(etapas: readonly LinhaEtapa[]): (LinhaEtapa & { excesso: number })[] {
   return etapas
-    .filter((e) => e.etapaId !== null && e.orcado > 0 && saldo(e) < 0)
+    .filter((e) => e.etapaId !== null && passouDoOrcado(e))
     .map((e) => ({ ...e, excesso: -saldo(e) }))
     .sort((a, b) => b.excesso - a.excesso);
 }
