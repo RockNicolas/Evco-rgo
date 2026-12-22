@@ -184,3 +184,10 @@
     @apply font-heading;
   }
 }
+
+/* Tela de entrada: a linha embaixo do nome da obra enche e, no fim, vem a próxima. */
+@keyframes obra-em-cena {
+  from {
+    transform: scaleX(0);
+  }
+}

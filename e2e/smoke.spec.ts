@@ -90,6 +90,48 @@ test.describe("autenticação", () => {
   });
 });
 
+test.describe("obras da tela de entrada", () => {
+  const emCena = (page: Page) => page.getByRole("group", { name: "Obra do desenho" }).locator("[aria-pressed=true]");
+  /** Adianta o tempo da obra em cena, que é a animação da linha embaixo do nome. Devolve quantas achou correndo. */
+  const passarOTempo = (page: Page) =>
+    page.evaluate(() => {
+      const linhas = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.animationName === "obra-em-cena");
+      linhas.forEach((a) => a.finish());
+      return linhas.length;
+    });
+
+  test("passam sozinhas sem mexer no que foi digitado", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill("maria@exemplo.com");
+    for (const obra of ["Edificação", "Saneamento", "Obra pesada", "Edificação"]) {
+      await expect(emCena(page)).toHaveText(obra);
+      expect(await passarOTempo(page)).toBe(1);
+    }
+    await expect(page.getByLabel("E-mail")).toHaveValue("maria@exemplo.com");
+  });
+
+  test("dá para parar, escolher pelo nome e voltar a passar", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Parar de passar as obras" }).click();
+    await page.getByRole("button", { name: "Obra pesada" }).click();
+    await expect(emCena(page)).toHaveText("Obra pesada");
+    expect(await passarOTempo(page)).toBe(0);
+
+    await page.getByRole("button", { name: "Voltar a passar as obras" }).click();
+    expect(await passarOTempo(page)).toBe(1);
+    await expect(emCena(page)).toHaveText("Edificação");
+  });
+
+  test("ficam paradas para quem pede menos movimento, e ainda dá para escolher", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Saneamento" }).click();
+    await expect(emCena(page)).toHaveText("Saneamento");
+    expect(await passarOTempo(page)).toBe(0);
+    await expect(page.getByRole("button", { name: "Parar de passar as obras" })).toBeHidden();
+  });
+});
+
 test.describe("perfis", () => {
   test("empresa vê o painel em modo leitura", async ({ page }) => {
     await entrar(page, E2E.empresaUser.email);

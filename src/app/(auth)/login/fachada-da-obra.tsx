@@ -1,13 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { CHEGA, comprometidos, corDaPeca, CotaDePe, naVezDe, pintura, Quadro, trelica } from "./partes-do-desenho";
 
-/**
- * O prédio da tela de entrada conta o que o EVCO acompanha: a obra inteira é o orçado, desenhada em linha, e o que
- * foi pago, está a pagar ou já foi pedido vira parede, do chão para cima, com as cores de sempre. É só ilustração:
- * não mostra valores e fica fora da leitura de tela.
- *
- * Medidas em unidades do desenho: o chão é y = 0 e o prédio sobe para o negativo.
- */
+/** Prédio de apartamentos: sobe andar por andar, e a grua traz a próxima parede. */
 const ANDAR = 42;
 const ANDARES = 12;
 const TERREO = 48;
@@ -27,26 +21,9 @@ const VAOS = [
 const MODULOS = Array.from({ length: ANDARES }, (_, a) => topoDoAndar(a + 1)).flatMap((y) =>
   VAOS.map((vao) => ({ desenho: vao.desenho, lugar: vao.espelhado ? `translate(${vao.x + vao.largura} ${y}) scale(-1 1)` : `translate(${vao.x} ${y})` })),
 );
-const PAGOS = 29;
-const A_PAGAR = 10;
-const PEDIDOS = 9;
-const COMPROMETIDOS = PAGOS + A_PAGAR + PEDIDOS;
-const corDoModulo = (i: number) => (i < PAGOS ? "var(--pago)" : i < PAGOS + A_PAGAR ? "var(--a-pagar)" : "var(--pedidos)");
+const ANDAMENTO = { pagos: 29, aPagar: 10, pedidos: 9 };
+const COMPROMETIDOS = comprometidos(ANDAMENTO);
 const topoDe = (modulos: number) => topoDoAndar(Math.ceil(modulos / VAOS.length));
-
-/** Parede, vão escuro e vidro de uma mesma cor. Vão juntas: a mistura só é calculada onde `--cor` existe. */
-const pintura = (cor: string) =>
-  ({ "--cor": cor, "--vao": "color-mix(in srgb, var(--cor) 12%, var(--ceu))", "--vidro": "color-mix(in srgb, var(--cor) 38%, var(--ceu))" }) as CSSProperties;
-
-/** A obra sobe uma vez, quando a tela abre. Quem pede menos movimento já a encontra pronta. */
-const CHEGA = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-out motion-safe:fill-mode-backwards";
-const naVezDe = (modulo: number): CSSProperties => ({ animationDelay: `${200 + modulo * 32}ms` });
-
-/** Pontos de um zigue-zague entre os dois trilhos de uma treliça. */
-function trelica(de: number, ate: number, passo: number, a: number, b: number) {
-  const n = Math.round(Math.abs(ate - de) / passo);
-  return Array.from({ length: n + 1 }, (_, i) => ({ posicao: de + ((ate - de) / n) * i, trilho: i % 2 ? a : b }));
-}
 
 function Desenhos() {
   const grades = Array.from({ length: 18 }, (_, i) => `M${i * 5 - 7} 26v16`).join("");
@@ -97,27 +74,9 @@ function Grua() {
   );
 }
 
-function Cota({ x, topo, children }: { x: number; topo: number; children: ReactNode }) {
-  return (
-    <>
-      <path d={`M${x} 0V${topo}M${x - 5} 5l10 -10M${x - 5} ${topo + 5}l10 -10`} className="stroke-foreground/70" />
-      <path d={`M${x + 9} ${topo}H-14`} className="stroke-foreground/30" />
-      <text transform={`translate(${x - 9} ${topo / 2}) rotate(-90)`} textAnchor="middle" className="fill-foreground text-[17px] font-medium">
-        {children}
-      </text>
-    </>
-  );
-}
-
 export function FachadaDaObra({ className }: { className?: string }) {
   return (
-    <svg
-      aria-hidden
-      viewBox={`-14 ${TOPO - 182} 448 ${182 - TOPO}`}
-      preserveAspectRatio="xMidYMax meet"
-      fill="none"
-      className={cn("overflow-visible [&_path]:[vector-effect:non-scaling-stroke]", className)}
-    >
+    <Quadro className={className}>
       <Desenhos />
 
       {/* O orçado: a obra inteira, em linha */}
@@ -142,8 +101,8 @@ export function FachadaDaObra({ className }: { className?: string }) {
 
       {/* O comprometido: pago, a pagar e pedidos. A posição fica no grupo de fora porque a animação usa o transform do de dentro. */}
       {MODULOS.slice(0, COMPROMETIDOS).map((m, i) => (
-        <g key={m.lugar} transform={m.lugar} style={pintura(corDoModulo(i))}>
-          <g className={cn(CHEGA, "motion-safe:slide-in-from-top-2")} style={naVezDe(i)}>
+        <g key={m.lugar} transform={m.lugar} style={pintura(corDaPeca(i, ANDAMENTO))}>
+          <g className={cn(CHEGA, "motion-safe:slide-in-from-top-2")} style={naVezDe(i, COMPROMETIDOS)}>
             <use href={`#obra-${m.desenho}`} />
           </g>
         </g>
@@ -153,20 +112,20 @@ export function FachadaDaObra({ className }: { className?: string }) {
 
       {/* As cotas: o pago está dentro do comprometido, que está dentro do orçado */}
       <g className="hidden lg:block">
-        <g className={CHEGA} style={naVezDe(PAGOS)}>
-          <Cota x={-34} topo={topoDe(PAGOS)}>
+        <g className={CHEGA} style={naVezDe(ANDAMENTO.pagos, COMPROMETIDOS)}>
+          <CotaDePe x={-34} topo={topoDe(ANDAMENTO.pagos)}>
             Pago
-          </Cota>
+          </CotaDePe>
         </g>
-        <g className={CHEGA} style={naVezDe(COMPROMETIDOS)}>
-          <Cota x={-68} topo={topoDe(COMPROMETIDOS)}>
+        <g className={CHEGA} style={naVezDe(COMPROMETIDOS, COMPROMETIDOS)}>
+          <CotaDePe x={-68} topo={topoDe(COMPROMETIDOS)}>
             Comprometido
-          </Cota>
+          </CotaDePe>
         </g>
-        <Cota x={-102} topo={TOPO}>
+        <CotaDePe x={-102} topo={TOPO}>
           Orçado
-        </Cota>
+        </CotaDePe>
       </g>
-    </svg>
+    </Quadro>
   );
 }
