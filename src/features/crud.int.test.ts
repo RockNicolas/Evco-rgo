@@ -58,6 +58,10 @@ describe("Empresas", () => {
     expect(ea.cnpj).toBe("11222333000181");
     expect(ea.slug).toMatch(/^construtora-sao-jose-/);
     expect(eb.slug).toBe(`${ea.slug}-2`);
+    expect(ea.schemaNome).toMatch(/^emp_/);
+    expect(ea.url).toContain(`${ea.slug}.`);
+    const bancos = await getPool().query<{ nspname: string }>("select nspname from pg_namespace where nspname = $1", [ea.schemaNome]);
+    expect(bancos.rowCount).toBe(1);
 
     const eventos = await listarAuditoria(admin());
     expect(eventos.some((e) => e.entidade === "empresa" && e.resumo?.includes(`Construtora São José ${fx.tag}`))).toBe(true);

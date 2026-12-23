@@ -93,6 +93,8 @@ export const organization = pgTable(
     id: text("id").primaryKey(),
     name: text("name").notNull(),
     slug: text("slug").notNull().unique(),
+    /** Schema desta empresa dentro do banco principal. O gatilho preenche ao criar. */
+    schemaNome: text("schema_nome"),
     logo: text("logo"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     metadata: text("metadata"),

@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
+import { slugDoHost } from "@/lib/dominio";
 
 /**
  * Redirecionamento otimista pela presença do cookie de sessão. NÃO é a barreira de segurança:
@@ -12,6 +13,12 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const temCookie = Boolean(getSessionCookie(request));
+  const base = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+  const daEmpresa = Boolean(slugDoHost(request.headers.get("host"), base));
+  // O primeiro acesso cria o administrador do sistema: só no domínio dele.
+  if (daEmpresa && pathname === "/primeiro-acesso") {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
   const emLogin = pathname === "/login" || pathname === "/primeiro-acesso";
 
   if (!temCookie && !emLogin) {

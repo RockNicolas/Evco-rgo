@@ -24,7 +24,7 @@ O Next 16 não tem mais `next lint`: o lint é `eslint` direto.
 
 - **Só Next.js 16** (App Router + Server Actions). Nada de SPA Vite.
 - Perfis: **Administrador** (global; único que cria/edita/importa/sincroniza), **Empresa** (somente leitura, só as próprias obras), **Cliente contratado** (somente leitura, só obras vinculadas; pode ter vínculo com mais de uma empresa).
-- Empresa = `organization` do Better Auth (com campos extras).
+- Empresa = `organization` do Better Auth (com campos extras). Cada empresa tem um endereço no domínio (`{slug}` de `BETTER_AUTH_URL`) e um schema próprio no banco principal (`schema_nome`, criado pelo gatilho em `drizzle/0018_banco_empresa.sql`). No subdomínio, a sessão fica só naquela empresa; a administração continua no domínio do sistema.
 - Ordem do que falta: Caixa e Conferência → A realizar (o Planejamento, em `/planejamento`, já existe). O desenho das telas está em `docs/`.
 - Trabalho em fases; ao fim de cada uma: `pnpm check` (+ e2e quando houver UI), commit em `develop` e resumo. O usuário autorizou seguir para as fases seguintes sem aguardar aprovação a cada uma (só parar se houver bloqueio real); o merge `develop` → `main` continua dependendo dele.
 

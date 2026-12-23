@@ -6,14 +6,28 @@ import { ac, orgRoles } from "@/features/auth/access";
 import { getDb, type Database } from "@/server/db/client";
 import * as schema from "@/server/db/schema";
 import { getEnv } from "@/server/env";
+import { slugDoHost } from "@/lib/dominio";
 
 export function createAuth(db: Database) {
   const env = getEnv();
+  const sistema = new URL(env.BETTER_AUTH_URL);
+  const porta = sistema.port ? `:${sistema.port}` : "";
+  const origemDasEmpresas = `${sistema.protocol}//*.${sistema.hostname}${porta}`;
 
   return betterAuth({
     appName: "EVCO",
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
+    trustedOrigins: async (request) => {
+      const origem = request?.headers.get("origin");
+      if (!origem) return [env.BETTER_AUTH_URL, origemDasEmpresas];
+      try {
+        const url = new URL(origem);
+        return slugDoHost(url.host, env.BETTER_AUTH_URL) ? [origem] : [env.BETTER_AUTH_URL, origemDasEmpresas];
+      } catch {
+        return [env.BETTER_AUTH_URL, origemDasEmpresas];
+      }
+    },
     database: drizzleAdapter(db, { provider: "pg", schema }),
     emailAndPassword: {
       enabled: true,

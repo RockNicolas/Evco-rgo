@@ -58,8 +58,9 @@ const NAV: NavGroup[] = [
 ];
 
 /** Itens que o perfil pode ver; grupos vazios somem. */
-export function navFor(ctx: Pick<AppContext, "perfil">): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(ctx, "ver", i.resource)) })).filter(
-    (g) => g.items.length > 0,
-  );
+export function navFor(ctx: Pick<AppContext, "perfil"> & { empresaDoEndereco?: string | null }): NavGroup[] {
+  return NAV.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => can(ctx, "ver", i.resource) && !(ctx.empresaDoEndereco && g.id === "administracao")),
+  })).filter((g) => g.items.length > 0);
 }

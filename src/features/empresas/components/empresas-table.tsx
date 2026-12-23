@@ -28,6 +28,15 @@ export function EmpresasTable({
 
   const columns: ColumnDef<EmpresaRow>[] = [
     { accessorKey: "nome", header: "Empresa", cell: ({ row }) => <span className="font-medium">{row.original.nome}</span> },
+    {
+      accessorKey: "url",
+      header: "Endereço",
+      cell: ({ row }) => (
+        <a href={row.original.url} className="text-sm underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>
+          {row.original.url.replace(/^https?:\/\//, "")}
+        </a>
+      ),
+    },
     { accessorKey: "razaoSocial", header: "Razão social", cell: ({ row }) => row.original.razaoSocial ?? "—" },
     {
       accessorKey: "cnpj",

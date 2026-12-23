@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildContext } from "./context";
+import { buildContext, restringirAEmpresa } from "./context";
 
 const user = { id: "u1", name: "Fulano", email: "fulano@exemplo.com" };
 
@@ -79,5 +79,31 @@ describe("buildContext", () => {
       acessos: [],
     });
     expect(ctx.perfil).toBe("sem_acesso");
+  });
+});
+
+describe("restringirAEmpresa", () => {
+  it("no endereço da empresa, até o administrador vê só aquela empresa", () => {
+    const admin = buildContext({ user: { ...user, role: "admin" }, memberships: [], acessos: [] });
+    const ctx = restringirAEmpresa(admin, "A", ["o1"]);
+    expect(ctx.isAdmin).toBe(false);
+    expect(ctx.empresaIds).toEqual(["A"]);
+    expect(ctx.membroEmpresaIds).toEqual(["A"]);
+    expect(ctx.empresaDoEndereco).toBe("A");
+  });
+
+  it("cliente no endereço de uma empresa perde as obras da outra", () => {
+    const cliente = buildContext({
+      user: { ...user, role: "user" },
+      memberships: [
+        { organizationId: "A", role: "cliente" },
+        { organizationId: "B", role: "cliente" },
+      ],
+      acessos: [
+        { obraId: "oa", empresaId: "A" },
+        { obraId: "ob", empresaId: "B" },
+      ],
+    });
+    expect(restringirAEmpresa(cliente, "A", ["oa"]).obraIds).toEqual(["oa"]);
   });
 });

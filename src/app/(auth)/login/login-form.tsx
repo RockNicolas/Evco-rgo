@@ -37,7 +37,7 @@ const CAMPO =
   "h-11 px-3 text-base md:text-base autofill:[-webkit-text-fill-color:var(--foreground)] " +
   "autofill:inset-shadow-[0_0_0_3rem_var(--card)] dark:autofill:inset-shadow-[0_0_0_3rem_color-mix(in_srgb,var(--input)_30%,var(--card))]";
 
-export function LoginForm({ next, criado }: { next?: string; criado?: boolean }) {
+export function LoginForm({ next, criado, empresa }: { next?: string; criado?: boolean; empresa?: string }) {
   const router = useRouter();
   const hidratado = useHydrated();
   const [erro, setErro] = useState<string | null>(null);
@@ -78,7 +78,11 @@ export function LoginForm({ next, criado }: { next?: string; criado?: boolean })
         </span>
       </h1>
       <p className="mt-2 text-base text-muted-foreground">
-        {criado ? "Login principal criado. Entre com o e-mail e a senha que você acabou de cadastrar." : "Entre com seu e-mail e senha."}
+        {empresa
+          ? `Entre no endereço de ${empresa}.`
+          : criado
+            ? "Login principal criado. Entre com o e-mail e a senha que você acabou de cadastrar."
+            : "Entre com seu e-mail e senha."}
       </p>
       {/* method=post: se o envio ocorrer antes do JS carregar, e-mail e senha NÃO vão para a URL. */}
       <form method="post" onSubmit={handleSubmit(onSubmit)} className="mt-5 grid gap-4 sm:mt-6 sm:gap-5" noValidate>

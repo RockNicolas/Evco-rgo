@@ -68,8 +68,8 @@ function GruposComObra({ grupos }: { grupos: NavGroup[] }) {
   return <Grupos grupos={grupos} obra={useSearchParams().get("obra")} />;
 }
 
-export function AppSidebar({ perfil, nome }: { perfil: Perfil; nome: string }) {
-  const grupos = navFor({ perfil });
+export function AppSidebar({ perfil, nome, empresaDoEndereco }: { perfil: Perfil; nome: string; empresaDoEndereco?: string | null }) {
+  const grupos = navFor({ perfil, empresaDoEndereco });
 
   return (
     <Sidebar collapsible="icon">

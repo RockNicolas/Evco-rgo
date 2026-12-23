@@ -27,4 +27,9 @@ describe("proxy", () => {
   it("com cookie, deixa a página conferir a sessão", () => {
     expect(destino(pedir("/dashboard", COOKIE))).toBeNull();
   });
+
+  it("no endereço da empresa, o primeiro acesso volta para o login", () => {
+    const pedido = new NextRequest("http://aurora.localhost:3000/primeiro-acesso", { headers: { host: "aurora.localhost:3000" } });
+    expect(destino(proxy(pedido))).toBe("http://aurora.localhost:3000/login");
+  });
 });

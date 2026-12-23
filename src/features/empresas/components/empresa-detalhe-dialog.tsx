@@ -117,6 +117,18 @@ export function EmpresaDetalheDialog({
           <Badge variant="outline">{empresa.totalObras === 1 ? "1 obra" : `${empresa.totalObras} obras`}</Badge>
         </div>
 
+        <section className="grid gap-1 rounded-lg border p-3">
+          <h3 className="text-sm font-medium">Endereço e banco</h3>
+          <p className="text-sm">
+            <a href={empresa.url} className="font-medium underline-offset-2 hover:underline">
+              {empresa.url}
+            </a>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Banco desta empresa no banco principal: {empresa.schemaNome ?? "ainda não criado"}. Os dados dela ficam separados das outras empresas.
+          </p>
+        </section>
+
         <section className="grid gap-4">
           <div className="grid gap-1">
             <h3 className="text-sm font-medium">Dados da empresa</h3>

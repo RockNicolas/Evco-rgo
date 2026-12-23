@@ -8,7 +8,7 @@ import { atualizarEmpresa, criarEmpresa } from "./service";
 
 const REVALIDAR = ["/admin/empresas", "/obras"];
 
-export async function criarEmpresaAction(input: unknown): Promise<ActionResult<{ id: string }>> {
+export async function criarEmpresaAction(input: unknown): Promise<ActionResult<{ id: string; url: string }>> {
   return adminAction(empresaSchema, input, (ctx, data) => criarEmpresa(ctx, data), { revalidate: REVALIDAR });
 }
 

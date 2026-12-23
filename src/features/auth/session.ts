@@ -4,13 +4,15 @@ import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getAuth } from "@/server/auth";
 import type { AppContext } from "./context";
+import { restringirAoEndereco } from "./endereco-da-empresa";
 import { loadContext } from "./load-context";
 
 /** Contexto do usuário logado, ou null. Memoizado por requisição. */
 export const getContextOrNull = cache(async (): Promise<AppContext | null> => {
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
-  return loadContext(session.user.id);
+  const ctx = await loadContext(session.user.id);
+  return ctx ? restringirAoEndereco(ctx) : null;
 });
 
 /** Para páginas e Server Actions que exigem login. Sem sessão válida, vai para /login. */

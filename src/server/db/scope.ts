@@ -53,6 +53,17 @@ export async function withScope<T>(
       set_config('app.obra_ids', ${obraIds}, true),
       set_config('jit', 'off', true)`);
     await tx.execute(sql`set local role rgo_app`);
+    // Uma empresa só: a sessão entra no schema dela. As tabelas de domínio seguem em public, com RLS.
+    if (scope.membroEmpresaIds.length === 1) {
+      const empresaId = scope.membroEmpresaIds[0]!;
+      const linhas = await tx.execute<{ schema_nome: string | null }>(
+        sql`select schema_nome from organization where id = ${empresaId}`,
+      );
+      const schema = linhas.rows[0]?.schema_nome;
+      if (schema && /^emp_[A-Za-z0-9_]+$/.test(schema)) {
+        await tx.execute(sql`select set_config('search_path', ${`${schema}, public`}, true)`);
+      }
+    }
     return fn(tx);
   });
 }

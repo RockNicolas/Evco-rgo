@@ -33,6 +33,7 @@ pnpm admin:create --email voce@empresa.com --nome "Seu Nome" --senha "UmaSenhaFo
 ```
 
 Depois entre em `http://localhost:3000/login`. Daí em diante o administrador cria empresas (com o total de licenças de uso), usuários, e puxa as obras do Sienge para marcar as contratadas.
+Cada empresa ganha um endereço no domínio do sistema (`http://nome-da-empresa.localhost:3000` no desenvolvimento) e um banco próprio dentro do banco principal. Quem é da empresa entra por esse endereço e só vê o que é dela.
 Perfis: **Administrador** (tudo), **Empresa** (leitura das próprias obras) e **Cliente** (leitura das obras liberadas).
 
 ### Dados de demonstração (opcional)

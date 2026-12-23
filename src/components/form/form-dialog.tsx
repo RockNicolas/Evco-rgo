@@ -28,7 +28,7 @@ type Props<T extends FieldValues> = {
   action: (values: T) => Promise<ActionResult<unknown>>;
   successMessage?: string;
   submitLabel?: string;
-  onSuccess?: () => void;
+  onSuccess?: (data: unknown) => void;
   children: ReactNode;
 };
 
@@ -77,7 +77,7 @@ export function FormDialog<T extends FieldValues>({
     }
     toast.success(successMessage);
     setOpen(false);
-    onSuccess?.();
+    onSuccess?.(result.ok ? result.data : undefined);
     router.refresh();
   });
 

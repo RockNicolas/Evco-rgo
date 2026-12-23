@@ -14,7 +14,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <SidebarProvider>
-      <AppSidebar perfil={ctx.perfil} nome={ctx.nome} />
+      <AppSidebar perfil={ctx.perfil} nome={ctx.nome} empresaDoEndereco={ctx.empresaDoEndereco} />
       <SidebarInset className="min-w-0 bg-chao">
         <header className="flex h-[clamp(3rem,2.6rem+0.5vw,4rem)] shrink-0 items-center gap-2 bg-background px-[clamp(1rem,0.6rem+1vw,2.5rem)]">
           <SidebarTrigger className="-ml-1" />

@@ -4,8 +4,10 @@ import type { AppContext } from "@/features/auth/context";
 import { ActionError } from "@/lib/action-result";
 import { limparCnpj } from "@/lib/cnpj";
 import { slugify } from "@/lib/slug";
+import { slugReservado, urlDaEmpresa } from "@/lib/dominio";
 import { obra, organization } from "@/server/db/schema";
 import { withScope } from "@/server/db/scope";
+import { getEnv } from "@/server/env";
 import { contarLicencasUsadas } from "@/features/auth/licencas";
 import type { EmpresaInput } from "./schema";
 
@@ -13,6 +15,8 @@ export type EmpresaRow = {
   id: string;
   nome: string;
   slug: string;
+  url: string;
+  schemaNome: string | null;
   razaoSocial: string | null;
   cnpj: string | null;
   ativo: boolean;
@@ -28,6 +32,7 @@ export async function listarEmpresas(ctx: AppContext): Promise<EmpresaRow[]> {
         id: organization.id,
         nome: organization.name,
         slug: organization.slug,
+        schemaNome: organization.schemaNome,
         razaoSocial: organization.razaoSocial,
         cnpj: organization.cnpj,
         ativo: organization.ativo,
@@ -43,8 +48,10 @@ export async function listarEmpresas(ctx: AppContext): Promise<EmpresaRow[]> {
     const porEmpresa = new Map(contagens.map((c) => [c.empresaId, c.total]));
     const usos = await contarLicencasUsadas(empresas.map((e) => e.id));
 
+    const base = getEnv().BETTER_AUTH_URL;
     return empresas.map((e) => ({
       ...e,
+      url: urlDaEmpresa(e.slug, base),
       ativo: e.ativo !== false,
       licencas: e.licencas ?? 10,
       licencasUsadas: usos.get(e.id) ?? 0,
@@ -61,9 +68,10 @@ const normalizar = (input: EmpresaInput) => ({
   ativo: input.ativo,
 });
 
-export async function criarEmpresa(ctx: AppContext, input: EmpresaInput): Promise<{ id: string }> {
+export async function criarEmpresa(ctx: AppContext, input: EmpresaInput): Promise<{ id: string; url: string }> {
   const base = slugify(input.nome);
   if (!base) throw new ActionError("O nome precisa ter letras ou números.", { nome: "Nome inválido" });
+  if (slugReservado(base)) throw new ActionError("Este nome fica reservado ao endereço do sistema. Escolha outro.", { nome: "Nome reservado" });
   if (!Number.isInteger(input.licencas) || input.licencas < 1) {
     throw new ActionError("Informe o total de licenças de uso.", { licencas: "Mínimo de 1 licença" });
   }
@@ -76,7 +84,7 @@ export async function criarEmpresa(ctx: AppContext, input: EmpresaInput): Promis
       .where(like(organization.slug, `${base}%`));
     const usados = new Set(existentes.map((e) => e.slug));
     let slug = base;
-    for (let n = 2; usados.has(slug); n++) slug = `${base}-${n}`;
+    for (let n = 2; usados.has(slug) || slugReservado(slug); n++) slug = `${base}-${n}`;
 
     const id = crypto.randomUUID();
     const dados = normalizar(input);
@@ -90,7 +98,7 @@ export async function criarEmpresa(ctx: AppContext, input: EmpresaInput): Promis
       resumo: `Empresa criada: ${input.nome}`,
       depois: dados,
     });
-    return { id };
+    return { id, url: urlDaEmpresa(slug, getEnv().BETTER_AUTH_URL) };
   });
 }
 

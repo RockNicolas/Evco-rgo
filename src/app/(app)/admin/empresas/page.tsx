@@ -6,6 +6,7 @@ import { EmpresaFormDialog } from "@/features/empresas/components/empresa-form-d
 import { EmpresasTable } from "@/features/empresas/components/empresas-table";
 import { listarEmpresas } from "@/features/empresas/service";
 import { listarObras } from "@/features/obras/service";
+import { getEnv } from "@/server/env";
 
 export const metadata = { title: "Empresas — EVCO" };
 
@@ -23,11 +24,11 @@ export default async function EmpresasPage() {
     <>
       <PageHeader
         title="Empresas"
-        description="Cada empresa tem suas obras, licenças e usuários. Os administradores ficam no botão ao lado."
+        description="Cada empresa tem o próprio endereço no domínio, o próprio banco, obras, licenças e usuários. Os administradores ficam no botão ao lado."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <AdministradoresDialog usuarios={usuarios} empresas={empresasAtivas} obrasPorEmpresa={obrasPorEmpresa} meuId={ctx.userId} />
-            <EmpresaFormDialog />
+            <EmpresaFormDialog urlBase={getEnv().BETTER_AUTH_URL} />
           </div>
         }
       />

@@ -7,6 +7,8 @@ export type AppContext = TenantScope & {
   nome: string;
   email: string;
   perfil: Perfil;
+  /** Empresa do subdomínio, quando a visita é no endereço dela. Null no domínio do sistema. */
+  empresaDoEndereco: string | null;
 };
 
 export type ContextInput = {
@@ -58,5 +60,19 @@ export function buildContext({ user, memberships, acessos }: ContextInput): AppC
     empresaIds,
     membroEmpresaIds: unique([...empresaIds, ...clienteEmpresaIds]),
     obraIds,
+    empresaDoEndereco: null,
+  };
+}
+
+/** No endereço da empresa, o acesso fica só nela. A área de administração continua no domínio do sistema. */
+export function restringirAEmpresa(ctx: AppContext, empresaId: string, obraIdsDaEmpresa: readonly string[]): AppContext {
+  const daEmpresa = ctx.isAdmin || ctx.empresaIds.includes(empresaId);
+  return {
+    ...ctx,
+    isAdmin: false,
+    empresaIds: daEmpresa ? [empresaId] : [],
+    membroEmpresaIds: [empresaId],
+    obraIds: ctx.obraIds.filter((id) => obraIdsDaEmpresa.includes(id)),
+    empresaDoEndereco: empresaId,
   };
 }
